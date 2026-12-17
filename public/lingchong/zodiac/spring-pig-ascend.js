@@ -1,4 +1,4 @@
-/* 福泉猪 · 映泉莲衣 | 化形专用。原始母版 sha256:
+/* 福泉猪 · 映泉莲衣 | 露珠幼崽、单瀑成年、莲泉化形共用同一套关节与流。原始母版 sha256:
  * 092cd795a008ba25a00a7ce4f7999939a23c89b562685fdef79be1071f2f0449
  * Layered lotus, pinched muzzle and groom from the actual sculpt. Header per strip:
  * joint, width, height, compact width/height, flags; local int16 xyz/3200, sRGB8.
@@ -53,22 +53,165 @@ function fromBase64(s){
  for(const c of s){if(c==='=')break;v=(v<<6)|dict.indexOf(c);bits+=6;if(bits>=8){bits-=8;bytes[i++]=v>>bits;}}
  return new DataView(bytes.buffer);
 }
-function geometrySet(T,compact){
+// The same indexed strips support separate growth meshes at both LODs. IDs are
+// stable ordinals in DATA, including omitted compact strips. Cull before allocation.
+function retain(id,b,baby){
+ if(b===1)return id===259;
+ if(b===13||b===15||b===16)return false;
+ if(b===17)return !baby&&(id===233||(id>=184&&id<=191)); // still water and rings only
+ if(b===12){
+  if((id>=23&&id<=26)||(id>=58&&id<=69)||id===260||id===261)return true; // mantle
+  return !baby&&(id===141||(id>=199&&id<=226)||(id>=328&&id<=341)||(id>=440&&id<=453)); // cup
+ }
+ if(id>=507)return b!==1&&(!baby||b!==2)&&id%3!==0; // lighter guard hairs
+ if(id>=256&&id<=258)return false;
+ if(baby&&((id>=3&&id<=20)||(id>=70&&id<=84)||(id>=422&&id<=439)||(id>=484&&id<=490)))return false;
+ return true;
+}
+function juvenile(pos,col,a,id,b,baby,t){
+ let x=pos[a]/U,y=pos[a+1]/U,z=pos[a+2]/U;
+ const length=baby?.725:.91;
+ if(b===1){
+  y*=baby?.862:.95;z*=length;
+  x*=baby?.917:.964;
+  // Lighter apricot coat beneath the shorter half-cape.
+  if(id===259){
+   const f=.28+.21*Math.min(1,Math.max(0,y-1.6));
+   col[a]+=f*(239-col[a]);col[a+1]+=f*(190-col[a+1]);col[a+2]+=f*(144-col[a+2]);
+  }
+ }else if(b===2){
+  if(y<-.2){
+   const h=Math.min(1,(-y-.2)*1.6);
+   if(id===234){
+    y=-.2+(y+.2)*(baby?.82:.94);
+    const f=h*(baby?.63:.45);
+    col[a]+=f*(239-col[a]);col[a+1]+=f*(184-col[a+1]);col[a+2]+=f*(135-col[a+2]);
+   }else{
+    // Bend hair towards the neckline. A cut at a fixed Y would flatten the tips.
+    x*=1-h*(baby?.09:.062);
+    z*=1-h*(baby?.21:.066);
+    y=-.2+(y+.2)*(baby?.579:.755);
+   }
+  }
+  if(id===57&&baby)x*=.979;
+  if(id===235)z+=.033*(2*t-1)**2; // short round nose disk
+  if(y>.75&&id!==234)y=.75+(y-.75)*(baby?.68:.90);
+  if(id>=498&&id<=502)x*=baby?.59:.87;
+ }else if(b>=3&&b<=6){
+  if(id>=236&&id<=239){
+   const f=Math.min(1,Math.max(0,(y+2)*.7))*.46;
+   col[a]+=f*(239-col[a]);col[a+1]+=f*(188-col[a+1]);col[a+2]+=f*(137-col[a+2]);
+  }
+  if(id>=362&&id<=421){x*=1-(baby?.122:.042)*t;z*=1-(baby?.14:.062)*t;}
+ }else if(b===12){
+  if(id===141||(id>=199&&id<=226)||(id>=328&&id<=341)||(id>=440&&id<=453)){
+   x*=.78;y=4.46+.815*(y-4.52);z=-1.145+.782*(z+1.36);
+  }else{
+   // Trim the shoulder leaf and fit its edge higher against the younger, rounder body.
+   y=4.4+(y-4.4)*(baby?.61:.723);
+   x*=baby?.828:.933;
+   if(z<-1.65)z=-1.65+(z+1.65)*(baby?.712:.84);
+  }
+  y*=baby?.862:.95;z*=length;
+ }else if(b===17){
+  x*=.78;y*=.815*.95;z*=.782*.91;
+ }
+ pos[a]=U*x;pos[a+1]=U*y;pos[a+2]=U*z;
+}
+// On a piglet one pendant holds a spring drop. An adult bears one continuous
+// spillway with a separate moving trail of droplets, never the three-step cascade.
+function finishCoat(bins,baby,compact){
+ const {sin,cos,PI}=Math;
+ const v=[],idx=[],rgb=[];
+ function surface(n,m,sample,open=false){
+  const start=v.length/3;
+  for(let j=0;j<=m;j++)for(let i=0;i<n;i++){
+   const [x,y,z,r,g,b]=sample(i/(open?n-1:n),j/m);
+   v.push(x*U,y*U,z*U);rgb.push(Math.min(255,r),Math.min(255,g),Math.min(255,b));
+   if(j<m&&(!open||i+1<n)){
+    const a=start+j*n+i,d=start+j*n+(i+1)%n;idx.push(a,d,d+n,a,d+n,a+n);
+   }
+  }
+ }
+ function close(i){
+  bins[i]={v:v.length/3,pos:new Float32Array(v),rgb:new Uint8Array(rgb),index:new Uint16Array(idx)};
+  v.length=idx.length=rgb.length=0;
+ }
+ // Sweep tapered guard locks directly across the 27×30 pear-shaped torso,
+ // not the old shoulder plates. The compact skin needs no hairline geometry.
+ if(!compact){
+  const d=bins[1],a=d.pos;
+  for(const s of [-1,1])for(let i=0;i<165;i++){
+   const shift=sin(i*3.13+5.73*sin(i*.486)),r=6.1+15.2*((i*.618034)%1),h=.44+1.79*shift;
+   const shade=sin(i*5.31),w=.136+.062*sin(1.39*i);
+   surface(2,7,(u,t)=>{
+    const y=27+(s===1?0:13.5)+s*(h-(baby?1.64:2.08)*(1+.37*shade)*t);
+    const z=r+(1.14+.27*shade)*t+.317*sin(5.47*t+.33*r+.86*shift)+w*(u-.5)*2*sin(PI*t);
+    const col=Math.floor(y)%27,row=Math.floor(z),k=y-Math.floor(y),l=z-row;
+    function axis(j){
+     const x=3*(row*27+col)+j,p=col===26?x-78:x+3;
+     return ((a[x]*(1-k)+a[p]*k)*(1-l)+(a[x+81]*(1-k)+a[p+81]*k)*l)/U;
+    }
+    const lift=(baby?.096:.141)*sin(2.4*t)-.031*(1-t);
+    const c=-7+7*shade+8*u+15*sin(3.2*t)-7*t;
+    return [axis(0)+s*lift,axis(1)-.048*t,axis(2),207+c,163+.89*c,125+.77*c];
+   },true);
+  }
+  const pos=new Float32Array(d.pos.length+v.length),color=new Uint8Array(d.rgb.length+rgb.length);
+  const index=new Uint16Array(d.index.length+idx.length);
+  pos.set(d.pos);pos.set(v,d.pos.length);color.set(d.rgb);color.set(rgb,d.rgb.length);
+  index.set(d.index);for(let i=0;i<idx.length;i++)index[d.index.length+i]=d.v+idx[i];
+  bins[1]={pos,rgb:color,index,v:pos.length/3};
+  v.length=idx.length=rgb.length=0;
+ }
+ function pearl(x,y,z,w,h,sign=1){
+  surface(compact?9:18,compact?6:12,(u,t)=>{
+   const a=PI*2*u,b=(t-.5)*PI,dx=cos(a)*cos(b),dz=sin(a)*cos(b),dy=sin(b);
+   const sheen=Math.pow(Math.max(0,.68*dx+.62*dy+.39*dz),33);
+   const light=.56-.3*dy+.19*dz+.84*sheen+.26*(1-dx*dx);
+   return [sign*(x+w*(baby&&h>.2?Math.max(-.25,dx):dx)),y+h*dy,z+w*dz,17+139*light+122*sheen,74+130*light+79*sheen,100+124*light+62*sheen];
+  });
+ }
+ if(baby){
+  for(const s of [-1,1]){
+   const x=1.489,y=2.953,z=-.412;
+   pearl(x,y,z,.218,.221,s);pearl(x+.043,y-.293,z,.034,.064,s);
+   surface(compact?16:28,compact?4:6,(u,t)=>{
+    const a=2*PI*u,b=2*PI*t,r=.22+.025*cos(b),k=sin(b)*.36+.6*cos(a);
+    return [s*(x+.054+.025*sin(b)),y+r*cos(a),z+r*sin(a),239+17*k,177+57*k,87+35*k];
+   });
+  }
+  close(16);
+ }else{
+  const path=[[1.03,4.36,-.79],[1.206,4.338,-.79],[1.307,4.286,-.791],[1.383,4.177,-.805],[1.432,4.001,-.824],[1.501,3.825,-.852],[1.607,3.681,-.88],[1.757,3.494,-.941],[1.866,3.36,-.954],[1.89,3.246,-.963],[1.895,3.04,-.966],[1.9,2.77,-.984],[1.907,2.57,-1.0]];
+  surface(compact?6:13,path.length-1,(u,t)=>{
+   const [x,y,z]=path[Math.round(t*(path.length-1))],f=u-.5,k=.38+.25*cos(8*PI*u+.94*t)+.42*Math.pow(Math.abs(2*f),3);
+   return [x+.026*cos(6*PI*u)+.027*f,y+.043*cos(4*PI*u)*t*t,z+f*(.36-.219*t),60+172*k,145+104*k,170+83*k];
+  },true);
+  close(16);
+  pearl(1.91,2.388,-1.039,.061,.101);pearl(1.894,2.129,-1.036,.036,.076);pearl(1.924,1.94,-1.058,.026,.057);
+  close(15);
+ }
+}
+
+function geometrySet(T,compact,stage){
+ const younger=stage!=='ascend',piglet=stage==='baby',key=stage+(compact?'1':'0');
  let map=cache.get(T);
  if(!map)cache.set(T,map=new Map());
- const entry=map.get(compact);
+ const entry=map.get(key);
  if(entry){entry.refs++;return entry;}
  const buffer=fromBase64(DATA), bins=P.map(()=>({v:0,t:0}));
  for(let pass=0;pass<2;pass++){
   if(pass)for(const d of bins){
    d.pos=new Float32Array(d.v*3);d.rgb=new Uint8Array(d.v*3);d.index=new Uint16Array(d.t*3);d.k=0;d.v=0;
   }
-  for(let offset=0;offset<buffer.byteLength;){
+  for(let offset=0,id=0;offset<buffer.byteLength;id++){
    const b=buffer.getUint8(offset),n=buffer.getUint8(offset+1),m=buffer.getUint8(offset+2);
-   const count=compact?buffer.getUint8(offset+3):n, rows=compact?buffer.getUint8(offset+4):m;
+   const reduced=compact&&!(younger&&(id===0||id===235));
+   const count=reduced?buffer.getUint8(offset+3):n, rows=reduced?buffer.getUint8(offset+4):m;
    const flags=buffer.getUint8(offset+5),open=flags&1,reverse=flags&2,fan=flags&4;
    const start=offset+6;offset=start+9*n*m;
-   if(!count||!rows)continue;
+   if(!count||!rows||(younger&&!retain(id,b,piglet)))continue;
    const d=bins[b],stride=count-open,base=d.v;
    if(!pass){d.v+=count*rows;d.t+=fan?(count-2):2*stride*(rows-1);continue;}
    for(let r=0;r<rows;r++){
@@ -80,6 +223,7 @@ function geometrySet(T,compact){
       d.pos[a+q]=U*buffer.getInt16(k+q*2,true)/3200;
       d.rgb[a+q]=buffer.getUint8(k+6+q);
      }
+     if(younger)juvenile(d.pos,d.rgb,a,id,b,piglet,r/(rows-1));
     }
    }
    const index=d.index;
@@ -94,6 +238,7 @@ function geometrySet(T,compact){
    }
   }
  }
+ if(younger)finishCoat(bins,piglet,compact);
  const geometries=bins.map((d,i)=>{
   if(!i||!d.v)return null;
   const g=new T.BufferGeometry();
@@ -104,15 +249,16 @@ function geometrySet(T,compact){
  });
  const slot={geometries,refs:1,release(){
   if(--this.refs)return;
-  geometries.forEach(geo=>geo?.dispose());map.delete(compact);
+  geometries.forEach(geo=>geo?.dispose());map.delete(key);
  }};
- map.set(compact,slot);
+ map.set(key,slot);
  return slot;
 }
 function build(K,stage='ascend',options={}){
  if(typeof stage==='object'){options=stage;stage='ascend';}
- if(stage!=='ascend')throw new Error('映泉莲衣仅用于福泉猪化形');
- const T=K.THREE,compact=!!options?.compact,slot=geometrySet(T,compact);
+ const piglet=stage==='baby',younger=piglet||stage==='adult';
+ if(!younger&&stage!=='ascend')throw new Error('福泉猪形态无效');
+ const T=K.THREE,compact=!!options?.compact,slot=geometrySet(T,compact,stage);
  const add=(parent,name,x=0,y=0,z=0)=>{const a=new T.Group();a.position.set(x,y,z);a.name=name;parent.add(a);return a;};
  const g=new T.Group(),body=add(g,'身'),bones=[body],control=[body];
  const coat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,toneMapped:false});
@@ -131,6 +277,25 @@ function build(K,stage='ascend',options={}){
   b.add(mesh);
  }
  const head=control[2],tail=control[11],eyes=[control[7],control[8]],jaw=control[14];
+ if(younger){
+  control[1].scale.setScalar(piglet?.713:.894);
+  head.position.set(0,U*(piglet?3.5:3.825),U*(piglet?1.44:1.806));
+  head.scale.set(piglet?1.126:1.033,piglet?1.037:.991,piglet?1.026:.996);
+  for(let i=3;i<=6;i++){
+   const scale=piglet?.862:.95;
+   control[i].position.x*=piglet?.904:.963;
+   control[i].position.y*=scale;
+   control[i].position.z*=piglet?.733:.924;
+   control[i].scale.set(piglet?.93:.972,scale,piglet?.88:.966);
+  }
+  for(let i=7;i<=8;i++)bones[i].children[0].scale.setScalar(piglet?1.35:1.12);
+  for(let i=9;i<=10;i++)control[i].scale.set(piglet?.81:.938,piglet?.91:1,piglet?.81:.94);
+  tail.position.set(U*(piglet?.946:1.066),U*(piglet?2.611:2.796),U*(piglet?-1.918:-2.525));
+  tail.scale.setScalar(piglet?1.027:.982);
+  control[15].position.set(0,0,0);
+  control[16].position.set(0,0,0);
+  control[17].position.set(0,U*4.46*.95,-U*1.145*.91);
+ }
  const hand=add(bones[4],'蹄心',U*.13,U*-2.32,U*.52);
  const mouth=add(bones[2],'口',0,U*-.04,U*1.72),top=add(bones[2],'头顶',0,U*1.69,0);
  const {sin,cos,min,max,exp,PI}=Math;
@@ -194,15 +359,30 @@ function build(K,stage='ascend',options={}){
   bones[11].rotateX(.14*spring*wave+.07*trot);
   bones[12].position.y+=.005*trot+.006*spring;
   bones[14].rotation.x=.089*spring;
+  if(younger){
+   bones[2].rotateY(piglet?-.18:-.155);
+   bones[2].rotateX((piglet?-.102:-.085)+.023*sin(3.2*t));
+   bones[9].rotateZ((piglet?.075:.03)+.087*spring*ripple);
+   bones[10].rotateZ((piglet?-.075:-.03)-.087*spring*ripple);
+   bones[11].rotateZ((piglet?.22:.12)*sin(4.2*t)+.21*spring);
+   // The young ornament and single fall stay attached to the moving mantle.
+   const dy=bones[12].position.y;
+   bones[16].position.y=dy;
+   bones[16].rotation.y=0;
+   bones[17].position.y=dy;
+   bones[15].position.y=dy+.015*wave-.026*spring;
+   bones[15].scale.y=1+.016*wave;
+  }
  }
  g.userData.zodiac='springPig';g.userData.lotusSpringPig=true;
+ if(younger)g.userData.lotusStage=stage;
  g.userData.dispose=()=>{
   if(disposed)return;disposed=true;slot.release();coat.dispose();mist.dispose();water.dispose();
  };
  const box=K.bounds(g);
  return {g,body,head,tail,eyes,jaw,wings:[],blush:[],crest:null,top,mouth,hand,update,bookMotion,
-  get bookBusy(){return !!motion;},hover:false,centerY:.68,frameY:.79,modelHeight:box.max.y-box.min.y,
-  forwardYaw:-.90757,walkYaw:-.90757,headDown:.16,lookK:.4,bouncy:.54,footprint:1.04};
+  get bookBusy(){return !!motion;},hover:false,centerY:piglet?.455:younger?.57:.68,frameY:piglet?.536:younger?.685:.79,modelHeight:box.max.y-box.min.y,
+  forwardYaw:-.90757,walkYaw:-.90757,headDown:.16,lookK:.4,bouncy:piglet?.75:.54,footprint:piglet?.74:younger?.92:1.04};
 }
 (w.LingZodiacRecast??=Object.create(null)).springpig=build;
 })(window);

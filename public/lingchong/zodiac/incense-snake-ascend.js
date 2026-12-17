@@ -1,4 +1,4 @@
-/* 巳 · 盘香蛇 / 香篆。化形专用。离线重采样原生雕刻与八骨骼循环，非平面贴画。
+/* 巳 · 盘香蛇 / 香篆。三态。离线重采样原生雕刻与八骨骼循环，非平面贴画。
    Each patch is [surface, part, rows, columns, wraps, reverse]. The binary stores axis-wise
    delta positions (I16), octahedral rest normals, skin pairs and surface colour / smoke density.
    Last: 24 samples of eight 3x4 rest-relative joint matrices, played over four seconds. */
@@ -9,7 +9,7 @@ const file = src ? new URL('incense-snake-sculpt-v1.webp',src) : null;
 if(file) file.search=new URL(src).search;
 let atlas, pending;
 function prepare(K,stage){
- if(stage!=='ascend'||atlas) return Promise.resolve();
+ if(!['baby','adult','ascend'].includes(stage)||atlas) return Promise.resolve();
  if(pending)return pending;
  if(!file || file.origin!==w.location.origin || !w.Image)return Promise.reject(Error('盘香蛇纹理不可用'));
  pending=new Promise((resolve,reject)=>{
@@ -31,8 +31,43 @@ const local=[null,P.Gaze,P.Jaw,null,P.Left,P.Right,null];
 const tags=['盘身与鎏金云肩','额纹与吻鳞','下颚','双岔舌','左瞳','右瞳','篆烟'];
 const streams=new Map();
 let clip;
-function buffers(compact){
- if(streams.has(compact))return streams.get(compact);
+const nativeP=P;
+function dimensions(stage){
+ if(stage==='ascend')return {pivots:nativeP};
+ const young=stage==='baby';
+ // The original surface wraps from the nape, around the coils and out to the ember.
+ // Only the upper rib cage folds in, leaving the grounded coils and tail independent.
+ const sx=young?.709:.877,sy=young?.661:.844,sz=young?.747:.893;
+ const off=young?.088:.031;
+ const newNeck=[nativeP.Gaze[0]*sx+off,nativeP.Gaze[1]*sy,nativeP.Gaze[2]*sz];
+ function shape(x,y,z,part,surface,row){
+  if(part>0&&part<6){
+   const a=young?1.07:1.016,b=young?1.076:1.031,c=young?.845:.958;
+   return [newNeck[0]+(x-nativeP.Gaze[0])*a,newNeck[1]+(y-nativeP.Gaze[1])*b,newNeck[2]+(z-nativeP.Gaze[2])*c];
+  }
+  if(surface===19||surface===1&&row<39){
+   const k=Math.max(0,Math.min(1,(y-.548)/.565)),rise=k*k*(3-2*k);
+   const spine=-.128,wide=young?.436:.735;
+   const flare=(x-spine)*sx*(1-rise*(1-wide));
+   return [spine*sx+off*rise+flare,y*sy,(z+.094)*sz*(1+(young?.142:.06)*rise)-.094*sz];
+  }
+  if(surface>19||surface===1&&row>=108){
+   const a=Math.min(1,Math.max(0,(y-.42)/.55)),fold=a*a*(3-2*a);
+   return [x*sx-(young?.104:.043)*fold,y*sy+(young?.072:.085)*fold,z*sz];
+  }
+  return [x*sx,y*sy,z*sz];
+ }
+ const pivots={};
+ for(const [key,p] of Object.entries(nativeP)){
+  const face=['Gaze','Tongue','Fork','Crown','Jaw','Crest','Left','Right'].includes(key);
+  pivots[key]=shape(...p,face?1:0,key==='Incense'||key==='Tail'?21:1,key==='Anchor'?35:10);
+ }
+ return {pivots,shape};
+}
+function buffers(compact,stage,pivots,shape){
+ const cached=streams.get(compact),young=stage==='baby',ascended=stage==='ascend';
+ if(cached?.stage===stage)return cached.list;
+ const parts=ascended?local:[null,pivots.Gaze,pivots.Jaw,null,pivots.Left,pivots.Right,null];
  const raw=atob(mesh);
  const bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
@@ -45,12 +80,13 @@ function buffers(compact){
   return l;
  };
  for(const [surface,part,h,l,wrap,reverse] of grids){
-  const dst=list[part],length=h*l,base=dst.position.length/3,origin=local[part];
+  const dst=list[part],length=h*l,base=dst.position.length/3,origin=parts[part];
   const lit=surface===1||surface===4||surface===5;
   const skin=part===0||part===3;
   const vert=k,norm=vert+6*length,weight=norm+2*length,rgb=weight+(skin?length*2:0);
   k=rgb+(lit?0:(part===6?1:3)*length);
   if(compact && surface>23)continue;
+  if(young&&surface===19)continue;
   const ii=choose(h,compact&&h>4?2:1,false);
   const jj=compact&&surface===19?[0,1,3,5,6,7]:
    choose(l,compact&&l>=6?2:1,wrap);
@@ -61,7 +97,11 @@ function buffers(compact){
     const i=a*l+j;
     for(let d=0;d<3;d++)xyz[d]+=data.getInt16(vert+2*(i+d*length),true);
     if(j!==jj[ix])continue;ix++;
-    for(let d=0;d<3;d++)dst.position.push(xyz[d]/14000-(origin?origin[d]:0));
+    if(ascended)for(let d=0;d<3;d++)dst.position.push(xyz[d]/14000-(origin?origin[d]:0));
+    else{
+     const p=shape(xyz[0]/14000,xyz[1]/14000,xyz[2]/14000,part,surface,a);
+     for(let d=0;d<3;d++)dst.position.push(p[d]-(origin?origin[d]:0));
+    }
     let x=data.getInt8(norm+i)/127,y=data.getInt8(norm+length+i)/127;
     const z=1-Math.abs(x)-Math.abs(y);
     if(z<0){const u=x;x=(1-Math.abs(y))*(u<0?-1:1);y=(1-Math.abs(u))*(y<0?-1:1)}
@@ -97,7 +137,8 @@ function buffers(compact){
  }
  for(const v of list)for(const key of Object.keys(v))
   v[key]=key==='index'?new Uint16Array(v[key]):new Float32Array(v[key]);
- streams.set(compact,list);return list;
+ // Keep one cached bind pose for each detail level, not six full copies.
+ streams.set(compact,{stage,list});return list;
 }
 // Share the GPU atlas while several instances are visible. Compact screens retain a quarter-size copy.
 const textures=new WeakMap();
@@ -171,7 +212,9 @@ const fragmentShader=`
  #endif
  }`;
 function build(K,stage,opt={}){
- if(stage!=='ascend'||!atlas)throw Error('盘香蛇化形尚未准备好');
+ if(!['baby','adult','ascend'].includes(stage)||!atlas)throw Error('盘香蛇尚未准备好');
+ const young=stage==='baby',ascended=stage==='ascend';
+ const {pivots:P,shape}=dimensions(stage);
  const T=K.THREE;
  function group(parent,name,at,ref){
   const o=new T.Group();o.name=name;parent?.add(o);
@@ -191,7 +234,7 @@ function build(K,stage,opt={}){
  const mat=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide});
  const fog=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide,defines:{MIST:1},transparent:true,depthWrite:false});
  const geos=[],groups=[body,head,jaw,body,...eyes,body];
- for(const [i,raw] of buffers(compact).entries()){
+ for(const [i,raw] of buffers(compact,stage,P,shape).entries()){
   const geom=new T.BufferGeometry();geos.push(geom);
   for(const k of ['position','normal','uv','pigment','rig'])
    geom.setAttribute(k,new T.BufferAttribute(raw[k],k==='uv'?2:k==='pigment'?4:3));
@@ -200,6 +243,8 @@ function build(K,stage,opt={}){
   groups[i].add(node);
   if(i===6){node.userData.fx=true;node.raycast=()=>{}}
  }
+ // The authored pose matrices are in the original bind space. Retarget their pivots.
+ const offsets=ascended?null:keys.map(k=>P[k].map((v,d)=>v-nativeP[k][d]));
  const move=new T.Matrix4(),rot=new T.Matrix4(),offset=new T.Matrix4(),turn=new T.Euler();
  const sin=Math.sin,clamp=x=>Math.min(1,Math.max(0,x)),smooth=x=>clamp(x)**2*(3-2*clamp(x));
  function around(point,rx,ry,rz,dx=0,dy=0,dz=0){
@@ -231,13 +276,19 @@ function build(K,stage,opt={}){
    const out=joints[i].elements,a=frame*96+i*12,b=((frame+1)%24)*96+i*12;
    for(let j=0;j<12;j++)out[(j%4)*4+Math.floor(j/4)]=(1-f)*clip[a+j]+f*clip[b+j];
   }
+  if(offsets)for(let i=0;i<8;i++){
+   const [x,y,z]=offsets[i],m=joints[i].elements;
+   m[12]+=x-m[0]*x-m[4]*y-m[8]*z;
+   m[13]+=y-m[1]*x-m[5]*y-m[9]*z;
+   m[14]+=z-m[2]*x-m[6]*y-m[10]*z;
+  }
   const strike=show*Math.max(0,sin(time*6.3))**5;
   const swaying=walk*sin(step),weaving=walk*sin(step-.93);
   joints[1].premultiply(around(P.Breath,0,0,.026*swaying,.059*swaying,.009*show,.024*walk));
   const swing=around(P.Mantle,.075*strike-.044*show,.094*weaving,-.064*swaying,.095*weaving,.061*show-.038*strike,.147*strike);
   for(let i=2;i<=5;i++)joints[i].premultiply(swing);
   gaze.matrix.copy(joints[3]);gaze.matrixWorldNeedsUpdate=true;
-  const glance=scan*.25*sin(2.7*time),lean=walk*.084*sin(step-.88);
+  const glance=scan*(young?.35:.25)*sin(2.7*time),lean=walk*.084*sin(step-.88);
   head.rotation.x=(s.prototype?0:head.rotation.x*.52)-.065*show+strike*.12+lean;
   head.rotation.y=(s.prototype?0:head.rotation.y*.47)+.196*weaving+glance;
   head.rotation.z=(s.prototype?0:head.rotation.z*.54)+.023*sin(2.5*time)*walk;
@@ -260,8 +311,10 @@ function build(K,stage,opt={}){
  };
  const bounds=K.bounds(g);
  return {g,body,head,tail,eyes,jaw,mouth,top,hand,crest,blush:[],wings:[],lift:0,hover:false,
-  centerY:.77,frameY:.959,modelHeight:bounds.max.y-bounds.min.y,forwardYaw:0,walkYaw:0,
-  headDown:.16,lookK:.56,bouncy:.37,footprint:1.24,update,bookMotion,get bookBusy(){return !!cmd},
+  centerY:young?.535:ascended?.77:.66,frameY:young?.661:ascended?.959:.817,modelHeight:bounds.max.y-bounds.min.y,forwardYaw:0,walkYaw:0,
+  headDown:.16,lookK:.56,bouncy:.37,footprint:young?.92:ascended?1.24:1.09,
+  ...(!ascended?{bookView(aspect,yaw){const y=young?.668:.826;return {x:0,y:y+.48,z:Math.max(young?4.21:4.58,(young?4.13:4.50)/aspect)+.22*Math.abs(Math.sin(yaw)),targetY:y};}}:{}),
+  update,bookMotion,get bookBusy(){return !!cmd},
   prototypeFx:{get distance(){return advance},get walk(){return walk},get phase(){return step},signature:'隐刺'}};
 }
 build.prepare=prepare;

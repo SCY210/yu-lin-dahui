@@ -1,4 +1,4 @@
-/* 衔灯鼠 · 挑灯引雷｜成年模型
+/* 衔灯鼠 · 挑灯引雷｜幼崽、成年、化形
  * LanternMouse-Celestial.blend 1123fe0e2d20636012a2e3b2bdbfd7bf425feeed73c9a125359b1219e35ee1d8
  * Indexed strips reduced from the authored mesh & curves. One stream, two levels of detail.
  * No external textures, timers or extra requests. Data below: per-strip [joint, cols, rows,
@@ -108,7 +108,7 @@ function geometrySet(T,compact){
 }
 function build(K,stage='adult',options={}){
  if(typeof stage==='object'){options=stage;stage='adult';}
- if(stage!=='adult')throw new Error('衔灯鼠·挑灯引雷仅用于成年');
+ if(!['baby','adult','ascend'].includes(stage))throw new Error('未知衔灯鼠形态');
  const T=K.THREE,compact=!!options?.compact,slot=geometrySet(T,compact);
  const add=(parent,name,x=0,y=0,z=0)=>{const a=new T.Group();a.position.set(x,y,z);a.name=name;parent.add(a);return a;};
  const g=new T.Group(),body=add(g,'身'),bones=[body],control=[body];
@@ -125,6 +125,95 @@ function build(K,stage='adult',options={}){
  const marker=(parent,name,x,y,z)=>add(bones[parent],name,U*(x-P[parent][0]),U*(y-P[parent][1]),U*(z-P[parent][2]));
  const hand=marker(4,'爪心',-1.955,.86,-.04),mouth=marker(2,'口',-2.33,2.29,.95),top=marker(2,'头顶',-1.38,3.69,.55);
  const {sin,cos,min,max,exp,abs}=Math;
+ const young=stage==='baby',ascended=stage==='ascend';
+ let regalia=null;
+ // Child joints keep their authored attachment points. The kit crouches over shorter paws.
+ if(young){
+  control[1].position.multiply(new T.Vector3(.68,.72,.81));
+  control[1].scale.set(.68,.72,.81);
+  control[2].scale.set(1.43,1.56,1.31);
+  control[2].position.y-=.051;
+  control[2].position.x+=.048;
+  control[7].scale.set(.80,.89,.93);control[8].scale.set(.80,.89,.93);
+  control[7].rotation.z=.266;control[8].rotation.z=.126;
+  bones[12].scale.set(1.35,1.36,1.24);bones[13].scale.copy(bones[12].scale);
+  control[3].scale.x=.86;control[4].scale.x=.78;control[5].scale.x=.71;
+  control[9].scale.set(.82,.76,.8);control[10].scale.set(.78,.76,.77);
+  control[11].scale.y=.57;
+  coat.color.setRGB(1.105,1.072,1.026);
+ }else if(ascended){
+  control[1].scale.set(1.037,1.08,1.06);
+  control[1].position.y*=1.08;
+  control[9].scale.set(1.025,1.055,1);
+  control[7].scale.set(1.02,1.08,1);
+  control[8].scale.set(1.02,1.08,1);
+  control[11].scale.y=1.09;
+  // Etched lightning mantle. Each overlapping lock has its own profile, a gold
+  // leading edge and a folded tip. One indexed draw, sharing the torso joint.
+  const ribbons=add(bones[1],'引雷披帛'),pts=[],ink=[],inds=[];
+  const plume=[0x302a40,0x474563,0x70668b,0x9086a2,0xd1c4cb,0xffefdd],
+    cloud=[0x34304a,0x504d6c,0x7d7e99,0xb5b0bf,0xe6d9cd,0xffebce],
+    storm=[0x1d1b32,0x2c3049,0x423e62,0x695f80,0xaa99a1,0xc68737],
+    thunder=[0xbb6834,0xffc857,0xffffda,0xf5b857];
+  function vertex(x,y,z,c){
+   pts.push(U*(x-P[1][0]),U*(y-P[1][1]),U*(z-P[1][2]));
+   ink.push(c>>16,c>>8&255,c&255);
+  }
+  function lock(curve,width,depth,palette,side){
+   const start=pts.length/3,cols=palette.length,n=compact?10:17;
+   const path=new T.CatmullRomCurve3(curve.map(([x,y])=>new T.Vector3(x,y,0)));
+   for(let i=0;i<=n;i++){
+    const a=i/n,p=path.getPoint(a),v=path.getTangent(a);
+    const r=width*(.12+.88*sin(Math.PI*a)**.66)*(1-.99*a**3);
+    for(let q=0;q<cols;q++){
+     const d=2*q/(cols-1)-1;
+     const z=depth-.19*a*a+.14*r*(1-d*d)+.32*r*d+.035*sin(a*6);
+     vertex(p.x-v.y*d*r,p.y+v.x*d*r,side>0?z:.125-z,palette[q]);
+     if(i&&q){
+      const h=start+i*cols+q;
+      inds.push(h-1-cols,h-cols,h,h-1-cols,h,h-1);
+     }
+    }
+   }
+  }
+  for(const s of [-1,1]){
+   lock([[-.72,2.50],[-.18,2.68],[.14,3.15],[.42,3.28],[.49,3.48]],.172,.62,plume,s);
+   lock([[-.67,2.56],[-.22,2.71],[.08,3.15],[.36,3.29],[.43,3.36]],.065,.68,cloud,s);
+   lock([[-.61,2.47],[-.15,2.53],[.31,2.90],[.72,3.00],[.92,3.16]],.172,.776,storm,s);
+   lock([[-.76,2.28],[-.20,2.34],[.26,2.74],[.77,2.87],[1.14,3.14]],.178,.884,cloud,s);
+   lock([[-.57,2.26],[0,2.31],[.33,2.61],[.86,2.75],[1.26,2.98]],.102,.941,plume,s);
+   lock([[-.74,2.18],[-.26,2.05],[.27,2.16],[.73,2.47],[1.07,2.56],[1.48,2.81]],.142,1.02,storm,s);
+   lock([[-.59,2.18],[-.24,2.11],[.28,2.23],[.81,2.60],[1.32,2.73]],.048,1.058,cloud,s);
+   lock([[-.66,2.10],[-.18,2.02],[.26,2.14],[.71,2.46],[1.04,2.55],[1.40,2.76]],.024,1.105,thunder,s);
+   lock([[-.77,2.52],[-.22,2.55],[.31,2.98],[.73,3.04],[.92,3.16]],.021,.836,thunder,s);
+   lock([[-.49,2.47],[-.21,2.78],[.11,3.27],[.29,3.34],[.49,3.51]],.017,.765,thunder,s);
+  }
+  // The sparks are folded lozenges, not camera-aligned planes.
+  for(const [x,y,z,r] of [[-.19,3.38,.67,.092],[.50,3.67,.33,.138],[.73,3.44,.43,.053],[1.36,3.05,.73,.081],[2.25,2.61,.12,.105]]){
+   const h=pts.length/3;
+   vertex(x,y,z+r*.4,0xfff9d1);vertex(x,y,z-r*.4,0xffbf4d);
+   for(let q=0;q<8;q++){
+    const a=q*Math.PI/4,b=q%2?.28*r:r;
+    vertex(x+.69*b*cos(a),y+1.33*b*sin(a),z,q%2?0xdf8a3c:0xffdd9d);
+    const m=h+2+q,n=h+2+(q+1)%8;
+    inds.push(h,m,n,h+1,n,m);
+   }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+  geo.setAttribute('color',new T.Uint8BufferAttribute(ink,3,true));geo.setIndex(inds);
+  const silk=coat.clone(),mesh=new T.Mesh(geo,silk);
+  mesh.name='苍电金缘';mesh.userData.part='belly';ribbons.add(mesh);
+  regalia={
+   update(t,step,light,stand){
+    ribbons.rotation.set(.013*sin(2.07*t),.021*cos(1.84*t),.020*sin(2.41*t)+.05*light-.023*step);
+    silk.color.setRGB(1+.28*light,1+.17*stand,1+.21*light);
+    bones[7].rotation.x+=.048*sin(3.9*t)+.13*light;
+   },
+   dispose(){geo.dispose();silk.dispose();}
+  };
+ }
+ g.userData.stage=stage;g.userData.recast='lantern-mouse-'+stage;
  const actions={walk:2.78,sniff:2.17,stand:2.78,light:2.76};
  let disposed=false,t=0,motion=null,run=0,phase=0,stand=0,sniff=0,light=0;
  function bookMotion(key){
@@ -175,6 +264,13 @@ function build(K,stage='adult',options={}){
   bones[4].scale.y=1+.22*run;
   bones[5].position.set(-.041*step,.050*max(0,-beat),0);
   bones[6].position.set(.035*step,.049*max(0,beat),0);
+  if(young){
+   bones[7].rotation.z+=.105*sin(4*t)+.06*sniff;
+   bones[8].rotation.x+=.12*cos(3.2*t);
+   bones[10].rotation.z+=.064*sin(3.5*t);
+  }else if(regalia){
+   regalia.update(t,step,light,stand);
+  }
   if(s.prototype){
    const p=(t+.51)%3.43;
    for(const eye of eyes)eye.scale.y=sleep?.08:p<.15?max(.08,abs(p-.075)/.075):1;
@@ -182,12 +278,13 @@ function build(K,stage='adult',options={}){
  }
  g.userData.celestialMouse=true;
  g.userData.dispose=()=>{
-  if(disposed)return;disposed=true;slot.release();coat.dispose();lamp.dispose();
+  if(disposed)return;disposed=true;slot.release();coat.dispose();lamp.dispose();regalia?.dispose();
  };
  const box=K.bounds(g);
  return {g,body,head,tail,eyes,jaw,wings:[],blush:[],crest:null,top,mouth,hand,update,bookMotion,
-  get bookBusy(){return !!motion;},hover:false,centerY:.49,frameY:.69,modelHeight:box.max.y-box.min.y,
-  forwardYaw:-1.31,walkYaw:-1.31,headDown:.16,lookK:.4,bouncy:.54,footprint:.85};
+  get bookBusy(){return !!motion;},hover:false,centerY:young?.36:ascended?.51:.49,frameY:young?.49:ascended?.78:.69,modelHeight:box.max.y-box.min.y,
+  forwardYaw:-1.31,walkYaw:-1.31,headDown:.16,lookK:.4,bouncy:.54,footprint:young?.67:ascended?.94:.85,
+  ...(young||ascended?{bookView(aspect,yaw){const y=young?.505:.79;return {x:young?-.048:0,y:y+.2,z:max(young?4.16:4.01,4.06/aspect)+.19*abs(sin(yaw)),targetY:y};}}:{})};
 }
 (w.LingZodiacRecast??=Object.create(null)).lanternmouse=build;
 })(window);

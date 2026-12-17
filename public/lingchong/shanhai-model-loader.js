@@ -9,7 +9,8 @@
     [['dawnrooster','nightdog','springpig'],'zodiac-batch3','asc-winter'],
   ];
   const horse='emberhorse';
-  const recast=new Map([['raindragon','pets/raindragon'],['cloudsheep','zodiac/cloud-sheep'],['thundermonkey','zodiac/thunder-monkey']]);
+  const recast=new Map([['raindragon','pets/raindragon'],['cloudsheep','zodiac/cloud-sheep'],['thundermonkey','zodiac/thunder-monkey'],['dawnrooster','zodiac/dawn-rooster']]);
+  const growth=new Set(['cloudsheep', 'dawnrooster', 'raindragon', 'thundermonkey']);
   const zodiac = new Map(batches.flatMap(batch=>batch[0].map(kind=>[kind,batch])));
   const zodiacScripts=new Map(), zodiacBatches=new Map(), loaded=new Map();
   let common;
@@ -21,7 +22,7 @@
     });
   }
   function zodiacScript(file){
-    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v='+(file==='zodiac-kit'?'20261216r3':file==='runtime'?'20261217fidelity3':'20261216z1'))
+    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v='+(file==='zodiac-kit'?'20261216r3':file==='runtime'?'20261217growth1':'20261216z1'))
       .catch(error=>{zodiacScripts.delete(file);throw error}));
     return zodiacScripts.get(file);
   }
@@ -32,7 +33,7 @@
       await zodiacScript('zodiac-kit');
       await Promise.all([zodiacScript(batch[1]),zodiacScript('asc-kit'),zodiacScript('runtime')]);
       await zodiacScript(batch[2]);
-      for(const id of batch[0])window.LingZodiacVisual.register(id);
+      for(const id of batch[0])if(id!=='dawnrooster'||!window.LingPets?.dawnrooster)window.LingZodiacVisual.register(id);
     })().catch(error=>{zodiacBatches.delete(batch);throw error}));
     await zodiacBatches.get(batch);
   }
@@ -49,11 +50,12 @@
         return loaded.get(kind);
       }
       if (recast.has(kind)) {
-        if (window.LingPets?.[kind]) return Promise.resolve();
-        if (!loaded.has(kind)) loaded.set(kind,(kind==='raindragon'?Promise.resolve():zodiacScript('zodiac-kit'))
-          .then(()=>script(recast.get(kind)+'.js?v='+(kind==='cloudsheep'?'20261217fidelity3':'20261217fidelity1')))
+        if (loaded.has(kind)) return loaded.get(kind);
+        if (window.LingPets?.[kind] && kind!=='dawnrooster') return Promise.resolve();
+        if (!loaded.has(kind)) loaded.set(kind,(kind==='raindragon'||kind==='dawnrooster'?Promise.resolve():zodiacScript('zodiac-kit'))
+          .then(()=>script(recast.get(kind)+'.js?v='+(growth.has(kind)?'20261217growth1':kind==='cloudsheep'?'20261217fidelity3':'20261217fidelity1')))
           .then(()=>{if(!window.LingPets?.[kind])throw Error('生肖实装未加载：'+kind)})
-          .catch(error=>{loaded.delete(kind);throw error}));
+          .catch(error=>{loaded.delete(kind);if(kind==='dawnrooster')return ensureZodiac(kind);throw error}));
         return loaded.get(kind);
       }
       if (zodiac.has(kind)) return ensureZodiac(kind);

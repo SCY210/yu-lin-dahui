@@ -1,5 +1,5 @@
-/* 卯 · 晓露成绡。化形专用。踏露兔立体原件的曲面采样、各部原点与顶点染色；不读图片。
- * 仅由化形加载器调用。单姿势共享顶点包，庭院/多人按网格行列抽稀；动作只写轴与统一时钟。
+/* 卯 · 晓露成绡。三态。踏露兔立体原件的曲面采样、各部原点与顶点染色；不读图片。
+ * 按需加载。单姿势共享顶点包，庭院/多人按网格行列抽稀；动作只写轴与统一时钟。
  */
 (function(w){
 'use strict';
@@ -78,10 +78,12 @@ function unpack(){
  }
  decoded=data;return data;
 }
-function geometry(T,compact){
+function geometry(T,compact,stage,fit){
  const data=unpack(),batches=new Map();
  for(const shape of shapes){
   const {part,kind,flags,r,c}=shape;
+  if(stage==='baby'&&(part===9||part===10))continue;
+  if(stage==='adult'&&part===10)continue;
   if(compact&&!(flags&8))continue;
   const ring=flags&1,cap=flags&2;
   const rows=compact?Math.min(r,Math.max(4,Math.ceil(r*.53))):r;
@@ -111,6 +113,10 @@ function geometry(T,compact){
       pos[3*h+k]=data.getInt16(d+2*k,true)/12500;
       color[3*h+k]=data.getUint8(d+6+k);
      }
+     if(fit){
+      const pad=b.part===1&&r===12&&c===16;
+      fit(pos,h*3,color,kind,b.part,pad?(flags===9?1:-1):0);
+     }
      if(i<rows-1&&(ring||j<cols-1)){
       const z=base+i*cols+(j+1)%cols;
       tri(h,z,z+cols);tri(h,z+cols,h+cols);
@@ -136,28 +142,88 @@ function geometry(T,compact){
 const {sin,cos,PI,max,min,exp,abs}=Math;
 const sat=x=>min(1,max(0,x)),ease=x=>sat(x)**2*(3-2*sat(x));
 function build(K,stage='ascend',options={}){
- if(stage!=='ascend')throw Error('晓露成绡仅对应化形');
+ if(!['baby','adult','ascend'].includes(stage))throw Error('未知踏露兔形态');
+ const young=stage==='baby',ascended=stage==='ascend';
+ // Each age refits the same stream around the hip, jaw and two ear roots. This includes
+ // the action anchors: the dew bead and paw must not stay at their ascended positions.
+ const xr=young?.648:.88,yr=young?.566:.864,zr=young?.85:.94;
+ const shift=young?.061:.037;
+ const [hx,hy,hz]=pivot[1];
+ const X=n=>n*xr+shift,Y=n=>n*yr,Z=n=>n*zr;
+ function headPoint(x,y,z,out){
+  out[0]=X(hx)+(x-hx)*(young?1.13:1.034);
+  out[1]=Y(hy)+(y-hy)*(young?1.24:1.05);
+  out[2]=Z(hz)+(z-hz)*(young?1.115:1.02);
+  return out;
+ }
+ const earRoots=[null,null,headPoint(...pivot[2],[]),headPoint(...pivot[3],[])];
+ function reshape(x,y,z,part,out){
+  if(part===2||part===3){
+   // Compact ear with a wider base and upright tips for the kit. Adult ears start
+   // sweeping back only above the fold rather than sharing the long spirit plume.
+   const o=pivot[part],q=earRoots[part],u=x-o[0],v=y-o[1],f=part===2;
+   const length=Math.hypot(u,v),bend=min(1,length/.88);
+   const roll=young?(f?.27:.39)+bend*(f?.25:.12):(f?.06:.12)+bend*(f?.10:.02);
+   const ca=cos(roll),sa=sin(roll);
+   const dx=u*(young?.584:.859),dy=v*(young?.503:.836);
+   out[0]=q[0]+ca*dx-sa*dy;out[1]=q[1]+sa*dx+ca*dy;out[2]=q[2]+(z-o[2])*(young?.91:.98);
+  }else if(part===1||part>=11){
+   headPoint(x,y,z,out);
+  }else if(part===8){
+   const o=pivot[8],s=young?.89:.96;
+   out[0]=X(o[0])+(x-o[0])*s;out[1]=Y(o[1])+(y-o[1])*s;out[2]=Z(o[2])+(z-o[2])*s;
+  }else if(part===9){
+   const o=pivot[9],d=max(0,x-o[0]);
+   out[0]=X(o[0])+(x-o[0])*.762;
+   out[1]=Y(o[1])+(y-o[1])*.57-.056*d;
+   out[2]=Z(o[2])+(z-o[2])*.925;
+  }else{
+   const fluffed=young?.11*max(0,1-abs(y-.76)*2.5):0;
+   out[0]=X(x);out[1]=Y(y)+fluffed*(y-.76);out[2]=Z(z)*(1+fluffed*1.6);
+  }
+  return out;
+ }
+ const point=(p,part)=>ascended?p:reshape(p[0],p[1],p[2],part,[]);
+ const rest=ascended?pivot:pivot.map(point);
+ const sample=[0,0,0],cream=[251,238,228];
+ function fit(pos,k,rgb,kind,part,cheek){
+  const origin=pivot[part],dst=rest[part];
+  const v=reshape(pos[k]+origin[0],pos[k+1]+origin[1],pos[k+2]+origin[2],part,sample);
+  for(let n=0;n<3;n++)pos[k+n]=v[n]-dst[n];
+  if(part===11||part===12){
+   pos[k]*=young?1.21:1.055;pos[k+1]*=young?1.42:1.15;pos[k+2]*=young?1.17:1.04;
+  }
+  if(cheek){
+   // Seat the whisker pad in the cheek as the shorter muzzle turns toward the camera.
+   pos[k]+=cheek===1?.026:.012;
+   pos[k+2]-=cheek===1?.056:0;
+  }
+  if(kind===0&&part<11){
+   const w=young?.205:.079;
+   for(let n=0;n<3;n++)rgb[k+n]=Math.round(rgb[k+n]*(1-w)+w*cream[n]);
+  }
+ }
  const T=K.THREE,compact=!!options.compact;
  const g=new T.Group(),body=new T.Group();
  g.add(body);
- Object.assign(g.userData,{stage:'ascend',zodiac:'dewRabbit',zodiacKind:'dewrabbit',zodiacForm:'ascend',recast:'dew-rabbit-ascend',compact});
+ Object.assign(g.userData,{stage,zodiac:'dewRabbit',zodiacKind:'dewrabbit',zodiacForm:stage,recast:'dew-rabbit-'+stage,compact});
  const joints=[];
  const pivotAt=(parent,to,from=[0,0,0])=>{
   const node=new T.Group();
   node.position.set(to[0]-from[0],to[1]-from[1],to[2]-from[2]);
   parent.add(node);return node;
  };
- const head=pivotAt(body,pivot[1]),tail=pivotAt(body,pivot[8]);
+ const head=pivotAt(body,rest[1]),tail=pivotAt(body,rest[8]);
  for(let i=0;i<parts.length;i++){
   const inHead=i===2||i===3||i>=11;
-  const joint=i===1?pivotAt(head,[0,0,0]):i===8?pivotAt(tail,[0,0,0]):inHead?pivotAt(joints[1],pivot[i],pivot[1]):pivotAt(body,pivot[i]);
+  const joint=i===1?pivotAt(head,[0,0,0]):i===8?pivotAt(tail,[0,0,0]):inHead?pivotAt(joints[1],rest[i],rest[1]):pivotAt(body,rest[i]);
   joint.name=parts[i];joint.userData.part=hits[i];joints.push(joint);
  }
  const eyes=[joints[11],joints[12]],jaw=joints[13];
- const top=pivotAt(joints[2],[-.219,2.18,-.045],pivot[2]);
- const mouth=pivotAt(jaw,[-.80,1.325,.090],pivot[13]);
- const hand=pivotAt(joints[6],[-.768,.285,.23],pivot[6]);
- const time={value:0},shine={value:0},mats=new Map(),geos=geometry(T,compact);
+ const top=pivotAt(joints[2],point([-.219,2.18,-.045],2),rest[2]);
+ const mouth=pivotAt(jaw,point([-.80,1.325,.090],13),rest[13]);
+ const hand=pivotAt(joints[6],point([-.768,.285,.23],6),rest[6]);
+ const time={value:0},shine={value:0},mats=new Map(),geos=geometry(T,compact,stage,ascended?null:fit);
  for(const {geo,part,clear} of geos){
   const flow=part===9,id=Number(clear)*2+Number(flow);
   if(!mats.has(id))mats.set(id,new T.ShaderMaterial({
@@ -210,7 +276,7 @@ function build(K,stage='ascend',options={}){
   distance+=dt*.45*walk;phase+=dt*walk*10.4;
   const swing=sin(phase),push=max(0,cos(phase)),air=walk*push*push;
   const lift=air*.048,neck=breath*.004+lift;
-  joints[0].position.y=pivot[0][1]+neck;
+  joints[0].position.y=rest[0][1]+neck;
   joints[0].rotation.z=.009*breath-.025*air;
   joints[1].position.y=neck;
   joints[1].rotation.set(.019*breath,.043*sin(1.3*t)+look*(.17+.12*sin(2.6*t))+.108*gleam,
@@ -218,6 +284,14 @@ function build(K,stage='ascend',options={}){
   const twitch=Math.pow(max(0,sin(1.42*t)),13);
   joints[2].rotation.set(-.04*sin(2.21*t)-.06*look,.042*cos(2*t),.024*sin(1.93*t)+.047*twitch+.105*gleam+.042*air);
   joints[3].rotation.set(.038*sin(1.76*t)+.1*look,.052*sin(2.33*t),-.023*sin(2.11*t)-.059*twitch-.092*gleam-.033*air);
+  if(young){
+   joints[2].rotation.z+=.17*look+.096*gleam+.14*twitch;
+   joints[3].rotation.z-=.21*look+.093*gleam+.132*twitch;
+   joints[1].rotation.z+=.035*sin(5*t);
+  }else if(!ascended){
+   joints[2].rotation.x-=.113*look;
+   joints[3].rotation.z-=.082*gleam;
+  }
   joints[8].position.y=neck*.65;joints[8].rotation.x=.075*breath;
   joints[8].rotation.z=.081*sin(2.86*t)+swing*walk*.12+gleam*.13;
   // 近前足原始姿势为提爪。后腿同蹬、前爪先落，腕部的高度补偿避免前摆时脚掌穿地。
@@ -226,15 +300,15 @@ function build(K,stage='ascend',options={}){
    const q=sin(phase+(fore?.55:PI)+(i>1?.23:0))*walk;
    const roll=q*(lead?.206:fore?.125:.16)-(lead?.14*gleam+.024*breath:0);
    leg.rotation.z=roll;
-   if(lead){leg.position.y=pivot[j][1]+neck+.028*gleam;continue;}
-   leg.position.y=pivot[j][1]+lift;
+   if(lead){leg.position.y=rest[j][1]+neck+.028*gleam;continue;}
+   leg.position.y=rest[j][1]+lift;
    const contact=.004+.046*air+.023*walk*max(0,cos(phase+(fore?.71:-.75)));
    const sx=sin(roll),cy=cos(roll);
    let sy=Infinity;
    for(const [x,y] of pads[i])sy=min(sy,(leg.position.y-contact+sx*x)/(cy*y));
    leg.scale.y=sy;
   }
-  joints[9].position.y=pivot[9][1]+neck*.6;
+  joints[9].position.y=rest[9][1]+neck*.6;
   joints[10].scale.setScalar(1+.02*breath+.055*gleam);
   if(s.prototype){
    const blink=(t+.301)%3.87;
@@ -249,10 +323,13 @@ function build(K,stage='ascend',options={}){
  };
  const box=K.bounds(g);
  return {g,body,head,tail,eyes,blush:[],wings:[],jaw,top,mouth,hand,crest:null,
-  lift:0,hover:false,centerY:.78,frameY:1.074,modelHeight:box.max.y-box.min.y,
-  forwardYaw:-PI/2,walkYaw:-PI/2,headDown:.16,lookK:.54,bouncy:.54,footprint:1.04,
+  lift:0,hover:false,centerY:young?.5:ascended?.78:.67,frameY:young?.725:ascended?1.074:.936,modelHeight:box.max.y-box.min.y,
+  forwardYaw:-PI/2,walkYaw:-PI/2,headDown:.16,lookK:.54,bouncy:.54,footprint:young?.72:ascended?1.04:.92,
   update,bookMotion,get bookBusy(){return !!cmd;},
-  bookView(aspect,yaw){return {x:0,y:1.16,z:max(4.32,4.2/aspect)+.25*abs(sin(yaw)),targetY:1.085};},
+  bookView(aspect,yaw){
+   if(young)return {x:-.063,y:.855,z:max(3.91,3.80/aspect)+.15*abs(sin(yaw)),targetY:.742};
+   if(!ascended)return {x:-.035,y:.985,z:max(4.14,4.03/aspect)+.22*abs(sin(yaw)),targetY:.926};
+   return {x:0,y:1.16,z:max(4.32,4.2/aspect)+.25*abs(sin(yaw)),targetY:1.085};},
   prototypeFx:{legs,get distance(){return distance;},get walk(){return walk;},get phase(){return phase/(2*PI);},signature:'听风'}
  };
 }

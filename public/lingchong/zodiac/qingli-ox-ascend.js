@@ -1,4 +1,4 @@
-/* 青犁牛 · 化形。原雕刻网格按关节分块，两档独立精度；仅在首次展示该形态时加载。
+/* 青犁牛 · 化形。原雕刻网格按关节分块，两档独立精度；各形态共用雕刻源，首次展示该物种时按需加载。
  * Body/Neck/Skull 及四肢等各自有局部原点；保留原顶点色、烘焙遮蔽与高模法线。 */
 (function(w){
 'use strict';
@@ -97,25 +97,170 @@ const fragmentShader=`
   }else c+=edge*rim*.22+vec3(.95,.86,.72)*.23*pow(h,26.);
   gl_FragColor=vec4(clamp(c+flash*vec3(.69,.61,.55),0.,1.),vFinish>11.5?.24:1.);
  }`;
+// 仅保留当前形态真正使用的三角形和顶点，避免原来长角的空包围盒影响取景。
+function trim(mesh,exclude){
+ const {surface,index,pos,rgb,normal}=mesh,remap=new Uint16Array(surface.length);
+ const finish=new Uint8Array(surface.length),triangles=new Uint16Array(index.length);
+ let count=0,n=0;
+ for(let i=0;i<surface.length;i++){
+  if(exclude(surface[i]))continue;
+  remap[i]=count+1;finish[count]=surface[i];
+  if(i!==count)for(const data of [pos,rgb,normal])data.copyWithin(count*3,i*3,i*3+3);
+  count++;
+ }
+ for(let i=0;i<index.length;i+=3){
+  const a=remap[index[i]],b=remap[index[i+1]],c=remap[index[i+2]];
+  if(a&&b&&c){triangles[n++]=a-1;triangles[n++]=b-1;triangles[n++]=c-1;}
+ }
+ mesh.index=triangles.slice(0,n);mesh.surface=finish.slice(0,count);
+ for(const key of ['pos','rgb','normal'])mesh[key]=mesh[key].slice(0,3*count);
+}
+// 天然分区随年龄长开：短乳角、杏色胎毛、蹄袜、颊肉、眼窝、皮甲。
+// 只在第一次进入对应精度与年龄时塑形；表情、关节和原始化形缓冲互不影响。
+function growth(level,stage){
+ const base=decode(level);
+ if(stage==='ascend')return {meshes:base,nodes:geo.nodes};
+ const key=level+stage;
+ if(cache[key])return cache[key];
+ const calf=stage==='baby',nodes={},src=geo.nodes;
+ const {max,min,abs,sqrt}=Math;
+ const ease=x=>{x=max(0,min(1,x));return x*x*(3-2*x);};
+ const sx=calf?.60:.845,sy=calf?.67:.89,sz=calf?.63:.855;
+ const hx=calf?.964:.975,hy=calf?.86:.983,hz=calf?.735:.931;
+ const skull=src.Skull[1],root=[skull[0]*sx+.023,skull[1]*sy+(calf?.119:.064),skull[2]*sz+.029];
+ const eyes=['LeftEye','RightEye'].map(k=>src[k][1].map((x,i)=>x-skull[i]));
+ for(const [name,[parent,p]] of Object.entries(src)){
+  let q=[p[0]*sx,p[1]*sy,p[2]*sz];
+  if(name==='Skull')q=root;
+  if(parent==='Skull')q=[root[0]+hx*(p[0]-skull[0]),root[1]+hy*(p[1]-skull[1]),root[2]+hz*(p[2]-skull[2])];
+  if(name==='Amulet')q[2]+=.01;
+  nodes[name]=[parent,q];
+ }
+ const meshes=[];
+ for(const a of base){
+  const {name,surface}=a;
+  if(name==='Wisp')continue;
+  const pos=a.pos.slice(),rgb=a.rgb.slice(),normal=a.normal.slice();
+  const leg=name.startsWith('Leg.'),eye=name.endsWith('Eye'),ear=name.startsWith('Ear.');
+  const mesh={...a,pos,rgb,normal};
+
+  for(let i=0;i<surface.length;i++){
+   const k=i*3,mat=surface[i],x=pos[k],y=pos[k+1],z=pos[k+2];
+   let u=sx,v=sy,w=sz,tx=0,ty=0,tz=0;
+   let r=rgb[k],g=rgb[k+1],b=rgb[k+2];
+   const warm=calf?.918:.46;
+   if(mat<=1||mat===11){
+    r=r*(1+.249*warm)+.132*warm;g=g*(1+.204*warm)+.055*warm;b=b*(1-.013*warm)+.02*warm;
+   }
+   if(name==='Skull'){
+    u=hx;v=hy;w=hz;
+    if(mat===3||mat===4||mat===5){
+     // 每侧角的角根分别埋在发际线内，幼角上扬而不是大角缩小后悬空。
+     if(calf)continue;
+     const near=x>-.119,cx=near?-.011:-.196,cy=near?.148:.143,cz=near?.17:.003;
+     const span=.682;
+     u=span;v=.601;w=.762;
+     tx=cx*hx-cx*u;
+     ty=cy*hy-cy*v+(near?x-cx:cx-x)*.015;
+     tz=cz*hz-cz*w+.002;
+
+    }else{
+     // 眼球、虹膜、眼睑、眼眶的变形连续；口鼻往后收，保留鼻翼凹陷。
+     const [a0,a1,a2]=eyes[x<-.143?0:1];
+     const dx=x-a0,dy=y-a1,dz=z-a2,rr=sqrt(dx*dx+dy*dy+dz*dz);
+     const t=ease((.152-rr)/.118)*(calf?.723:.254);
+     tx+=hx*dx*t;ty+=hy*dy*t*1.22;tz+=hz*dz*t;
+     const muzzle=ease((-y-.041)/.205);
+     if(calf&&y>a1&&mat<=2){
+      const eyelid=ease((y-a1)/.037)*ease((.133-rr)/.084);
+      ty+=eyelid*(.011-.155*(x<a0?a0-x:x-a0));tz-=eyelid*.009;
+      r+=eyelid*.091;g+=eyelid*.061;b+=eyelid*.046;
+     }
+     ty+=muzzle*(calf?.071:.021);
+     tz-=muzzle*(calf?.017:.003);
+     if(mat===1&&y>0){
+      const lock=ease(y/.079)*warm;
+      r+=.606*lock;g+=.529*lock;b+=.441*lock;
+     }
+     if(mat===1&&y<0&&calf){
+      const cream=ease((-y-.05)/.11)*ease((z-.167)/.084);
+      r+=cream*.24;g+=cream*.242;b+=cream*.22;
+     }
+     if(mat===2&&y<-.12){
+      const cream=ease((r-.21)/.35)*warm;
+      r+=.183*cream;g+=.196*cream;b+=.197*cream;
+     }
+     if(mat===0){
+      const cheek=ease((-y-.08)/.12)*warm;
+      r+=.265*cheek;g+=.223*cheek;b+=.163*cheek;
+      tx+=calf?(x+.135)*cheek*.13:0;
+     }
+    }
+   }else if(ear){
+    u=hx*(calf?.77:1);v=hy*(calf?1.26:1.06);w=hz;
+    ty+=(name==='Ear.far'?1:-1)*abs(x)*(calf?.19:.087);
+   }else if(eye){
+    const t=calf?.723:.254;
+    u=hx*(1+t);v=hy*(1+t*1.22);w=hz*(1+t);
+    if(mat===9){r*=1.03;g*=1.06;b*=1.08;}
+    if(mat===10){tx=x*.19;ty=y*.18;tz=.002;}
+   }else if(name==='Neck'||name==='Body'){
+    const worldY=y+src[name][1][1];
+    // 降低背脊与颈鬃的山峰，保留原本缰绳的贴合处。
+    ty-=max(0,worldY-1.11)*(calf?.33:.31);
+    if(name==='Body'&&mat>=4){
+     if(calf){r=.62*r+.475;g=.69*g+.266;b=.751*b+.136;}
+     else{r*=1.31;g*=1.28;b*=1.24;}
+    }
+    if(name==='Neck'){
+     const chest=ease((z-.39)/.27)*ease((.021-y)/.31);
+     const beard=ease((-y-.34)/.474)*ease((.49-z)/.28);
+     ty+=beard*(calf?.156:.074);
+     if(mat===1){r+=.255*warm*chest;g+=.263*warm*chest;b+=.236*warm*chest;}
+     if(calf&&mat===4){r+=.264;g+=.125;b+=.082;}
+    }
+   }else if(leg){
+    if(mat===1){
+     const sock=ease((.527-(src[name][1][1]+y))/.237)*(calf?.92:.486);
+     r+=(1-r)*sock*.94;g+=(.912-g)*sock*.94;b+=(.798-b)*sock*.94;
+    }
+   }else if(name==='Tail'){
+    u=calf?.896:.982;v=calf?.539:.85;w=sz;
+    ty+=x*(calf?.29:.039);
+   }else if(name==='Amulet'){
+    if(calf){r+=.117;g+=.16;b+=.09;}
+   }
+   pos[k]=u*x+tx;pos[k+1]=v*y+ty;pos[k+2]=w*z+tz;
+   rgb[k]=min(1,r);rgb[k+1]=min(1,g);rgb[k+2]=min(1,b);
+   const nx=normal[k]/u,ny=normal[k+1]/v,nz=normal[k+2]/w,len=1/sqrt(nx*nx+ny*ny+nz*nz);
+   normal[k]=nx*len;normal[k+1]=ny*len;normal[k+2]=nz*len;
+  }
+  if(name==='Body')trim(mesh,m=>m===6);
+  if(name==='Skull'&&calf)trim(mesh,m=>m>=3&&m<=5);
+  meshes.push(mesh);
+ }
+ return cache[key]={meshes,nodes};
+}
 function build(K,stage,options={}){
- if(stage!=='ascend')throw Error('青犁牛重塑仅适用于化形');
+ if(!['baby','adult','ascend'].includes(stage))throw Error('未知生肖形态');
+ const high=stage==='ascend',calf=stage==='baby';
  const T=K.THREE,{sin,cos,min,max,abs,PI}=Math;
- const meshes=decode(options.compact?'mini':'full'),g=new T.Group(),bones={},joint={};
+ const {meshes,nodes}=growth(options.compact?'mini':'full',stage),g=new T.Group(),bones={},joint={};
  g.userData.zodiac='qingliOx';g.userData.stage=stage;
  const group=(parent,name,x=0,y=0,z=0)=>{
   const o=new T.Group();o.name=name;o.position.set(x,y,z);parent.add(o);return o;
  };
  const body=group(g,'BodyControl');
- for(const [name,[parent,at]] of Object.entries(geo.nodes)){
-  const [x,y,z]=parent?geo.nodes[parent][1]:[0,0,0];
+ for(const [name,[parent,at]] of Object.entries(nodes)){
+  const [x,y,z]=parent?nodes[parent][1]:[0,0,0];
   const b=bones[name]=group(parent?joint[parent]:body,name,at[0]-x,at[1]-y,at[2]-z);
   joint[name]=group(b,name+' motion');
  }
  const head=bones.Skull,eyes=[bones.LeftEye,bones.RightEye],tail=bones.Tail,wings=[bones['Ear.far'],bones['Ear.near']];
  wings[0].userData.s=-1;wings[1].userData.s=1;
- const top=group(joint.Skull,'Top',-.04,.73,.02),crest=group(joint.Skull,'Crest',0,.19,.17);
- const jaw=group(joint.Skull,'Jaw',-.13,-.29,.37),mouth=group(jaw,'Mouth',-.02,-.035,.10);
- const hand=group(joint['Leg.RF'],'Hand',-.35,-.84,.39);
+ const top=group(joint.Skull,'Top',-.04,high?.73:calf?.323:.543,.02),crest=group(joint.Skull,'Crest',0,.19,.17);
+ const jaw=group(joint.Skull,'Jaw',calf?-.156:-.13,calf?-.165:high?-.29:-.262,calf?.246:high?.37:.36),mouth=group(jaw,'Mouth',-.02,-.035,.10);
+ const hand=group(joint['Leg.RF'],'Hand',high?-.35:calf?-.207:-.29,high?-.84:calf?-.54:-.74,high?.39:calf?.178:.275);
  // One local, mip-filtered grain field. Sampling follows model space, not screen coordinates.
  const noise=new Uint8Array(128*64*4);
  let seed=62523;
@@ -127,7 +272,27 @@ function build(K,stage,options={}){
  fibers.generateMipmaps=true;fibers.wrapS=fibers.wrapT=T.RepeatWrapping;
  fibers.minFilter=T.LinearMipmapLinearFilter;fibers.magFilter=T.LinearFilter;fibers.needsUpdate=true;
  const uniforms={power:{value:0},flash:{value:0},fibers:{value:fibers}};
- const mat=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide});
+ // 乳牛抬起前膝时折起腕关节；蹄底的高度仍由落地解算器控制。
+ const flexShader=calf?`
+ attribute vec3 pigment;attribute float finish;
+ uniform float hoofFold;
+ varying vec3 vNormal,vPigment,vPosition,vView;
+ varying float vFinish;
+ void main(){
+  vec3 p=position,n=normal;float skin=finish;
+  if(finish>19.){
+   skin-=20.;
+   float k=(1.-smoothstep(-.483,-.302,position.y))*hoofFold;
+   vec3 d=position-vec3(-.141,-.436,.103);
+   p+=k*vec3(-.75*d.y-.225*d.x,0.,.441*d.y);
+   n.y+=k*(.75*n.x-.441*n.z);
+  }
+  vec4 mv=modelViewMatrix*vec4(p,1.);
+  vNormal=normalMatrix*n;vPigment=pigment;vPosition=position;vFinish=skin;vView=-mv.xyz;
+  gl_Position=projectionMatrix*mv;
+ }`:vertexShader;
+ if(calf)uniforms.hoofFold={value:0};
+ const mat=new T.ShaderMaterial({vertexShader:flexShader,fragmentShader,uniforms,side:T.DoubleSide});
  // 对战舞台通过 emissiveIntensity 播放命中闪白、回复亮光。
  mat.emissive=new T.Color(0xffefd2);
  Object.defineProperty(mat,'emissiveIntensity',{get:()=>uniforms.flash.value,set:v=>{uniforms.flash.value=v;}});
@@ -135,14 +300,69 @@ function build(K,stage,options={}){
  const geometries=[];
  for(const {name,pos,normal,rgb,surface,index} of meshes){
   const geom=new T.BufferGeometry();geometries.push(geom);
-  for(const [key,data] of [['position',pos],['normal',normal],['pigment',rgb],['finish',surface]])
+  for(const [key,data] of [['position',pos],['normal',normal],['pigment',rgb],['finish',calf&&name==='Leg.RF'?surface.map(s=>s+20):surface]])
    geom.setAttribute(key,new T.BufferAttribute(data,key==='finish'?1:3));
   geom.setIndex(new T.BufferAttribute(index,1));
   if(name==='Wisp')mist=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide,transparent:true,depthWrite:false});
   const mesh=new T.Mesh(geom,name==='Wisp'?mist:mat);
-  mesh.name='Qingli '+name;
+  mesh.name='Qingli '+(high?'':stage+' ')+name;
   mesh.userData.part=name==='Skull'||name.endsWith('Eye')?'head':name.startsWith('Ear.')?'wing':name==='Tail'?'tail':'belly';
   joint[name].add(mesh);
+ }
+ // 以联结好的截面制作近景几何；合并同一活动锚的表面，只新增一个绘制批次。
+ function ornament(parent,name,make,material=mat){
+  const pos=[],rgb=[],finish=[],index=[];
+  const surface=(n,m,point,skin)=>{
+   const start=finish.length;
+   for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
+    const [x,y,z,r,g,b]=point(j/n,i/m);
+    pos.push(x,y,z);rgb.push(r,g,b);finish.push(skin);
+    if(i&&j){
+     const a=start+(j-1)*(m+1)+i-1;
+     index.push(a,a+1,a+m+1,a+1,a+m+2,a+m+1);
+    }
+   }
+  };
+  make(surface);
+  const geom=new T.BufferGeometry();geometries.push(geom);
+  geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geom.setAttribute('pigment',new T.Float32BufferAttribute(rgb,3));
+  geom.setAttribute('finish',new T.Float32BufferAttribute(finish,1));
+  geom.setIndex(index);geom.computeVertexNormals();
+  const mesh=new T.Mesh(geom,material);mesh.name=name;parent.add(mesh);
+  return mesh;
+ }
+ if(calf){
+  // 乳角从发际向外长，青玉尖端与根部包金共享曲面。
+  const buds=ornament(joint.Skull,'Qingli milk horns',surface=>{
+   for(const s of [-1,1]){
+    const curl=(t,u,cuff)=>{
+     const near=s===1,a=.117+t*1.846,b=u*2*PI;
+     const r=(.044+.005*sin(4*t))*(1-t*t)+.002+(cuff?.0031:0);
+     const x=(near?.019:-.21)+s*(sin(a)-.105)*.109;
+     const y=(near?.117:.116)+(1-cos(a))*.094;
+     const z=(near?.135:.006)+.01*t;
+     const col=cuff?[.884,.605,.298]:[.394+.246*t,.592+.234*t,.507+.156*t];
+     return [x-s*sin(a)*r*cos(b),y+cos(a)*r*cos(b),z+s*r*sin(b),...col];
+    };
+    surface(options.compact?10:17,options.compact?8:14,(t,u)=>curl(t,u,false),3);
+    surface(2,options.compact?8:14,(t,u)=>curl(.161+.087*t,u,true),5);
+   }
+  });
+  buds.userData.part='head';
+  // 笑口建在下颌而不是场景前方；跟随啃食动作轻轻开合。
+  const smile=ornament(jaw,'Qingli first smile',surface=>{
+   const lobe=(center,rx,ry,rz,pig,skew=0)=>{
+    surface(options.compact?6:11,options.compact?12:24,(t,u)=>{
+     const h=cos(t*PI),s=sin(t*PI),dx=rx*s*cos(u*PI*2),dz=rz*s*sin(u*PI*2);
+     return [center[0]+dx,center[1]+ry*h+dx*.056+skew*dx*dx,center[2]+dz-dx*.335,pig[0],pig[1],pig[2]];
+    },6);
+   };
+   lobe([0,-.051,.055],.082,.041,.066,[.81,.647,.52],1.85);
+   lobe([0,-.036,.084],.068,.034,.048,[.168,.082,.064],2.65);
+   lobe([-.008,-.053,.104],.039,.014,.032,[.883,.417,.337],1.81);
+  });
+  smile.userData.part='head';
  }
  let t=0,walk=0,step=0,move=0,look=0,power=0,command=null,freed=false;
  const ease=x=>{x=min(1,max(0,x));return x*x*(3-2*x);};
@@ -172,12 +392,17 @@ function build(K,stage,options={}){
   walk+=((s.sleep?0:k==='walk'?a:min(1,max(0,(s.walkSpeed||0)*1.24)))-walk)*pace;
   power+=((k==='signature'?a:s.act==='cast'?.8:0)-power)*pace;
   look+=((k==='look'?a:s.looking?.41:0)-look)*pace;
-  const dz=walk*.46*dt;step+=dz/.41;move+=dz;
+  const dz=walk*(high?.46:calf?.344:.412)*dt;step+=dz/(high?.41:calf?.252:.34);move+=dz;
   const phi=step*PI*2,breath=sin(t*1.9),scrape=k==='signature'?a*sin(q*PI*2):0;
   const sway=joint.Body;sway.position.y=.003*breath+.005*walk*sin(phi*2);
   sway.rotation.z=.008*walk*cos(phi);
   joint.Neck.rotation.set(.012*breath+.075*scrape+.015*walk*cos(phi*2),0,.047*scrape);
   joint.Skull.rotation.set(.015*breath+.07*scrape-.04*look,.118+.022*sin(t*1.43)+.15*look*sin(t*2.7),.015*sin(t*1.19)+.05*scrape);
+  if(!high){
+   joint.Skull.rotation.x-=calf?.184:.09;
+   joint.Skull.rotation.y+=calf?.109:.019;
+   joint.Skull.rotation.z-=calf?.127:.041;
+  }
   joint.Tail.rotation.set(.037*sin(t*2.46),.082*sin(t*2.18)+.12*walk*sin(phi),.04*power);
   joint.Amulet.rotation.set(.02*sin(t*2.15)-.12*scrape,0,.07*walk*cos(phi)+.035*sin(t*1.86));
   for(let i=0;i<2;i++){
@@ -186,12 +411,14 @@ function build(K,stage,options={}){
    b.rotation.z=d*(.024*sin(t*2.21+d)+.09*look+.055*power);
   }
   const cs=cos(sway.rotation.z),sn=sin(sway.rotation.z);
+  const paw=calf&&!s.sleep?(1-walk)*ease((cos(t*1.52)+.08)*1.17):0;
+  if(calf)uniforms.hoofFold.value=paw;
   for(const l of legs){
    const f=(step+l.phase)%1,arc=f>.66?sin((f-.66)*PI/.34):0;
-   const limb=l.anchor,lift=.078*walk*arc*arc+(l===legs[0]?.085*max(0,scrape):0);
-   const shift=walk*.14*(.5-f+ease((f-.66)/.34))+.052*(l===legs[0]?scrape:0);
+   const limb=l.anchor,lift=.078*walk*arc*arc+(l===legs[0]?.085*max(0,scrape)+.161*paw:0);
+   const shift=walk*(high?.14:calf?.122:.138)*(.5-f+ease((f-.66)/.34))+.052*(l===legs[0]?scrape:0);
    limb.position.set(-shift*.23,lift-sway.position.y,shift*.20);
-   limb.rotation.x=-shift*.57;limb.rotation.z=-shift*.57-sway.rotation.z;
+   limb.rotation.x=-shift*.57;limb.rotation.z=-shift*.57-sway.rotation.z;if(calf&&l===legs[0]){limb.rotation.z-=.21*paw;limb.rotation.x+=.145*paw;}
    const {sole,rest}=l,co=cos(limb.rotation.z),si=sin(limb.rotation.z),cp=cos(limb.rotation.x),sp=sin(limb.rotation.x);
    const ax=sn*co+cs*cp*si,ay=-sn*si+cs*cp*co,az=-cs*sp;
    let floor=Infinity;
@@ -213,9 +440,11 @@ function build(K,stage,options={}){
  };
  const bounds=K.bounds(g);
  return {g,body,head,tail,eyes,blush:[],wings,jaw,crest,top,mouth,hand,lift:0,hover:false,
-  centerY:.91,frameY:.94,modelHeight:bounds.max.y-bounds.min.y,forwardYaw:-.84,walkYaw:-.84,
-  headDown:.16,lookK:.55,bouncy:.54,footprint:1.13,update,bookMotion:act,get bookBusy(){return !!command},
-  bookView(aspect,yaw=0){return {x:-.072*cos(yaw),y:1.26,z:max(4.55,5.15/aspect)*(1+.027*(1-cos(yaw))+.025*abs(sin(yaw))),targetY:.98,targetZ:0};},
+  centerY:high?.91:calf?.59:.802,frameY:high?.94:calf?.62:.831,modelHeight:bounds.max.y-bounds.min.y,forwardYaw:-.84,walkYaw:-.84,
+  headDown:.16,lookK:.55,bouncy:.54,footprint:high?1.13:calf?.648:.902,update,bookMotion:act,get bookBusy(){return !!command},
+  bookView(aspect,yaw=0){
+   if(!high)return {x:(calf?.011:.003)*cos(yaw)-.013*sin(yaw),y:calf?.842:1.04,z:max(calf?2.945:3.74,(calf?3.491:4.473)/aspect)*(1+.018*(1-cos(yaw))+.052*abs(sin(yaw))),targetY:calf?.627:.832,targetZ:0};
+   return {x:-.072*cos(yaw),y:1.26,z:max(4.55,5.15/aspect)*(1+.027*(1-cos(yaw))+.025*abs(sin(yaw))),targetY:.98,targetZ:0};},
   prototypeFx:{legs,get distance(){return move;},get walk(){return walk;},get phase(){return step;},signature:'回垄'}
  };
 }

@@ -1,4 +1,4 @@
-/* 织云羊 V6 · 化形（圆颔松绒）。原雕刻网格按关节分块，两档独立精度；仅在首次展示该形态时加载。
+/* 织云羊 V6 · 化形（圆颔松绒）。原雕刻网格按关节分块，两档独立精度；各形态共用雕刻源，首次展示该物种时按需加载。
  * Body/Collar/Skull 及四肢等各自有局部原点；保留原顶点色、烘焙遮蔽与高模法线。 */
 (function(w){
 'use strict';
@@ -114,24 +114,134 @@ const fragmentShader=`
   }else c=vPigment*.82;
   gl_FragColor=vec4(clamp(c+flash*vec3(.69,.61,.55),0.,1.),1.);
  }`;
+// 仅保留当前形态真正使用的三角形和顶点，避免原来长角的空包围盒影响取景。
+function trim(mesh,exclude){
+ const {surface,index,pos,rgb,normal}=mesh,remap=new Uint16Array(surface.length);
+ const finish=new Uint8Array(surface.length),triangles=new Uint16Array(index.length);
+ let count=0,n=0;
+ for(let i=0;i<surface.length;i++){
+  if(exclude(surface[i]))continue;
+  remap[i]=count+1;finish[count]=surface[i];
+  if(i!==count)for(const data of [pos,rgb,normal])data.copyWithin(count*3,i*3,i*3+3);
+  count++;
+ }
+ for(let i=0;i<index.length;i+=3){
+  const a=remap[index[i]],b=remap[index[i+1]],c=remap[index[i+2]];
+  if(a&&b&&c){triangles[n++]=a-1;triangles[n++]=b-1;triangles[n++]=c-1;}
+ }
+ mesh.index=triangles.slice(0,n);mesh.surface=finish.slice(0,count);
+ for(const key of ['pos','rgb','normal'])mesh[key]=mesh[key].slice(0,3*count);
+}
+// 织云羊三阶共用一份原雕刻数据。保留化形的脸、毛流、四蹄与绑定，
+// 幼、成分别塑形并按精度缓存，绝不写回原来的顶点缓冲。
+function growth(level,stage){
+ const base=decode(level);
+ if(stage==='ascend')return {meshes:base,nodes:geo.nodes};
+ const key=level+stage;
+ if(cache[key])return cache[key];
+ const lamb=stage==='baby',nodes={},src=geo.nodes;
+ const {max,min,abs,sqrt}=Math;
+ const ease=x=>{x=max(0,min(1,x));return x*x*(3-2*x);};
+ const sx=lamb?.715:.902,sy=lamb?.668:.895,sz=lamb?.514:.815;
+ const hx=lamb?1.04:1.124,hy=lamb?1.01:1.096,hz=lamb?.919:1.013;
+ const skull=src.Skull[1],root=[0,skull[1]*sy+(lamb?-.013:.018),skull[2]*sz+(lamb?.146:.028)];
+ const eyes=['Eye.far','Eye.near'].map(k=>src[k][1].map((x,i)=>x-skull[i]));
+ for(const [name,[parent,p]] of Object.entries(src)){
+  let q=[p[0]*sx,p[1]*sy,p[2]*sz];
+  if(name==='Skull')q=root;
+  if(parent==='Skull')q=[root[0]+hx*(p[0]-skull[0]),root[1]+hy*(p[1]-skull[1]),root[2]+hz*(p[2]-skull[2])];
+  if(name==='Collar')q[2]+=(lamb?.035:0);
+  nodes[name]=[parent,q];
+ }
+ const meshes=[];
+ for(const a of base){
+  const {name,surface}=a;
+  const pos=a.pos.slice(),rgb=a.rgb.slice(),normal=a.normal.slice();
+  const leg=name.startsWith('Leg.'),eye=name.startsWith('Eye.'),ear=name.startsWith('Ear.');
+  const mesh={...a,pos,rgb,normal};
+
+  for(let i=0;i<surface.length;i++){
+   const k=i*3,mat=surface[i],x=pos[k],y=pos[k+1],z=pos[k+2];
+   let u=sx,v=sy,w=sz,tx=0,ty=0,tz=0;
+   let r=rgb[k],g=rgb[k+1],b=rgb[k+2];
+   if(name==='Skull'){
+    u=hx;v=hy;w=hz;
+    if(mat===3||mat===4){
+     const near=x>0,cx=near?.126:-.113,cy=near?.139:.11,cz=near?-.084:.002;
+     u=.643;v=.733;w=.667;
+     tx=cx*hx-cx*u;ty=cy*hy-cy*v;tz=cz*hz-cz*w;
+    }else{
+     const [a0,a1,a2]=eyes[x<.021?0:1];
+     const dx=x-a0,dy=y-a1,dz=z-a2,rr=sqrt(dx*dx+dy*dy+dz*dz);
+     const t=ease((.133-rr)/.09)*(lamb?.261:.085);
+     tx+=hx*dx*t;ty+=hy*dy*t*1.36;tz+=hz*dz*t;
+     const muzzle=ease((z-.184)/.1);
+     if(lamb){
+      ty-=muzzle*.008;tz-=muzzle*.012;
+      const d=ease((.035-y)/.037)*muzzle;
+      ty-=d*.019;
+     }
+    }
+   }else if(ear){
+    u=hx*(lamb?.86:1);v=hy*(lamb?1.3:1.06);w=hz;
+    ty-=abs(x)*(lamb?.13:.052);
+   }else if(eye){
+    const t=lamb?.261:.085;
+    u=hx*(1+t);v=hy*(1+t*1.36);w=hz*(1+t);
+    if(mat===9){tx=x*.17;ty=y*.17;tz=.001;}
+   }else if(name==='Crown'){
+    u=hx;v=hy*(lamb?1.24:1);w=hz;
+   }else if(name==='Body'){
+    if(mat===0){
+     u*=lamb?1.07:1.065;
+     v*=1+ease((1.177-y)/.622)*.039;
+     r=.85*r+.124;g=.847*g+.129;b=.792*b+.171;
+    }
+    if(mat===1){
+     const x0=src['Leg.'+(z>0?(x>0?'RF':'LF'):(x>0?'RH':'LH'))][1];
+     const sock=ease((.488-y)/.325);
+     tx+=(x-x0[0])*sock*(lamb?.226:.144);tz+=(z-x0[2])*sock*(lamb?.29:.137);
+     // 青铜护胫留在最后一阶；小羊与成羊是柔软的白色绒袜。
+     const cream=ease((.732-y)/.237);
+     r+=(.878-r)*cream;g+=(.795-g)*cream;b+=(.689-b)*cream;
+    }
+   }else if(leg){
+    u=sx*(lamb?1.23:1.093);v=sy;w=sz*(lamb?1.61:1.179);
+   }else if(name==='Tail'){
+    u=sx*(lamb?1.33:1.12);v=sy*(lamb?1.33:1.1);w=sz*(lamb?1.28:1.06);
+    ty-=z*(lamb?.285:.062);
+   }else if(name==='Collar'){
+    u=sx*(lamb?1.084:1.035);v=sy;w=sz*(lamb?1.213:1.012);
+   }
+   pos[k]=u*x+tx;pos[k+1]=v*y+ty;pos[k+2]=w*z+tz;
+   rgb[k]=min(1,r);rgb[k+1]=min(1,g);rgb[k+2]=min(1,b);
+   const nx=normal[k]/u,ny=normal[k+1]/v,nz=normal[k+2]/w,len=1/sqrt(nx*nx+ny*ny+nz*nz);
+   normal[k]=nx*len;normal[k+1]=ny*len;normal[k+2]=nz*len;
+  }
+  if(name==='Skull'&&lamb)trim(mesh,m=>m===3||m===4);
+  meshes.push(mesh);
+ }
+ return cache[key]={meshes,nodes};
+}
 function build(K,stage,options={}){
- if(stage!=='ascend')throw Error('织云羊重塑仅适用于化形');
+ if(!['baby','adult','ascend'].includes(stage))throw Error('未知生肖形态');
+ const high=stage==='ascend',lamb=stage==='baby';
  const T=K.THREE,{sin,cos,min,max,abs,PI}=Math;
- const meshes=decode(options.compact?'mini':'full'),g=new T.Group(),bones={},joint={};
+ const {meshes,nodes}=growth(options.compact?'mini':'full',stage),g=new T.Group(),bones={},joint={};
  g.userData.zodiac='cloudSheep';g.userData.stage=stage;
  const group=(parent,name,x=0,y=0,z=0)=>{
   const o=new T.Group();o.name=name;o.position.set(x,y,z);parent.add(o);return o;
  };
  const body=group(g,'BodyControl');
- g.rotation.y=-.868;
- for(const [name,[parent,at]] of Object.entries(geo.nodes)){
-  const [x,y,z]=parent?geo.nodes[parent][1]:[0,0,0];
+ g.rotation.y=lamb?-.673:-.868;
+ for(const [name,[parent,at]] of Object.entries(nodes)){
+  const [x,y,z]=parent?nodes[parent][1]:[0,0,0];
   const b=bones[name]=group(parent?joint[parent]:body,name,at[0]-x,at[1]-y,at[2]-z);
   joint[name]=group(b,name+' motion');
  }
  const head=bones.Skull,eyes=[bones['Eye.far'],bones['Eye.near']],tail=bones.Tail,wings=[bones['Ear.far'],bones['Ear.near']];
  wings[0].userData.s=-1;wings[1].userData.s=1;
- const top=group(joint.Skull,'Top',0,.412,.012),crest=bones.Crown;
+ const top=group(joint.Skull,'Top',0,high?.412:lamb?.323:.379,.012),crest=bones.Crown;
  const jaw=group(joint.Skull,'Jaw',.034,.018,.193),mouth=group(jaw,'Mouth',.038,-.012,.076);
  const hand=group(joint['Leg.RF'],'Hand',0,.043,.045);
  const noise=new Uint8Array(128*64*4);
@@ -149,7 +259,33 @@ function build(K,stage,options={}){
   uniforms['hoof'+name]={value:foot.position};
   return {foot,phase:[0,.5,.75,.25][i],s:i%2?1:-1,fore:i<2,contact:true};
  });
- const mat=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide});
+ const limbShader=high?vertexShader:`
+ attribute vec3 pigment;attribute float finish;
+ uniform vec3 hoofLF,hoofRF,hoofLH,hoofRH,bodyScale;
+ uniform float hoofFold;
+ varying vec3 vN,vPigment,vPosition,vView;
+ varying float vFinish;
+ void main(){
+  vec3 p=position,rest=position/bodyScale;
+  if(abs(finish-1.)<.1&&rest.y<.56){
+   vec3 d=rest.z>0.?(rest.x>0.?hoofRF:hoofLF):(rest.x>0.?hoofRH:hoofLH);
+   float leg=(1.-smoothstep(.128,.56,rest.y))*smoothstep(.07,.17,abs(rest.x))*smoothstep(.175,.35,abs(rest.z));
+   p+=d*leg;
+   if(rest.z>.325&&rest.x<-.087){
+    float knee=smoothstep(.011,.269,rest.y)*(1.-smoothstep(.277,.561,rest.y));
+    p.z+=bodyScale.z*.101*knee*hoofFold;
+    p.y+=bodyScale.y*.037*knee*hoofFold;
+   }
+  }
+  vec4 mv=modelViewMatrix*vec4(p,1.);
+  vN=normalMatrix*normal;vPigment=pigment;vPosition=position;vFinish=finish;vView=-mv.xyz;
+  gl_Position=projectionMatrix*mv;
+ }`;
+ if(!high){
+  uniforms.bodyScale={value:new T.Vector3(lamb?.715:.902,lamb?.668:.895,lamb?.514:.815)};
+  uniforms.hoofFold={value:0};
+ }
+ const mat=new T.ShaderMaterial({vertexShader:limbShader,fragmentShader,uniforms,side:T.DoubleSide});
  mat.emissive=new T.Color(0xffefd2);
  Object.defineProperty(mat,'emissiveIntensity',{get:()=>uniforms.flash.value,set:v=>{uniforms.flash.value=v;}});
  const geometries=[];
@@ -159,9 +295,103 @@ function build(K,stage,options={}){
    geom.setAttribute(key,new T.BufferAttribute(data,key==='finish'?1:3));
   geom.setIndex(new T.BufferAttribute(index,1));
   const mesh=new T.Mesh(geom,mat);
-  mesh.name='Cloudsheep V6 '+name;
+  mesh.name='Cloudsheep V6 '+(high?'':stage+' ')+name;
   mesh.userData.part=name==='Skull'||name.startsWith('Eye.')||name==='Crown'?'head':name.startsWith('Ear.')?'wing':name==='Tail'?'tail':'belly';
   joint[name].add(mesh);
+ }
+ // 以联结好的截面制作近景几何；合并同一活动锚的表面，只新增一个绘制批次。
+ function ornament(parent,name,make,material=mat){
+  const pos=[],rgb=[],finish=[],index=[];
+  const surface=(n,m,point,skin)=>{
+   const start=finish.length;
+   for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
+    const [x,y,z,r,g,b]=point(j/n,i/m);
+    pos.push(x,y,z);rgb.push(r,g,b);finish.push(skin);
+    if(i&&j){
+     const a=start+(j-1)*(m+1)+i-1;
+     index.push(a,a+1,a+m+1,a+1,a+m+2,a+m+1);
+    }
+   }
+  };
+  make(surface);
+  const geom=new T.BufferGeometry();geometries.push(geom);
+  geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geom.setAttribute('pigment',new T.Float32BufferAttribute(rgb,3));
+  geom.setAttribute('finish',new T.Float32BufferAttribute(finish,1));
+  geom.setIndex(index);geom.computeVertexNormals();
+  const mesh=new T.Mesh(geom,material);mesh.name=name;parent.add(mesh);
+  return mesh;
+ }
+ let ribbon,veil;
+ if(lamb){
+  // 刚出绒的琥珀盘扣与一对青玉嫩芽，截面从角根到尖端连续收紧。
+  const buds=ornament(joint.Skull,'Cloudsheep horn buds',surface=>{
+   for(const s of [-1,1]){
+    const curve=(t,u,cuff)=>{
+     const a=3.12-t*5.82,b=u*2*PI,R=.065-.032*t;
+     const r=(.024-.006*t)*(.95+.051*cos(t*22))*(1-Math.pow(t,8))+.0015+(cuff?.002:0);
+     const d=.177+(R+r*cos(b))*cos(a),h=.136+(R+r*cos(b))*sin(a);
+     return [s*d,h,.033-s*.023+r*sin(b)*s+t*.032,.832+.091*t,.649+.119*t,.36+.084*t];
+    };
+    surface(options.compact?16:31,options.compact?7:13,(t,u)=>curve(t,u,false),4);
+    for(const j of [.21,.487])surface(2,options.compact?7:12,(t,u)=>curve(j+.018*t,u,true),4);
+    surface(options.compact?14:23,options.compact?8:15,(t,u)=>{
+     const a=-.329+t*2.114,b=u*PI*2,r=.031*(1-t*t)+.002;
+     const d=.112+(.063+r*cos(b))*cos(a),h=.183+(.077+r*cos(b))*sin(a);
+     const G=sin(12*t+.45*cos(b));
+     return [s*d,h,.059-s*.046+s*r*sin(b),.445+.237*t+.031*G,.672+.158*t+.064*G,.655+.116*t+.042*G];
+    },3);
+   }
+   // 微张的小嘴和卷起的舌尖，与颌线一起转动。
+   for(const pink of [false,true])surface(options.compact?5:9,options.compact?10:18,(t,u)=>{
+    const c=cos(t*PI),h=sin(t*PI),x=(pink?.017:.028)*h*cos(2*PI*u),z=.014*h*sin(2*PI*u);
+    return [.06+x,-.011+(pink?-.008:.0)+(pink?.0054:.014)*c+6.01*x*x,.234+z-.235*x+(pink?.003:0),...(pink?[.85,.426,.365]:[.294,.112,.084])];
+   },pink?5:6);
+  });
+  buds.userData.part='head';
+  ornament(joint.Body,'Cloudsheep cloud clasp',surface=>{
+   for(let j=0;j<5;j++){
+    const a=2*PI*j/5,h=cos(a),k=sin(a);
+    surface(options.compact?5:10,options.compact?7:14,(t,u)=>{
+     const c=cos(t*PI),d=sin(t*PI),v=.024*cos(u*2*PI)*d,r=.029+.035*c;
+     return [.312+.016*d*sin(u*2*PI)-.12*k*r,.689+h*r-k*v,.209+k*r+h*v,.468+.13*c,.763+.091*c,.71+.084*c];
+    },3);
+   }
+   surface(6,12,(t,u)=>[.329+.015*cos(t*PI),.689+.018*sin(t*PI)*sin(u*2*PI),.209+.018*sin(t*PI)*cos(u*2*PI),.962,.735,.387],4);
+  });
+ }else if(!high){
+  // 轻纱由同一条多色带织成，金线沿包边收束。顶点着色器只更新一个时间值。
+  veil=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,
+   uniforms:{clock:{value:0},gust:{value:0},flash:uniforms.flash},
+   vertexShader:`
+    attribute vec3 pigment; varying vec3 dye; varying float edge;
+    uniform float clock,gust;
+    void main(){
+     vec3 q=position;float t=pigment.x,u=pigment.y;
+     float f=clock-8.5*t; q.y+=t*t*(.049*sin(f)+.017*cos(1.7*f)+gust*.063*sin(5.*t));
+     q.x+=t*.039*sin(.69*f);q.z+=t*t*.029*cos(f*.61);
+     edge=u;dye=mix(vec3(.35,.71,.74),vec3(.817,.666,.937),.5+.48*sin(10.*t-3.4*u));
+     dye=mix(dye,vec3(.968,.901,.736),.26+.2*cos(24.*u-6.*t));
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
+    }`,
+   fragmentShader:`
+    varying vec3 dye;varying float edge;uniform float flash;
+    void main(){
+     float rim=smoothstep(.395,.475,abs(edge-.5));
+     gl_FragColor=vec4(mix(dye,vec3(.976,.824,.541),rim)+flash*.5,.71+.21*rim+.073*cos(edge*34.));
+    }`});
+  const path=new T.CatmullRomCurve3([
+   [.297,1.005,.452],[.397,.913,.25],[.426,.932,.05],[.323,1.053,-.135],
+   [.241,1.122,-.34],[.151,1.287,-.57],[.11,1.337,-.738],[.145,1.246,-.836],
+   [.188,1.235,-.919],[.221,1.292,-.986],[.244,1.251,-1.035]
+  ].map(p=>new T.Vector3(...p)));
+  ribbon=ornament(joint.Body,'Cloudsheep silk',surface=>{
+   surface(options.compact?30:64,7,(t,u)=>{
+    const p=path.getPoint(t),w=(u-.5)*(.132+.02*sin(17*t))*(1-Math.pow(t,6)),a=.025+1.052*t+.697*sin(t*10);
+    return [p.x+sin(a)*w,p.y+cos(a)*w,p.z+.156*w,t,u,0];
+   },0);
+  },veil);
+  ribbon.userData.part='belly';
  }
  let t=0,walk=0,step=.125,move=0,look=0,power=0,command=null,freed=false;
  const ease=x=>{x=min(1,max(0,x));return x*x*(3-2*x);};
@@ -182,10 +412,16 @@ function build(K,stage,options={}){
   walk+=((s.sleep?0:k==='walk'?a:min(1,max(0,(s.walkSpeed||0)*1.24)))-walk)*pace;
   power+=((k==='signature'?a:s.act==='cast'?.8:0)-power)*pace;
   look+=((k==='look'?a:s.looking?.41:0)-look)*pace;
-  const dz=walk*.51*dt;step+=dz/.33;move+=dz;
+  const dz=walk*(high?.51:lamb?.346:.445)*dt;step+=dz/(high?.33:lamb?.201:.275);move+=dz;
   const phi=step*PI*2,breath=sin(t*2.08),weave=power*sin(t*5.1);
   const sway=joint.Body;sway.position.y=.003*breath+.006*walk*sin(phi*2);
   joint.Skull.rotation.set(.028+.013*breath-.046*look-.069*power+.015*walk*cos(phi*2),.138+.021*sin(t*1.43)+.19*look*sin(t*2.7)+.096*power,.011*sin(t*1.19)+.043*weave);
+  if(!high){
+   joint.Skull.rotation.x+=lamb?.128:.03;
+   joint.Skull.rotation.y+=lamb?.528:.048;
+   joint.Skull.rotation.z+=lamb?.315:.014;
+   if(veil){veil.uniforms.clock.value=t*2.7;veil.uniforms.gust.value=power+.3*walk;}
+  }
   joint.Tail.rotation.set(.048*sin(t*2.46),.065*sin(t*2.18)+.12*walk*sin(phi),.04*power);
   joint.Collar.rotation.set(.018*breath+.041*weave+.013*walk*cos(phi*2),.015*sin(t*1.54),.018*weave);
   for(let i=0;i<2;i++){
@@ -193,11 +429,14 @@ function build(K,stage,options={}){
    b.rotation.x=.033*sin(t*3.1+d)+.042*look*d;
    b.rotation.z=d*(.024*sin(t*2.21+d)+.091*look+.055*power);
   }
+  const paw=high||s.sleep?0:(1-walk)*ease((cos(t*1.63)+.48)*.912);
+  if(!high)uniforms.hoofFold.value=paw;
   for(const l of legs){
    const f=(step+l.phase)%1,arc=f>.64?sin((f-.64)*PI/.36):0;
-   const lift=.059*walk*arc*arc+(l.fore&&l.s===1?.084*max(0,weave):0);
-   const shift=walk*.203*(.32-f+ease((f-.64)/.36))+.37*lift;
+   const lift=.059*walk*arc*arc+(l.fore&&l.s===1?.084*max(0,weave):0)+(l===legs[0]?paw*(lamb?.086:.107):0);
+   const shift=walk*(high?.203:lamb?.118:.169)*(.32-f+ease((f-.64)/.36))+.37*lift;
    l.foot.position.set(.007*arc*walk*l.s,lift-sway.position.y,shift);
+   if(!high&&l===legs[0])l.foot.rotation.x=.28*paw;
    l.contact=lift<.008;
   }
   if(s.prototype){
@@ -209,13 +448,15 @@ function build(K,stage,options={}){
  update(0,.016,{prototype:true});
  g.userData.dispose=()=>{
   if(freed)return;freed=true;
-  for(const obj of geometries)obj.dispose();mat.dispose();fibers.dispose();
+  for(const obj of geometries)obj.dispose();mat.dispose();veil?.dispose();fibers.dispose();
  };
  const bounds=K.bounds(g);
  return {g,body,head,tail,eyes,blush:[],wings,jaw,crest,top,mouth,hand,lift:0,hover:false,
-  centerY:.81,frameY:.95,modelHeight:bounds.max.y-bounds.min.y,forwardYaw:-.868,walkYaw:-.868,
-  headDown:.156,lookK:.54,bouncy:.54,footprint:1.04,update,bookMotion:act,get bookBusy(){return !!command},
-  bookView(aspect,yaw=0){return {x:-.007*cos(yaw),y:1.57,z:max(4.20,4.26/aspect)*(1+.025*(1-cos(yaw))+.033*abs(sin(yaw))),targetY:.887,targetZ:0};},
+  centerY:high?.81:lamb?.569:.729,frameY:high?.95:lamb?.626:.818,modelHeight:bounds.max.y-bounds.min.y,forwardYaw:lamb?-.673:-.868,walkYaw:lamb?-.673:-.868,
+  headDown:.156,lookK:.54,bouncy:.54,footprint:high?1.04:lamb?.632:.879,update,bookMotion:act,get bookBusy(){return !!command},
+  bookView(aspect,yaw=0){
+   if(!high)return {x:(lamb?-.024:.018)*cos(yaw),y:lamb?1.034:1.313,z:max(lamb?2.964:3.698,(lamb?2.986:3.876)/aspect)*(1+.021*(1-cos(yaw))+.024*abs(sin(yaw))),targetY:lamb?.653:.813,targetZ:0};
+   return {x:-.007*cos(yaw),y:1.57,z:max(4.20,4.26/aspect)*(1+.025*(1-cos(yaw))+.033*abs(sin(yaw))),targetY:.887,targetZ:0};},
   prototypeFx:{legs,get distance(){return move;},get walk(){return walk;},get phase(){return step;},signature:'织云踏'}
  };
 }

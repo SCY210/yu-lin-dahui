@@ -24,32 +24,36 @@ function fixture(){
  const get = (kind:string)=>window.LingPets[kind] as unknown as {prepare:(k:object,stage:string)=>Promise<void>,build:(k:object,stage:string)=>Model,stageNotes:{adult:string}};
  return {get,styles,window};
 }
-test('生肖新造型：只在指定形态按需加载，并发去重，失败保留旧造型且允许重试',async()=>{
+test('生肖养成模型：三个形态共享下载，脚本失败回退，允许重试',async()=>{
  const {get,styles,window}=fixture();
  const m=get('lanternmouse');const k={};
- await m.prepare(k,'baby');await m.prepare(k,'ascend');assert.equal(styles.length,0);
- const pending=[m.prepare(k,'adult'),m.prepare(k,'adult')];assert.equal(styles.length,1);
+ const pending=['baby','adult','ascend'].map(stage=>m.prepare(k,stage));
+ assert.equal(styles.length,1);
  assert.equal(styles[0].src.pathname,'/lingchong/zodiac/lantern-mouse-adult.js');
+ assert.equal(styles[0].src.search,'?v=20261217growth1');
  styles[0].onerror!();await Promise.all(pending);assert.equal(m.build(k,'adult').tag,'lanternMouse:baby');
  assert.match(m.stageNotes.adult,/沿用幼崽/);
  const retry=m.prepare(k,'adult');assert.equal(styles.length,2);
- window.LingZodiacRecast.lanternmouse=()=>make('new');
- styles[1].onload!();await retry;await m.prepare(k,'adult');
+ window.LingZodiacRecast.lanternmouse=(_,stage)=>make('new:'+stage);
+ styles[1].onload!();await retry;await m.prepare(k,'ascend');await m.prepare(k,'baby');
  assert.equal(styles.length,2);
- assert.equal(m.build(k,'adult').tag,'new');assert.match(m.stageNotes.adult,/六角灯/);
- assert.equal(m.build(k,'baby').tag,'lanternMouse:baby');assert.equal(m.build(k,'ascend').tag,'lanternMouse:ascend');
+ for(const stage of ['baby','adult','ascend'])assert.equal(m.build(k,stage).tag,'new:'+stage);
+ assert.match(m.stageNotes.adult,/六角灯/);
 });
-test('生肖新造型：贴图准备或新造型构造失败时仍能进游戏',async()=>{
+test('生肖养成模型：一个形态加载失败不影响其它形态，恢复后可再显示新版',async()=>{
  const {get,styles,window}=fixture();
  const s=get('incensesnake'), k={};
- await s.prepare(k,'baby');assert.equal(styles.length,0);
  const boot=s.prepare(k,'ascend');
  let broken=true;
- window.LingZodiacRecast.incensesnake=Object.assign(()=>make('new'),{async prepare(){if(broken)throw new Error('test texture 404');}});
- styles[0].onload!();await boot;
+ window.LingZodiacRecast.incensesnake=Object.assign(
+   (_:object,stage:string)=>make('new:'+stage),
+   {async prepare(_:object,stage:string){if(stage==='ascend'&&broken)throw new Error('test texture 404');}}
+ );
+ styles[0].onload!();await boot;await s.prepare(k,'adult');
  assert.equal(s.build(k,'ascend').tag,'incenseSnake:ascend');
- broken=false;await s.prepare(k,'ascend');assert.equal(s.build(k,'ascend').tag,'new');
- assert.equal(s.build(k,'adult').tag,'incenseSnake:baby');assert.equal(styles.length,1);
+ assert.equal(s.build(k,'adult').tag,'new:adult');
+ broken=false;await s.prepare(k,'ascend');assert.equal(s.build(k,'ascend').tag,'new:ascend');
+ assert.equal(styles.length,1);
  const d=get('nightdog'),dog=d.prepare(k,'ascend');
  window.LingZodiacRecast.nightdog=()=>{throw new Error('test failed mesh')};
  styles[1].onload!();await dog;assert.equal(d.build(k,'ascend').tag,'nightDog:ascend');

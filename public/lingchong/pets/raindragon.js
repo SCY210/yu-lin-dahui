@@ -7,19 +7,19 @@ const ease=(v,l,h)=>{const a=clamp((v-l)/(h-l));return a*a*(3-2*a)};
 const sides=[-1,1];
 const configs={
  baby:{
-  rank:0,yaw:-.83,scale:1.04,face:.984,
+  rank:0,yaw:-.76,scale:1.04,face:.984,
   // 龙首→肩→后腿→翘尾。幼崽动作支点留在四只脚上。
-  path:[[-.54,1.04,.22,.141],[-.51,.85,.16,.135],[-.4,.65,.085,.149],[-.23,.49,.035,.178],[.036,.426,.001,.182],[.302,.394,-.011,.141],[.542,.375,-.049,.101],[.716,.433,-.079,.070],[.778,.62,-.091,.045],[.685,.773,-.108,.019]],
+  path:[[-.541,.993,.226,.166],[-.52,.828,.15,.151],[-.413,.653,.1,.159],[-.229,.486,.056,.205],[.055,.405,-.012,.203],[.334,.387,-.032,.148],[.546,.381,-.057,.11],[.726,.454,-.052,.085],[.751,.657,-.037,.053],[.66,.817,.009,.028]],
   legs:[[.338,-1,.21,.03,.17,.019,-.25],[.338,1,.21,.02,.22,.018,.11],[.561,-1,.20,.02,-.16,.024,-.15],[.561,1,.20,.019,.05,.032,.08]],
-  scales:[0x234d4b,0x437b69,0x598d75,0x4c8383,0x315e61],mane:[0x2d5a5d,0x4f8985,0xa0d4c2,0xd4e7d4],belly:0xe9d0ab,
-  plates:[[.463,.17,.16,.12],[.587,.15,.13,.09]],water:[0],flow:.163,horns:.57,tail:.77,fly:false,
+  scales:[0x255348,0x3e766b,0x568b77,0x447f87,0x235264],mane:[0x25445f,0x4c7394,0xaaccdb,0xddeeea],belly:0xe9d0ab,
+  plates:[[.459,.234,.171,.112],[.608,.179,.149,.106]],water:[0],flow:.163,horns:.538,tail:.638,fly:false,
  },
  adult:{
-  rank:1,yaw:-1.04,scale:.88,face:1.01,
-  path:[[-.83,1.33,.16,.157],[-.803,1.106,.14,.133],[-.712,.896,.087,.148],[-.515,.669,.026,.186],[-.21,.536,-.035,.199],[.158,.512,-.083,.208],[.526,.485,-.132,.172],[.768,.402,-.16,.125],[1.035,.364,-.232,.101],[1.242,.494,-.284,.067],[1.252,.684,-.332,.042],[1.138,.853,-.37,.024]],
+  rank:1,yaw:-1.00,scale:.88,face:1.01,
+  path:[[-.812,1.393,.152,.173],[-.81,1.17,.145,.151],[-.734,.922,.118,.165],[-.527,.697,.058,.191],[-.238,.57,.003,.209],[.14,.554,-.071,.211],[.471,.49,-.154,.18],[.751,.37,-.222,.128],[1.037,.351,-.223,.092],[1.239,.509,-.18,.076],[1.259,.775,-.121,.056],[1.092,.992,-.033,.026]],
   legs:[[.294,-1,.25,.03,.175,.020,-.27],[.294,1,.295,.265,.379,.035,.17],[.584,-1,.245,.031,-.155,.025,-.13],[.584,1,.217,.024,.083,.01,.15]],
-  scales:[0x163c44,0x1e625a,0x48806a,0x2c7273,0x1d5158],mane:[0x163e51,0x306d78,0x5ca7a1,0x9cd8c2],belly:0xd9bf9f,
-  plates:[[.43,.29,.238,.14],[.57,.27,.22,.158],[.688,.22,.18,.12]],water:[1,2],flow:.31,horns:.86,tail:1.15,fly:false,
+  scales:[0x22483e,0x226052,0x3d756a,0x2b6b7b,0x1d4858],mane:[0x153753,0x2a6083,0x86a9bf,0xc0dfec],belly:0xd9bf9f,
+  plates:[[.394,.398,.226,.117],[.506,.372,.211,.12],[.61,.326,.18,.099]],water:[1,2],flow:.31,horns:.817,tail:.914,fly:false,
  },
  ascend:{
   rank:2,yaw:-.96,scale:.7,face:1.191,
@@ -30,7 +30,7 @@ const configs={
   plates:[[.297,.654,.322,.124],[.387,.658,.304,.167],[.475,.652,.282,.164]],water:[0,1,2],flow:.483,horns:1.1,tail:1.36,fly:true,
  }
 };
-// 化形头雕：两档均从同一组青玉鼻额、暖珠颌、琥珀瞳、鹿角、银鬃和金须抽取。
+// 三阶共用头雕：两档均从同一组青玉鼻额、暖珠颌、琥珀瞳、鹿角、银鬃和金须抽取。
 // 每组头部为两个小端 uint16（顶点数、三角面数）；顶点为 XYZ int16、RGB8、材质号；面索引为差分变长整数。
 function crownBytes(s){
  const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -54,10 +54,9 @@ function build(K,stage,opt={}){
  const color=blockout?Array(5).fill(0xaeafad):D.scales;
  const mane=blockout?Array(4).fill(0x9c9e9a):D.mane,flank=[color[0],color[1],color[2],color[3]];
  const belly=blockout?0xc1bdba:D.belly,ivory=blockout?[0xcac8c2,0xbfbfba]:[0xbc986e,0xdac6a6,0xf5dfbe];
- const claws=blockout?ivory:[0x816146,0xc3a17b,0xe9c9a2],hornCol=blockout?ivory:[0x795b43,0xb59163,0xe7ca98,0xf3dbad];
+ const claws=blockout?ivory:[0x816146,0xc3a17b,0xe9c9a2];
  const jades=blockout?mane:[0x203c39,0x316954,0x438378,0x7d9a83];
  const eaveEdge=blockout?ivory:[0x65533b,0xaa895c,0xccab6e,0xab8760];
- const ink=blockout?0x504f4c:0x101c25;
  const size=D.rank;
  const palette=(...c)=>blockout?c.map(()=>0xb8b8b2):c;
  const path=D.path,rig=[],waterMeshes=[],bones=[],rests=[];
@@ -81,9 +80,6 @@ function build(K,stage,opt={}){
  const frame=t=>frames[Math.floor(clamp(t)*rows+.5)];
  const oval=(o,p,x,y,z,a,b,c,mode=0,tilt=0,turn=0,n=17,m=14)=>A.oval(o,p,x,y,z,a,b,c,mode,tilt,turn,q(n,8),q(m,6));
  const tube=(o,p,points,dep=1,mode=0,n=12,m=18,up)=>A.tube(o,p,points,dep,mode,q(n,6),q(m,7),up);
- const loft=(o,p,points,n,m)=>A.patch(o,p,q(n,18),q(m,23),0,(t,x,y)=>{
-  const [z,cy,a,b]=profile(points,t);return V(x*a,cy+b*y,z);
- });
  function pushGrid(parent,m,n,mode,sample,pal,reverse=false){
   const buf=raw(parent),base=buf.p.length/3,shade=C(0),C0=C(pal[0]),C1=C(pal[1]),C2=C(pal[2]??pal[1]);
   for(let j=0;j<=m;j++)for(let k=0;k<=n;k++){
@@ -131,9 +127,18 @@ function build(K,stage,opt={}){
  for(let j=0;j<tailCount;j++){
   const s=j/(tailCount-1)*2-1;
   const l=D.tail*(.48+(.24-.145*s)*(1-abs(s)*.42)),w0=D.tail*(.115-abs(s)*.035);
-  const P=(u,a,d)=>V().addScaledVector(axis,u*l).addScaledVector(side,a*D.tail).add(V(0,0,d));
-  const wave=size===2?palette(0x1b515f,0x457f89,0x82b9b1,0xbdcfc5):mane;
-  tube(fan,j%3===0?manesAlt(wave):wave,[
+  const P=(u,a,d)=>{
+   const p=V().addScaledVector(axis,u*l).addScaledVector(side,a*D.tail).add(V(0,0,d));
+   if(!D.fly){
+    // 叠浪不是平扇。水梢向后回卷，外层长、内层短，留出一条透光的缝。
+    p.x+=u*u*(size===0?.157:.30)*(.92+.36*s)+.06*u*s;
+    p.y+=u*u*(.071*sin(3.4*s)+.042*s)-u*u*u*(.126*abs(s)+.038);
+    p.z+=u*(.086*s+.033*sin(2.56*s));
+   }
+   return p;
+  };
+  const wave=size===2?palette(0x1b515f,0x457f89,0x82b9b1,0xbdcfc5):[flank[2],flank[3],mane[1],mane[2],mane[3]];
+  tube(fan,j%3===0&&D.fly?manesAlt(wave):wave,[
    [...P(-.025,.018*s,0).toArray(),.024],
    [...P(.22,.044*s+.018,.025).toArray(),w0*.84],
    [...P(.43,.15*s+.045,.045-s*.05).toArray(),w0],
@@ -142,6 +147,15 @@ function build(K,stage,opt={}){
    [...P(.979,.40*s+.086,.144-s*.055).toArray(),w0*.24],
    [...P(1,.424*s-.008,.151-s*.056).toArray(),.0001]
   ],.324,1,13,25,[0,0,1]);
+  if(!D.fly&&!compact&&j%2===1){
+   // 纤细的银线顺着尾鳍走，复用同一根摆动关节。
+   const glint=palette(0x285069,0x6d9fc6,0xb9dae6,0xf4ecd3);
+   tube(fan,glint,[[...P(.29,.076*s+.028,.056+w0*.25).toArray(),.003],
+    [...P(.43,.15*s+.045,.045-s*.05+w0*.315).toArray(),.009],
+    [...P(.64,.26*s+.085,.091-s*.052+w0*.27).toArray(),.008],
+    [...P(.84,.36*s+.145,.13-s*.055+w0*.18).toArray(),.006],
+    [...P(.97,.402*s+.085,.144-s*.055).toArray(),.0001]],.47,4,6,12,[0,0,1]);
+  }
  }
  function manesAlt(p){return [p[0],p[1],p[3],p[2]]}
  // 每一片是从脊线上长出来的厚檐鳞，三维卷边收成出水嘴。
@@ -216,32 +230,72 @@ function build(K,stage,opt={}){
  const jaw=group(head,0,-.075,.108,'衔口'),mouth=group(head,0,-.111,.505),crest=group(head,0,.2,-.03),top=group(head,0,size===0?.39:.67,-.10);
  const eyes=[],wings=[],whiskers=[],locks=[];
 
- if(D.fly){
+ {
   // 将审模姿态变回关节局部空间，再接入现有龙脊；抬头、进食和拖拽仍以各自骨点为轴。
   const bytes=crownBytes(compact?liteCrown:fullCrown);
   let k=0;
   const u16=()=>bytes[k++]|bytes[k++]<<8;
   const s16=()=>((u16()<<16)>>16)/12000;
-  const f=.905/D.face,c=cos(-D.yaw),s=sin(-D.yaw);
+  const f=(D.fly?.905:size===0?.826:.881)/D.face,c=cos(.96),s=sin(.96);
   const local=(x,y,z)=>V((x*c+z*s)*f,y*f,(-x*s+z*c)*f);
-  const anchor=(x,y,z)=>local(x+.62,y-3.15,z-.03);
+  // 审模源只有一份。按解剖位置变形，挂点与表皮走同一映射，避免缩短口鼻后下颌、耳须脱节。
+  const young=size===0;
+  function growth(x,y,z,part,kind,out){
+   const fwd=-.81*x+.586*z;
+   const near=ease(z,.23,.365)*(1-ease(abs(x+.214),.072,.19));
+   const eye=near*(1-ease(abs(y-.104),.039,.137));
+   const faceStep=young?1:.34;
+   // 小龙的鼻梁较短、额骨弧度更圆；眼眶连同虹膜加宽，随年龄逐渐收窄。
+   const muzzle=faceStep*max(0,fwd-.36)*ease(fwd,.34,.51);
+   const chin=max(0,-y-.131), locks=part>=8;
+   if(locks){
+    const t=max(0,x-.12);
+    x-=t*(young?.62:.315); z*=young?.76:.92;
+    y=.119+(y-.119)*(young?.61:.84)+t*(young?.066:.018);
+   }else if(part===0&&kind===3){
+    // 鹿角从角根生长。幼崽是短冠，成年向后伸出的主枝更长。
+    x-=max(0,x+.11)*(1-D.horns);
+    y-=max(0,y-.212)*(1-D.horns);
+    z*=.84+.16*D.horns;
+   }else{
+    if(part===6||part===7){
+     const root=part===6?-.305:-.502;
+     x=root+(x-root)*(young?.55:.82);y*=young?.54:.83;
+    }
+    const lift=eye*faceStep;
+    x+=(x+.218)*lift*.23;
+    y+=(y-.104)*lift*.38+.019*faceStep*ease(y,.13,.32);
+    z+=.018*lift;
+    x+=muzzle*.263;
+    z-=muzzle*.148;
+    y+=chin*(young?.634:.355);
+    if(part===0&&kind===0)y+=.032*near*ease(y,.125,.211)*faceStep;
+   }
+   return out.set((x*c+z*s)*f,y*f,(-x*s+z*c)*f);
+  }
+  const point=V();
+  const anchor=(x,y,z,part=0,kind=0)=>D.fly?local(x+.62,y-3.15,z-.03):growth(x+.62,y-3.15,z-.03,part,kind,V());
   jaw.position.copy(anchor(-.746,3.126,.31));
   mouth.position.copy(anchor(-1.123,3.093,.445));
-  top.position.copy(anchor(-.61,4.14,.11));
-  function joint(name,x,y,z){return group(head,...anchor(x,y,z).toArray(),name)}
+  top.position.copy(anchor(-.61,4.14,.11,0,3));
+  function joint(name,x,y,z,part){return group(head,...anchor(x,y,z,part).toArray(),name)}
   eyes.push(joint('近侧琥珀瞳',-.8383,3.254,.4515),joint('远侧琥珀瞳',-1.0015,3.2478,.3809));
   wings.push(joint('近侧听雨耳',-.613,3.345,.305),joint('远侧听雨耳',-.736,3.39,-.105));
   wings[0].userData.s=1;wings[1].userData.s=-1;
-  whiskers.push(joint('近侧金须',-.925,3.119,.464),joint('远侧金须',-1.122,3.066,.404));
+  whiskers.push(joint('近侧金须',-.925,3.119,.464,6),joint('远侧金须',-1.122,3.066,.404,7));
   const bases=[[-.41,3.42,.04],[-.43,3.2,.2],[-.32,3.1,-.09]];
-  for(let layer=0;layer<3;layer++)locks.push({node:joint('流银鬃束'+layer,...bases[layer]),s:layer===1?1:-1,layer});
-  for(const node of [head,jaw,...eyes,...wings,...whiskers,...locks.map(i=>i.node)]){
+  for(let layer=0;layer<3;layer++)locks.push({node:joint('流银鬃束'+layer,...bases[layer],8+layer),s:layer===1?1:-1,layer});
+  for(const [part,node] of [head,jaw,...eyes,...wings,...whiskers,...locks.map(i=>i.node)].entries()){
    const b=raw(node),v=u16(),n=u16();
    const base=node===head?V():node.position;
    for(let i=0;i<v;i++){
     const x=s16(),y=s16(),z=s16();
-    b.p.push((x*c+z*s)*f-base.x,y*f-base.y,(-x*s+z*c)*f-base.z);
     const r=bytes[k++]/255,g=bytes[k++]/255,h=bytes[k++]/255,kind=bytes[k++];
+    if(D.fly)b.p.push((x*c+z*s)*f-base.x,y*f-base.y,(-x*s+z*c)*f-base.z);
+    else{
+     const p=growth(x,y,z,part,kind,point);
+     b.p.push(p.x-base.x,p.y-base.y,p.z-base.z);
+    }
     if(blockout)b.c.push(.70,.71,.72);else b.c.push(r,g,h);
     b.g.push(x,y,14+kind,1);
    }
@@ -252,97 +306,41 @@ function build(K,stage,opt={}){
     last+=(code>>>1)^-(code&1);b.i.push(last);
    }
   }
- }else{
- const outline=size===0?
-  [[-.285,.012,.002,.001],[-.212,.055,.151,.135],[-.112,.045,.221,.172],[-.012,.045,.238,.185],[.1,.021,.227,.157],[.197,-.002,.175,.100],[.269,-.026,.146,.069],[.364,-.026,.161,.075],[.439,-.013,.129,.065],[.461,-.017,.002,.002]]:
-  size===1?[[-.32,.0,.001,.001],[-.272,.031,.159,.124],[-.137,.045,.219,.168],[-.02,.049,.223,.181],[.092,.014,.206,.158],[.196,-.016,.158,.103],[.332,-.023,.135,.064],[.459,-.009,.143,.075],[.535,-.022,.114,.055],[.556,-.026,.001,.002]]:
-  [[-.32,.0,.001,.001],[-.272,.031,.162,.126],[-.137,.045,.23,.17],[-.02,.049,.231,.179],[.092,.019,.212,.158],[.201,-.009,.173,.108],[.319,-.013,.152,.073],[.459,-.011,.168,.083],[.529,-.022,.143,.061],[.556,-.026,.001,.002]];
- function headX(z,y){
-  let a=0,b=1;
-  for(let i=0;i<15;i++){const t=(a+b)*.5;if(profile(outline,t)[0]<z)a=t;else b=t;}
-  const [,cy,rx,ry]=profile(outline,(a+b)*.5);
-  return rx*Math.sqrt(max(.019,1-pow((y-cy)/ry,2)));
- }
- loft(head,flank,outline,33,38);
- const cr=raw(head),cream=C(belly),dark=C(blockout?0x8d9393:0x285652),glow=C(blockout?0xa9aea3:0x7c9f7d),tmp=C(0);
- for(let i=0;i<cr.p.length/3;i++){
-  const k=i*3,[x,y,z]=[cr.p[k],cr.p[k+1],cr.p[k+2]];
-  const trim=ease(z,.18,.46)*(.37+.36*ease(y,.0,.047));
-  tmp.fromArray(cr.c,k).lerp(cream,1-ease(y,-.115,-.042))
-   .lerp(dark,.44*ease(y,.059,.186)*ease(z,-.056,.269))
-   .lerp(glow,trim*.57).toArray(cr.c,k);
- }
- // Closed, sculpted warm jaw; the dark lip is a narrow line, not a row of exposed tusks.
- const short=size===0?.82:1;
- loft(jaw,ivory,[[-.145,.017,.002,.003],[-.1,-.013,.124,.053],[.006,-.025,.163,.061],[.153,-.024,.119,.043],[.243*short,-.017,.125,.032],[.36*short,.004,.142,.037],[.42*short,.029,.099,.022],[.43*short,.031,.001,.001]],17,28);
- const beard=group(head,0,-.132,.263,'颔须');
- const beardColor=blockout?ivory:size===2?[0x48677a,0xa1adab,0xece7d7,0xf2eee3]:[0x5b826e,0xb0b899,0xdaddb8,0xebd2a4];
- const beardCount=compact?2:3+size;
- for(let j=0;j<beardCount;j++){
-  const s=(j/(beardCount-1)-.5)*2,h=(.19+.108*size)*(.84+.16*(1-abs(s)));
-  tube(beard,beardColor,[[s*.069,.013,-.012,.042],[s*.078,-.075,-.014,.055],[s*.071,-h*.61,-.098,.041],[s*.065,-h*.83,-.202,.034],[s*.096,-h,-.238,.0002]],.49,2,9,18,[0,0,1]);
- }
- const browCol=palette(0x496b4f,0x769471,0x9c9c75,0xcbb489);
- for(const s of sides){
-  const mirror=group(head);mirror.scale.x=s;
-   const eye=group(mirror,.184,size===0?.052:.049,size===0?.12:.139,'眼骨');eyes.push(eye);
-   eye.rotation.y=.83;eye.rotation.z=.065;
-   const width=size===0?.079:.074,height=size===0?.085:.053;
-  oval(eye,palette(0x172326,0x242c20),0,0,.009,width*1.14,height,.042,6,0,0,20,14);
-  oval(eye,palette(0x4d380e,0xe3aa38,0xc07d1e),-.015,.004,.032,width*.81,height*.85,.026,4,0,0,18,14);
-  oval(eye,ink,-.027,.007,.054,width*(size===0?.40:.32),height*.72,.012,6,0,0,13,9);
-  oval(eye,palette(0xffe6bc),-.041,.027,.063,.0102,.0123,.0045,5,0,0,8,7);
-  const limit=size===0?.9:1;
-   tube(mirror,browCol,[[.088,.099,.25*limit,.005],[.138,.098,.212*limit,.019],[.207,.109,.137,.029],[.256,.132,.066,.032],[.275,.163,-.025,.028],[.278,.188,-.093,.001]],.80,1,11,22);
-   tube(mirror,mane,[[.108,-.052,.249*limit,.001],[.143,-.04,.215*limit,.013],[.189,-.041,.16,.019],[.233,-.034,.095,.023],[.26,-.016,-.016,.017],[.27,-.0,-.087,.0003]],.69,1,10,19);
-  // 眉骨与唇线都贴住龙首截面，鼻孔保留侧视可读性。
-oval(mirror,ink,.105,.017,(size===0?.407:.487),.032,.016,.026,6,.22,.68,11,9);
-  tube(mirror,[ink,palette(0x483a35)[0]],[[.131,-.073,.463*limit,.004],[.135,-.084,.348*limit,.006],[.12,-.077,.278*limit,.005],[.151,-.097,.187,.007],[.183,-.108,.128,.002]],.77,6,7,17);
-  // 雕出紧贴颧骨的鳞脊。小龙只留一层，避免稠密饰件抢表情。
-  for(let j=0;j<(compact||size===0?1:3);j++){
-   const y=.051-j*.052,x=.202+.008*j,sd=.10-.037*j;
-   const jadeFace=palette(0x214c43,0x4c8168,0x789b77,0xabc09a);
-   tube(mirror,j===1?flank:jadeFace,[[x-.013,y+.01,sd+.02,.011],[x+.016,y,sd-.022,.022],
-    [x+.019,y+.009,sd-.125,.031],[x+.005,y+.023,sd-.223,.024],[x-.03,y+.048,sd-.289,.0001]],.62,1,10,16,[1,0,0]);
-  }
-  const h=group(mirror,.125,.155,-.16,'鹿角根');
-  h.rotation.y=-s*.061;h.scale.setScalar(D.horns);
-  tube(h,hornCol,[[0,-.052,0,.047],[.035,.061,-.045,.056],[.101,.145,-.113,.047],[.162,.202,-.253,.041],[.198,.285,-.391,.034],[.186,.407,-.477,.029],[.15,.502,-.522,.022],[.159,.579,-.47,.001]],1,1,14,25);
-  tube(h,hornCol,[[.08,.126,-.094,.035],[.102,.24,-.087,.038],[.093,.341,-.107,.023],[.050,.391,-.095,.014],[.025,.377,-.071,.001]],1,1,10,18);
-  if(size>0){
-   tube(h,hornCol,[[.168,.233,-.275,.031],[.232,.306,-.259,.032],[.26,.392,-.258,.025],[.243,.466,-.215,.013],[.212,.469,-.185,.001]],1,1,11,19);
-   tube(h,hornCol,[[.185,.355,-.465,.031],[.251,.378,-.49,.026],[.319,.429,-.526,.024],[.335,.485,-.518,.012],[.306,.528,-.483,.001]],1,1,10,18);
-   if(size===2&&!compact)tube(h,hornCol,[[.238,.345,-.26,.021],[.277,.399,-.172,.028],[.278,.47,-.145,.018],[.242,.523,-.147,.001]],1,1,10,15)
-  }
-  const ear=group(mirror,.179,.077,-.195,'听雨耳');ear.userData.s=s;wings.push(ear);
-  tube(ear,mane,[[.009,-.016,.006,.019],[.081,.009,-.014,.058],[.139,.053,-.061,.045],[.206,.073,-.111,.021],[.254,.096,-.081,.0001]],.47,1,10,19,[0,0,1]);
-  if(!compact)tube(ear,palette(0x50736a,0x8ca698,0xd5cd9f),[[.071,.005,.012,.009],[.117,.027,-.004,.022],[.164,.055,-.042,.016],[.224,.080,-.075,.0002]],.3,1,9,15,[0,0,1]);
-  const whisk=group(mirror,.122,-.036,(size===0?.34:.389),'回旋金须');whiskers.push(whisk);
-  const sweep=size===0?.69:size===1?.96:1.105,asym=s>0?1:.86;
-  tube(whisk,blockout?ivory:[0x9b7952,0xc7a065,0xe9ce94,0xead8a6],[
-   [0,0,0,.015], [.10*sweep,.011,.062,.015], [.22*sweep,-.011,.139,.012],
-   [.37*sweep,-.066*asym,.167,.011], [.49*sweep,-.138*asym,.123,.009], [.63*sweep,-.163*asym,.015,.008],
-   [.76*sweep,-.08*asym,-.083,.006], [.75*sweep,.061*asym,-.126,.005], [.646*sweep,.126*asym,-.125,.0001]
-  ],.93,4,8,32);
-  if(size===0&&s===1&&!blockout){
-   const drip=group(whisk,.451,.023,-.113,'须尖雨露');
-   tube(drip,palette(0xbae3d6,0x80b1bb,0xcef5ee),[[0,.03,0,0],[.008,.018,.003,.012],[.011,-.01,.006,.017],[.004,-.027,.002,.002]],1,4,10,11);
-  }
-  // 上、中、下三层贴颈鬃束；根和梢有不同厚度，能随昂首自然收展。
-  for(let layer=0;layer<(compact?2:3);layer++){
-   const L=group(mirror,.145+.014*layer,.113-.106*layer,-.085-.028*layer,'行雨鬃束');locks.push({node:L,s,layer});
-   const strands=compact?2:3,l0=(.42+size*.13)*(1-.13*layer);
-   for(let j=0;j<strands;j++){
-    const u=j/(strands-1),dd=.071*u,amp=s===1?1:.883,drift=u*.12+.02;
-    tube(L,layer===0&&size===2?manesAlt(mane):mane,[
-     [-.032,-.039*layer,-.008,.020],[.074,.039+dd,-.072,.053],[.128+drift,.063+dd,-l0*.39,.057],
-     [.166+drift,.12+dd-.098*layer,-l0*.63*amp,.049],[.155+drift,.146+dd-.124*layer,-l0*.84*amp,.034],
-     [.135+drift,.182+dd-.129*layer,-l0*.97*amp,.019],[.117+drift,.239+dd-.16*layer,-l0*amp,.0001]
-    ],.45,2,11,24,[1,.04,.12]);
+  if(!D.fly){
+   // 审模图的远眼是一道透视金线。游戏能转头，沿另一侧颅骨铺开现有虹膜环，眨眼轴心随之移动。
+   const e=eyes[1],b=raw(e),cols=compact?7:14,rings=compact?3:8;
+   const nearP=V(),radius=young?1.14:1;
+   const socket=(u,v,t)=>growth(-.402+.013*t*t-.007*u,.103+radius*.034*v-.013*u,
+    .169+.065*radius*u,3,2,nearP);
+   e.position.copy(socket(0,0,0));
+   for(let i=0;i<b.p.length/3;i++){
+    const t=i===0?0:(1+floor((i-1)/cols))/rings,a=TAU*(i-1)/cols;
+    const u=t*cos(a),v=t*sin(a),p=socket(u,v,t).sub(e.position);
+    p.toArray(b.p,i*3);
+    const slit=ease(hypot(3.12*u,1.3*v),.762,1.08)*(1-ease(t,.613,.83));
+    const gleam=exp(-186*((u+.29)**2+(v-.41)**2));
+    if(!blockout){
+     b.c[3*i]=.059+slit*.708+.76*gleam;
+     b.c[3*i+1]=.071+slit*(.421-.087*v)+.73*gleam;
+     b.c[3*i+2]=.063+slit*.075+.69*gleam;
+    }
    }
+   const P=(x,y,z,r)=>[...growth(x,y,z,0,0,nearP).toArray(),r];
+   tube(head,palette(0x244439,0x365a3e,0x102c24,0x213f36),[
+    P(-.317,.173,-.033,.001),P(-.344,.185,.029,.029),P(-.38,.157,.131,.033),
+    P(-.398,.135,.206,.024),P(-.383,.102,.286,.007),P(-.366,.089,.302,.001)
+   ],.68,0,10,19,[0,0,1]);
+   tube(head,palette(0x244237,0x315747,0x436955),[
+    P(-.34,.122,.019,.001),P(-.379,.104,.089,.012),P(-.396,.078,.152,.013),
+    P(-.401,.056,.223,.012),P(-.394,.071,.284,.001)
+   ],.67,0,10,16,[0,0,1]);
   }
- }
-
+  if(young&&!blockout){
+   const tip=growth(-.919,-.214,.289,7,3,point).sub(whiskers[1].position),{x,y,z}=tip;
+   tube(whiskers[1],palette(0x4389a7,0x91cfda,0xc6f3eb),[
+    [x,y+.01,z,.001],[x,y-.021,z,.018],[x,y-.043,z,.024],[x,y-.063,z,.001]
+   ],.9,4,10,11);
+  }
  }
  const legs=[];
  for(let i=0;i<4;i++){
@@ -355,6 +353,12 @@ oval(mirror,ink,.105,.017,(size===0?.407:.487),.032,.016,.026,6,.22,.68,11,9);
   for(const o of [limb,bend,paw])o.userData.part='belly';
   const big=(fore?1:.89)*(size===0?.78:size===1?1:1.21);
   const a=bend.position,b=paw.position;
+  if(!D.fly){
+   // 肩肘向后折，髋膝向前收，改屈肘不移动脚底落点；四爪抬落仍由原关节驱动。
+   const fold=(fore?1:-1)*(size===0?.081:.116);
+   a.x+=fold;b.x-=fold;
+   a.z+=s*.035;b.z-=s*.035;
+  }
   tube(limb,flank,[[0,.036,-.02,.080*big],[a.x*.18,a.y*.17,a.z*.15,.141*big],[a.x*.52,a.y*.36,a.z*.54,.122*big],[a.x*.91,a.y*.82,a.z*.92,.084*big],[a.x*1.03,a.y*1.1,a.z*1.03,.076*big]],.96,0,14,20,[0,0,1]);
   tube(bend,flank,[[-a.x*.18,-a.y*.21,-a.z*.16,.079*big],[0,0,0,.085*big],[b.x*.24,b.y*.24,b.z*.30,.077*big],[b.x*.67,b.y*.67,b.z*.71,.061*big],[b.x,b.y*1.05,b.z*1.05,.049*big]],.80,0,12,18,[0,0,1]);
   oval(paw,flank,0,-.014,.038,.102*big,.063*big,.10*big,0,0,0,13,12);
@@ -364,6 +368,13 @@ oval(mirror,ink,.105,.017,(size===0?.407:.487),.032,.016,.026,6,.22,.68,11,9);
    tube(paw,claws,[[x*.95,-.034,.162*l,.022*l],[x*1.19,-.039,.212*l,.023*l],[x*1.21,-.062,.224*l,.016*l],[x*1.19,-.087,.221*l,.0001]],.84,4,9,13);
   }
   tube(paw,claws,[[-s*.043,-.021,.033,.031*big],[-s*.095,-.022,-.014,.038*big],[-s*.116,-.072,-.039,.018*big],[-s*.123,-.101,-.008,.0001]],1,4,9,13);
+  if(!D.fly&&!compact){
+   // 从肘后挑起一层小浪鳍，留在前臂关节上。幼崽只长出短绒，成体向后掠。
+   const l=fore?big:big*.86;
+   const silver=palette(flank[2],mane[1],mane[2],mane[3]);
+   tube(bend,silver,[[.02,-.023,.034*s,.031*l],[.077*l,.007,.051*s,.04*l],
+    [.124*l,.037,.06*s,.035*l],[.15*l,.058,.068*s,.013*l],[.143*l,.088,.072*s,.0001]],.41,1,7,10,[0,0,1]);
+  }
   if(size>0){
    const colors=size===2?mane:[flank[0],flank[1],mane[1],mane[2]];
    tube(bend,colors,[[0,.014,.003,.05*big],[s*.059,.042,-.067,.055*big],[s*.087,.072,-.147,.046*big],[s*.124,.093,-.206,.032*big],[s*.131,.137,-.279,.0001]],.47,2,10,16,[1,0,0]);
@@ -474,7 +485,7 @@ oval(mirror,ink,.105,.017,(size===0?.407:.487),.032,.016,.026,6,.22,.68,11,9);
   waterMat.uniforms.gust.value=force;
  }
  g.scale.setScalar(D.scale);
- g.name='行雨龙·云檐承雨';g.userData.zodiac='rainDragon';g.userData.zodiacKind='raindragon';g.userData.zodiacForm=stage;g.userData.raindragonRevision=D.fly?'jade-crown-v3':'rain-eaves-v2';
+ g.name='行雨龙·云檐承雨';g.userData.zodiac='rainDragon';g.userData.zodiacKind='raindragon';g.userData.zodiacForm=stage;g.userData.raindragonRevision=D.fly?'jade-crown-v3':'jade-growth-v4';
  g.userData.raindragonRig={joints:bones.length,feet:legs.length,plateCount:plateNodes.length,outlets:waterMeshes.length,compact};
  let disposed=false;
  g.userData.dispose=()=>{

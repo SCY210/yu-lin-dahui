@@ -5,10 +5,7 @@ const Z=w.ZodiacModelKit,{PI,TAU,clamp,rise,frac,smooth,sideList}=Z.t;
 const {sin,cos,hypot,pow,sqrt,min,max,abs,exp}=Math;
 const kind='thundermonkey',label='掣雷猴';
 const coat=[0x222433,0x333345,0x443d54,0x51445c,0x4d4159,0x364058];
-const belly=[0x7d695b,0xa48b76,0xc3ac96,0xe2cbb0,0xe9d5bd];
-const cheek=[0x806970,0xab9389,0xd5bda9,0xeedbc9];
 const skin=[0x815b56,0xab786c,0xcc9785,0xeab39e,0xca9a8b];
-const ear=[0x704854,0x8e5361,0xc47e79,0xdb9588,0x9c6465,0x553749];
 const indigo=[0x211d37,0x382651,0x4e376d,0x79668b,0x8f6ca7];
 const slate=[0x181929,0x29334b,0x4b617b,0x5e7590,0x64678f];
 const teal=[0x182737,0x263e58,0x396470,0x4b8e8f,0x76aeb1];
@@ -23,27 +20,27 @@ const mineral=[
 ];
 const forms={
  baby:{
-  modelScale:.94,frame:.66,headAt:[0,.727,.264],headScale:[.971,.985,.929],
+  modelScale:.94,frame:.66,headAt:[0,.718,.303],headScale:[1.166,1.161,1.13],
   pivot:[.343,-.257],stride:.213,speed:.329,stepHeight:.081,
   trunk:[[-.416,.328,.001,.001],[-.377,.327,.133,.154],[-.295,.333,.207,.218],[-.17,.35,.212,.233],
    [-.048,.413,.18,.211],[.112,.5,.191,.195],[.237,.558,.181,.178],[.32,.619,.13,.12],[.416,.665,.001,.001]],
   fore:[.165,.509,.143,.248,.288,1,.093,.063,.287],hind:[.147,.301,-.222,.181,.197,-1,.106,.056,-.264],
   tail:[[0,.335,-.325,.043],[.076,.318,-.447,.041],[.199,.387,-.548,.036],[.349,.519,-.58,.032],
-   [.445,.673,-.545,.029],[.433,.816,-.49,.026],[.346,.921,-.462,.022],[.366,1.041,-.44,.017],
-   [.463,1.133,-.414,.01],[.521,1.169,-.4,.001]],
-  crests:5,plates:8,leaf:.082,width:.027,palm:.87,fur:.64,eye:1.04,strand:.84,brace:.077,
+   [.508,.65,-.545,.038],[.568,.824,-.49,.034],[.538,.953,-.445,.03],[.46,1.072,-.403,.026],
+   [.322,1.152,-.32,.021],[.205,1.135,-.293,.001]],
+  plates:8,leaf:.137,width:.054,palm:.89,fur:.67,brace:.084,
  },
  adult:{
-  modelScale:1.01,frame:.79,headAt:[0,.819,.329],headScale:[1,.963,.993],
+  modelScale:1.01,frame:.79,headAt:[0,.836,.38],headScale:[1.069,1.033,1.041],
   pivot:[.413,-.286],stride:.291,speed:.496,stepHeight:.112,
   trunk:[[-.586,.392,.001,.001],[-.528,.409,.15,.166],[-.422,.421,.213,.223],[-.312,.447,.225,.236],
    [-.168,.505,.201,.217],[.012,.584,.211,.202],[.177,.666,.235,.216],[.308,.728,.213,.182],
    [.414,.763,.161,.136],[.496,.793,.001,.001]],
   fore:[.211,.647,.194,.338,.378,1,.127,.072,.428],hind:[.181,.402,-.334,.24,.247,-1,.131,.066,-.379],
   tail:[[0,.409,-.477,.051],[.089,.407,-.605,.048],[.292,.486,-.735,.044],[.524,.627,-.76,.04],
-   [.664,.815,-.7,.039],[.703,1.037,-.607,.034],[.639,1.246,-.528,.032],
-   [.456,1.394,-.453,.029],[.219,1.471,-.372,.026],[.012,1.477,-.336,.019],[-.194,1.422,-.32,.0008]],
-  crests:9,plates:11,leaf:.212,width:.063,palm:1.078,fur:.96,eye:.94,strand:1.094,brace:0,
+   [.713,.811,-.7,.043],[.781,1.053,-.607,.039],[.698,1.323,-.528,.034],
+   [.534,1.484,-.453,.032],[.247,1.578,-.372,.029],[-.03,1.575,-.329,.022],[-.294,1.519,-.254,.0008]],
+  plates:12,leaf:.252,width:.085,palm:1.078,fur:.96,brace:0,
  },
  ascend:{
   modelScale:1.03,frame:1.01,headAt:[0,.954,.477],headScale:[1.132,1.06,1.108],
@@ -56,31 +53,16 @@ const forms={
    [.876,.935,-.809,.054],[.946,1.199,-.723,.05],[.896,1.484,-.629,.048],
    [.707,1.727,-.553,.045],[.446,1.887,-.473,.042],[.132,1.946,-.391,.039],[-.188,1.908,-.28,.032],
    [-.449,1.813,-.14,.026],[-.686,1.675,-.055,.019],[-.805,1.544,-.045,.0007]],
-  crests:12,plates:15,leaf:.367,width:.122,palm:1.282,fur:1.34,eye:.9,strand:1.23,brace:0,
+  plates:15,leaf:.367,width:.122,palm:1.282,fur:1.34,brace:0,
  },
 };
-const face=[[-.232,.026,.001,.001],[-.192,.042,.163,.148],[-.137,.039,.223,.201],[-.049,.032,.249,.223],
- [.059,.027,.244,.215],[.121,.02,.224,.183],[.155,.017,.195,.155],[.182,.005,.167,.138],
- [.206,-.018,.14,.112],[.235,-.053,.111,.077],[.255,-.071,.078,.049],[.272,-.062,.041,.03],[.279,-.058,.001,.001]];
 const notes={
- baby:'细尾上挑，额绒分叉；会歪头摊掌，像在等一颗灵果。',
- adult:'肩臂和手指伸长，尾鳞一层层展开，探掌时会抬腕收指。',
+ baby:'圆耳、短吻和一簇雏雷鬃；会歪头摊掌，像在等一颗灵果。',
+ adult:'肩臂和手指伸长，靛青额鬃斜展，尾鳞生出金色枝脉，探掌时会抬腕收指。',
  ascend:'青紫鬃束从额顶铺向肩背，单尾上披层叠晶鳞，金色雷脉顺鳞而生。',
 };
-function frontal(c){
- const samples=Array.from({length:61},(_,i)=>c.A.profile(face,1-.0108*i));
- return (x,y)=>{
-  let old=0;
-  for(let i=1;i<samples.length;i++){
-   const [z,cy,a,b]=samples[i],q=1-(x/a)**2-((y-cy)/b)**2;
-   if(q>=0)return z+(samples[i-1][0]-z)*q/(q-old||1);
-   old=q;
-  }
-  return .068;
- };
-}
 /*
- * 化形头雕：双斜鼻窝、眼眶、耳腔、十束额鬃。头雕源 SHA-256：
+ * 三阶共用头雕：双斜鼻窝、眼眶、耳腔、十束额鬃。头雕源 SHA-256：
  * a55a5becfa97ecf1fcfc522c4a5e53a542459d222d80f54fa93d9078bc9b19db
  * 原雕刻逐环保留顶点并校正游戏光照；鼻翼与眼周加密，后脑稀疏。这里是纯网格数据，
  * 不是贴图；每点 9 字符，局部 XYZ 各 12 位，sRGB 各 6 位。短绒取三处经线点。
@@ -1628,8 +1610,8 @@ const portraitFur=[
 function build(K,stage,opt={}){
  const F=forms[stage];if(!F)throw Error('掣雷猴只支持幼崽、成年和化形');
  const juvenile=stage==='baby',divine=stage==='ascend';
- // 化形共用触屏档的身躯细分，给脸部纹理和轮廓留出面数预算。
- const c=Z.tools(K,divine?'ascend':'baby',divine?{...opt,touch:true}:opt),{A,V,group,orb,tube,skin:surface,paint,T,mirror}=c;
+ // 三阶共用触屏档的身躯细分，给脸部纹理和轮廓留出面数预算。
+ const c=Z.tools(K,divine?'ascend':'baby',{...opt,touch:true}),{A,V,group,orb,tube,skin:surface,paint,T,mirror}=c;
  const {g,body}=A;
  const pivot=group(body,0,F.pivot[0],F.pivot[1],'肩脊'),torso=group(pivot,0,-F.pivot[0],-F.pivot[1],'躯干');
  torso.userData.part='belly';
@@ -1640,7 +1622,8 @@ function build(K,stage,opt={}){
  });
  paint(pelt,(col,ink,x,y,z,u,q)=>{
   // 奶油色胸腹不是一块贴皮；从喉底向肩部逐渐长回深色毛。
-  const chest=(1-rise(abs(x),.114+sin(y*11)*.018,.231))*rise(z,-.25,.331);
+  const chest=divine?(1-rise(abs(x),.114+sin(y*11)*.018,.231))*rise(z,-.25,.331):
+   (1-rise(abs(x),.079+sin(y*7)*.021,.17))*rise(z,-.274,.17)*rise(y,juvenile?.12:.21,juvenile?.32:.47);
   col.lerp(ink.setHex(0xdac0a6),.855*chest);
   col.lerp(ink.setHex(0x211e31),.21*rise(abs(x),.18,.34)*(1-rise(y,.35,.65)));
  });
@@ -1655,7 +1638,7 @@ function build(K,stage,opt={}){
  const head=group(torso,...F.headAt,'头'),look=group(head,0,0,0,'猴脸');
  head.userData.part='head';head.scale.set(...F.headScale);
  const top=group(look,0,.261,0,'头顶触点'),crest=group(look,0,0,0,'前额鬃'),mane=group(torso,0,0,0,'肩鬃');
- const faceMesh=group(look,0,0,0,divine?'猕猴头雕':'桃心脸盘'),eyes=[],wings=[],earRest=[];
+ const faceMesh=group(look,0,0,0,divine?'猕猴头雕':juvenile?'掣雷幼猴头雕':'掣雷成猴头雕'),eyes=[],wings=[],earRest=[];
  let jaw,mouth;
  // 毛束主体有厚度，根藏进原有曲面；细绒只出现在约定的高光边缘。
  function lock(o,colors,path,depth=.68,n=9,m=12,style=1,fine=true){
@@ -1671,106 +1654,72 @@ function build(K,stage,opt={}){
    tube(o,colors,strand,.78,1,5,9,[0,1,.24]);
   }
  }
- if(divine){
-  top.position.y=.591;
-  jaw=group(look,0,-.093,.204,'下颌');mouth=group(look,0,-.094,.208,'嘴');
-  sculpt(c,faceMesh,look,eyes,wings,earRest,crest,jaw);
- }else{
- surface(faceMesh,coat,face,0,44,49);
- paint(faceMesh,(col,ink,x,y,z)=>{
-  const a=abs(x),brow=hypot((a-.084)/.106,(y-.041)/.141),
-   chin=hypot(a/(.122+.045*rise(y,-.11,.011)),(y+.037)/.124),field=min(brow,chin);
-  const front=rise(z,.071,.156),rim=front*(1-rise(field,.977,1.19)),core=front*(1-rise(field,.897,1.062));
-  col.lerp(ink.setHex(0x74606a),.89*rim);
-  col.lerp(ink.setHex(0xe4c3ae),.93*core);
-  col.lerp(ink.setHex(0xb8796e),.7*core*exp(-pow((z-.254)/.05,2)-pow((y+.05)/.068,2)));
-  col.lerp(ink.setHex(0xc49384),.49*core*exp(-pow((a-.147)/.036,2)-pow((y+.036)/.07,2)));
-  col.lerp(ink.setHex(0xf4dcc4),.44*core*exp(-pow((y-.14)/.07,2)));
-  col.lerp(ink.setHex(0x986f66),.51*core*exp(-pow((a-.092)/.073,2)-pow((y-.046)/.054,2)));
-  col.lerp(ink.setHex(0x67444d),.22*core*exp(-pow((a-.11)/.064,2)-pow((y-.077)/.029,2)));
- });
- const zAt=frontal(c);
- function seam(o,colors,points,m=6,width=1){
-  const line=points.map(([x,y,r,d=.0035])=>[x,y,zAt(x,y)+d,r*width]);
-  tube(o,colors,line,.655,m,8,Math.max(12,line.length*3),[0,0,1]);
- }
- function eye(o){
-  const x=.099,y=.043,rx=(juvenile?.048:.05)*F.eye,ry=(juvenile?.046:divine?.032:.039)*F.eye,at=zAt(x,y), slant=divine?.24:.14;
-  const e=group(o,x,y,at,'琥珀眼');eyes.push(e);
-  const point=(u,v)=>{
-   const X=rx*u,Y=ry*(v*(1-.23*u*u)+slant*u);
-   return V(X,Y,zAt(x+X,y+Y)-at+.0055+.012*(1-u*u-v*v));
-  };
-  A.patch(e,0x171222,17,36,6,(t,u,v)=>point(u*t,v*t));
-  paint(e,(col,ink,X,Y,Z,a,r)=>{
-   const u=X/rx,v=(Y/ry-slant*u)/(1-.23*u*u),d=hypot((u+.03)*1.03,(v+.005)*.93);
-   col.setHex(0xbe742d).lerp(ink.setHex(0xffc867),.57*rise(-v,-.07,.886));
-   col.lerp(ink.setHex(0x15101a),1-rise(d,juvenile?.593:.51,juvenile?.66:.574));
-   col.lerp(ink.setHex(0x221b22),rise(r,.69,.977));
-  });
-  const a=point(-.283,.38),r=rx*.154;
-  orb(e,0xfef1db,a.x,a.y,a.z+.002,r,r*.79,r*.55,5,0,0,9,7);
-  if(!c.compact){const b=point(.32,-.32);orb(e,0xdaaa95,b.x,b.y,b.z+.003,r*.44,r*.43,r*.41,5,0,0,7,5);}
-  const u=rx*.99,v=ry*.79;
-  seam(o,[0x462e39,0x633f43,0x4b3339],[[x-u,y-.004,.001],[x-u*.54,y+v*.83,.0026],
-   [x-.003,y+v,.0033],[x+u*.48,y+v*.94,.0031],[x+u,y+.012,.001]],6);
- }
- // 短吻的低矮鼻翼、鼻孔与嘴角都贴着同一张面弧。
- const noseY=-.029,noseZ=zAt(0,noseY);
- orb(look,[0x674147,0x9e6d64,0xd09280,0xa36c60],0,noseY,noseZ-.005,.033,.02,.023,6,0,0,20,13);
- jaw=group(look,0,-.074,.167,'下颌');mouth=group(look,0,-.086,.27,'嘴');
- orb(jaw,[0xa16a65,0xc28a7f,0xb77971],0,-.022,.056,.073,.028,.03,6,0,0,22,12);
- const lip=group(look,0,0,0,'唇缘');
- seam(lip,[0x43252d,0x55353d,0x6a4146],
-  [[-.096,-.059,.001],[-.072,-.081,.0038],[-.041,-.098,.0049],[0,-.101,.0061],
-   [.038,-.094,.0057],[.069,-.08,.0048],[.098,-.057,.001]],6);
- for(const s of sideList){
-  const side=mirror(look,s);side.userData.staticFeather=true;eye(side);
-  const e=c.ear(look,[juvenile?.217:.222,.031,-.032],s,
-    [juvenile?.088:.086,juvenile?.122:.123,-.71,.44,.38,.034,.030,-.10],ear,coat,wings);
-  earRest.push({e,s});
-  orb(side,0x412630,.016,noseY-.003,noseZ+.014,.008,.0037,.0032,6,-.26,.19,9,7);
-  seam(side,cheek,[[.036,.112,0],[.071,.123,.0078],[.112,.119,.0072],[.145,.106,.0048],[.172,.092,0]],1);
-  // 颧部细绒从面弧开始，自然盖过耳根与鬓角的接缝。
-  for(let i=0;i<6;i++){
-   if(c.compact&&i%2===1)continue;
-   const d=i/5,y=.052-.132*d,r=.019+.012*sin(PI*d),f=.75+.25*sin(2.4*i+1.3);
-   lock(side,cheek,[[.138+.053*(1-d),y,zAt(.138+.053*(1-d),y)-.01,r*.64],
-    [.192+.034*(1-d),y-.017,.113,r],
-    [.22+.033*(1-d),y-.04,.088,r*.83],
-    [.236+.043*(1-d),y-.055-.031*f,.06,r*.62],
-    [.226+.066*(1-d),y-.074-.049*f,-.007,0]],.942,8,15,1,!c.touch&&i%2===0);
+ top.position.y=divine?.591:juvenile?.361:.464;
+ jaw=group(look,0,-.093,.204,'下颌');mouth=group(look,0,-.094,.208,'嘴');
+ sculpt(c,faceMesh,look,eyes,wings,earRest,crest,jaw);
+ // 耳根、上下眼睑、睫毛和鬃根必须沿同一张脸一起长，不在面前额外挂眼球。
+ if(!divine){
+  const age=juvenile?1:.36;
+  const point=V(),base=V();
+  function grow(x,y,z,part,out){
+   const side=x<0?-1:1;
+   if(part===5){
+    // 小猴额鬃只抽一截嫩芽，成年向左斜张，留出尾环与鬃尖之间的负形。
+    const t=max(0,y-.167);
+    x-=side*max(0,abs(x)-.096)*(juvenile?.666:.282);
+    y-=t*(juvenile?.525:.26);
+    z+=max(0,-z-.105)*(juvenile?.57:.28);
+   }else if(part===3||part===4){
+    x+=(x-.185*side)*age*.26;
+    y+=(y-.058)*age*.22;
+    z+=age*.035*rise(abs(x),.192,.357);
+   }else{
+    const eyeX=abs(x)-.0835,eyeY=y-.063;
+    const ring=rise(z,.02,.092)*(1-rise(abs(eyeX),.042,.125))*(1-rise(abs(eyeY),.031,.127));
+    const cheeks=rise(abs(x),.12,.222)*(1-rise(abs(y+.023),.068,.17));
+    // 眼裂由圆转锐，幼年短吻、圆颅，顺嘴角弧度收短下巴。
+    const tilt=.019*age*(1-rise(abs(x),.02,.16))*rise(y,.063,.112);
+    x+=side*age*(ring*rise(abs(x),.004,.064)*(eyeX*.236+.003)+cheeks*.016);
+    y+=age*(ring*(eyeY*.32-.11*eyeX)-.008*ring+tilt
+     +.012*rise(-y,.115,.218)+.009*rise(y,.155,.235));
+    z-=age*(max(0,z-.123)*.277-.008*ring);
+   }
+   return out.set(x,y,z);
+  }
+  for(const [part,node] of [faceMesh,...eyes,...wings,crest,jaw,mouth].entries()){
+   const pivot=node.position;
+   grow(pivot.x,pivot.y,pivot.z,part,base);
+   if(node!==mouth){
+    const {p,c:rgb}=A.raw(node);
+    for(let i=0;i<p.length;i+=3){
+     const x=p[i]+pivot.x,y=p[i+1]+pivot.y,z=p[i+2]+pivot.z;
+     grow(x,y,z,part,point);
+     p[i]=point.x-base.x;p[i+1]=point.y-base.y;p[i+2]=point.z-base.z+(part===6?(c.compact?.009:.0016):0);
+     // 柔暖的脸颊无缝渐入颈毛。眼球和鼻孔保留原本的深色对比。
+     if(part===0||part===6){
+      const cheek=rise(z,.015,.098)*(1-rise(abs(y-.022),.093,.218));
+      const blush=rise(abs(x),.086,.12)*(1-rise(abs(x),.15,.202))*(1-rise(abs(y+.015),.018,.068));
+      const w=age*cheek*rise(rgb[i],.14,.42);
+      rgb[i]+=w*(1-rgb[i])*(.47+.18*blush);
+      rgb[i+1]+=w*(.94-rgb[i+1])*(.29-.14*blush);
+      rgb[i+2]+=w*(.86-rgb[i+2])*.27;
+     }
+    }
+   }
+   pivot.copy(base);
   }
  }
- // 额峰沿头皮向后掀开。两层毛束错开根部、走向和长度。
- for(let j=0;j<F.crests;j++){
-  const h=j/(F.crests-1)*2-1,x=.167*h,s=j%2===0?1:-1;
-  const f=(1-.59*abs(h))*(.91+.1*sin(j*2.39)),d=F.strand*.102*f;
-  const p=j%3===0?crest:look,w0=.057-(juvenile?.003:.013)*abs(h);
-  lock(p,palettes[j%palettes.length],[
-   [x*.79,.133+.029*abs(h),.103-.049*abs(h),w0*.38],
-   [x*.85,.197,.067,w0*.82],
-   [x*1.04-.022,.234+d,-.013,w0],
-   [x*1.17-.047,.238+d*1.42,-.071-d*.54,w0*.814],
-   [x*1.43-.066-s*.02,.221+d*1.48,-.114-d*1.37,w0*.54],
-   [x*1.61-.044-s*.039,.229+d*1.89,-.128-d*2.11,0],
-  ],.773,11,19);
-  if(!juvenile&&j%2===1){
-   lock(look,palettes[(j+3)%6],[
-    [x*.63,.164,-.045,.027],[x*.87,.214,-.089,.046],
-    [x*1.36,.231+d*.42,-.176,w0*.766],[x*1.49+.026,.216+d*.92,-.239-d*.6,w0*.472],
-    [x*1.73+.034,.231+d*1.29,-.249-d*1.44,.0001],
-   ],.68,9,15,1,divine);
+ if(!divine&&!c.compact){
+  // 额边反向的小绒毛掩住大鬃束的根部，并随额鬃一起低伏。
+  for(let i=0;i<9;i++){
+   const k=i/8-.5,x=k*.205,q=abs(k),r=.007+.004*cos(i*2.39);
+   const v=juvenile?.73:1;
+   tube(crest,palettes[(i*3+2)%6],[
+    [x*.92,.012-.024*q,.051-.079*q,.0034],[x,.009-.015*q,.085-.065*q,r],
+    [x-.021*v,.029*v,.091-.065*q,r*.91],[x-.037*v,.046*v,.08-.065*q,r*.56],
+    [x-.059*v,(.058+.019*sin(1.7*i))*v,.06-.065*q,.0001]
+   ],.49,1,6,9,[0,0,1]);
   }
- }
- // 主体毛峰之间补短而细的分叉护毛，保留软边而非整齐平板。
- for(let j=0;j<(c.compact?14:c.touch?28:51);j++){
-  const u=(j*.61803399)%1,x=(u-.5)*.341,v=(.5+.5*sin(j*2.4));
-  const y=.18+.045*v-(abs(x)*.13),z=zAt(x,y)-.01;
-  const col=palettes[j%palettes.length],side=x<0?-1:1;
-  c.bristle(look,V(x,y,z),V(.29*side,.794,-.528).normalize(),V(.2*side,.31,.89).normalize(),
-   (.052+v*.083)*F.strand,.004+.003*v,[col[1],col[3]],v);
- }
  }
  // 肩颈长毛错落搭接。化形增加披鬃体积，而不是给幼崽整体放大。
  for(const s of sideList){
@@ -1788,12 +1737,14 @@ function build(K,stage,opt={}){
  }
  // 胸前细绒沿躯干曲面取样，从锁骨渐变到胸腹。保留天然白领的锯齿边。
  for(let i=0;i<(c.compact?29:c.touch?81:132);i++){
-  const u=(i*.61803398875)%1,t=.43+.435*((i*.39502941)%1),ring=-PI*(.29+.393*u);
+  const u=(i*.61803398875)%1,t=divine?.43+.435*((i*.39502941)%1):
+   .585+.267*((i*.39502941)%1+.046*cos(i*2.39)),ring=-PI*(.29+.393*u);
   const a=cos(ring),b=sin(ring),[z,y,w,h]=A.profile(F.trunk,t);
-  const n=V(a*.57,b*.61,.667).normalize(),dir=V(a*.45,-.91,-.153).normalize();
-  const wide=.0038+(.5+.5*sin(i*1.39))*.003;
-  c.bristle(pelt,V(w*a,y+h*b,z).addScaledVector(n,.006),dir,n,(.039+.067*u)*F.fur,
-   wide,[0xb19a89,0xe2cbbb],i);
+  const n=V(a*.57,b*.61,.667).normalize();
+  const dir=divine?V(a*.45,-.91,-.153).normalize():V(-a*.52+.06*sin(i*2.7),-.91,-.362).normalize();
+  const wide=(divine?.0038:.0014)+(.5+.5*sin(i*1.39))*(divine?.003:.0013);
+  c.bristle(pelt,V(w*a,y+h*b,z).addScaledVector(n,.006),dir,n,(divine?.039+.067*u:.029+.041*(1-abs(a))+.019*cos(i*2.41))*F.fur,
+   wide,divine?[0xb19a89,0xe2cbbb]:[0x967668,0xbe9a7f],i);
  }
  const tail=Z.tail(c,torso,F.tail,[0x3c3048,0x484059,0x54516d,0x394765,0x283a54],{
   amp:divine?.109:.072,kick:divine?.136:.082,m:divine?78:60,n:14,
@@ -1824,7 +1775,7 @@ function build(K,stage,opt={}){
      .addScaledVector(normal,y*W*b*.33+out);
    };
    A.patch(tail.root,mineral[(j+a)%4],c.q(16,11),c.q(19,11),4,(t,u,v)=>point(t,u,v));
-   if(q>(juvenile?.916:.45)&&a===0){
+   if(q>(juvenile?.69:.45)&&a===0){
     const gold=(arr,r)=>{
      const pts=arr.map(([h,u],i)=>{
       const v=point(h,u,sqrt(max(.0,1-u*u)),.0009);
@@ -1832,7 +1783,7 @@ function build(K,stage,opt={}){
      });
      tube(tail.root,vein,pts,.76,4,6,11);
     };
-    const r=width*(c.compact?.04:.036),d=sin(j*3.1)*.14;
+    const r=width*(c.compact?.04:divine?.036:.044),d=sin(j*3.1)*.14;
     gold([[.105,-.134],[.28,d],[.41,-.09],[.56,.146],[.71,.07],[.88,.18],[.976,.037]],r);
     if(!c.compact){
      gold([[.41,-.09],[.52,-.35],[.63,-.3],[.77,-.69],[.85,-.56]],r*.74);

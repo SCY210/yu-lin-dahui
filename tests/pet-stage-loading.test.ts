@@ -66,7 +66,7 @@ test('生肖模型用独立的固定加载名录，不预取普通对战不需�
  assert.equal(loader.has('../zodiac'),false);
  assert.equal(loader.has('__proto__'),false);
  for(const page of ['stage','desk','garden','arena','raid']){
-  assert.match(readFileSync('public/lingchong/'+page+'.html','utf8'),/shanhai-model-loader\.js\?v=20261217fidelity3/,page);
+  assert.match(readFileSync('public/lingchong/'+page+'.html','utf8'),/shanhai-model-loader\.js\?v=20261217growth1/,page);
  }
 });
 
@@ -217,4 +217,34 @@ test('流焰马单独加载且失败可以重试，同场的夏组生肖不覆�
  for(const page of ['stage','desk','arena','realm','raid','garden']){
   assert.ok(readFileSync('public/lingchong/'+page+'.html','utf8').includes('&horse=20261216fire1'),page);
  }
+});
+
+test('新版鸡优先独立加载；狗先加载与鸡资源暂时不可用均不导致错用模型',async()=>{
+ const requested:string[]=[],pets:Record<string,object>={};
+ const current={name:'新版鸡'}, old={name:'旧版鸡'};
+ let fail=true;
+ const ctx=createContext({
+  window:{LingPets:pets,LingZodiacVisual:{register(id:string){pets[id]=id==='dawnrooster'?old:{name:id}}}},
+  document:{createElement:()=>({remove(){}}),head:{appendChild(node:Tag){
+   requested.push(node.src);
+   queueMicrotask(()=>{
+    if(node.src.startsWith('zodiac/dawn-rooster.js')){
+     if(fail){fail=false;node.onerror();return;}
+     pets.dawnrooster=current;
+    }
+    node.onload();
+   });
+  }}}
+ });
+ runInContext(readFileSync('public/lingchong/shanhai-model-loader.js','utf8'),ctx);
+ const loader=ctx.window.LingShanhaiModel;
+ await loader.ensure('nightdog');
+ assert.equal(pets.dawnrooster,old);
+ await Promise.all([loader.ensure('dawnrooster'),loader.ensure('dawnrooster')]);
+ assert.equal(pets.dawnrooster,old);
+ await Promise.all([loader.ensure('dawnrooster'),loader.ensure('dawnrooster')]);
+ assert.equal(pets.dawnrooster,current);
+ await loader.ensure('springpig');
+ assert.equal(pets.dawnrooster,current);
+ assert.deepEqual(requested.filter(f=>f.includes('dawn-rooster')),Array(2).fill('zodiac/dawn-rooster.js?v=20261217growth1'));
 });

@@ -15,8 +15,8 @@ const figures={
  nightdog:['nightDog',0x8e9eb3,0x445470,0xb6c4df,1.10,1.16,1.17],
  springpig:['springPig',0xd4a39c,0xa96a72,0xf3c2a3,1.14,1.13,1.17],
 };
-// Each review-approved web asset is optional. Only the matching form loads it.
-const replacements=Object.freeze({"qingliox":{"stage":"ascend","file":"qingli-ox-ascend.js"},"incensesnake":{"stage":"ascend","file":"incense-snake-ascend.js"},"dewrabbit":{"stage":"ascend","file":"dew-rabbit-ascend.js"},"lanternmouse":{"stage":"adult","file":"lantern-mouse-adult.js"},"nightdog":{"stage":"ascend","file":"night-dog-ascend.js"},"wakingtiger":{"stage":"ascend","file":"waking-tiger-ascend.js"},"springpig":{"stage":"ascend","file":"spring-pig-ascend.js"}});
+// 每个物种按需加载一个新模型包；失败时仍能显示原造型。
+const replacements=Object.freeze({"qingliox":{"file":"qingli-ox-ascend.js","version":"20261217growth1"},"incensesnake":{"file":"incense-snake-ascend.js","version":"20261217growth1"},"dewrabbit":{"file":"dew-rabbit-ascend.js","version":"20261217growth1"},"lanternmouse":{"file":"lantern-mouse-adult.js","version":"20261217growth1"},"nightdog":{"file":"night-dog-ascend.js","version":"20261217growth1"},"wakingtiger":{"file":"waking-tiger-ascend.js","version":"20261217growth1"},"springpig":{"file":"spring-pig-ascend.js","version":"20261217growth1"}});
 const loads=new Map();
 const replacementBase=typeof document!=='undefined' && document.currentScript?.src ? new URL('.',document.currentScript.src) : null;
 function register(kind){
@@ -25,14 +25,15 @@ function register(kind){
  const source=w.LingPets?.[base],appearance=w.ZodiacAscended?.[base];
  if(!source||!appearance)throw Error('生肖造型尚未加载：'+kind);
  const replacement=replacements[kind];
- const active=stage=>stage===replacement?.stage && typeof w.LingZodiacRecast?.[kind]==='function';
+ const supports=stage=>!!replacement && (replacement.stage?stage===replacement.stage:['baby','adult','ascend'].includes(stage));
+ const active=stage=>supports(stage) && typeof w.LingZodiacRecast?.[kind]==='function';
  const prepareReplacement=async(K,stage)=>{
-  if(stage!==replacement.stage||!replacementBase)return;
+  if(!supports(stage)||!replacementBase)return;
   if(!active(stage)){
    if(!loads.has(kind)){
     const task=new Promise((ok,no)=>{
      const node=document.createElement('script');
-     node.src=new URL(replacement.file+'?v=20261217fidelity1',replacementBase);
+     node.src=new URL(replacement.file+'?v='+(replacement.version||'20261217fidelity1'),replacementBase);
      const stop=setTimeout(()=>fail(new Error('新造型加载超时')),8000);
      const fail=error=>{clearTimeout(stop);node.onload=node.onerror=null;node.remove();no(error);};
      node.onload=()=>{
@@ -46,20 +47,31 @@ function register(kind){
    }
    await loads.get(kind);
   }
-  if(active(stage))try{await w.LingZodiacRecast[kind].prepare?.(K,stage);}catch(e){fallbackUntilReady=true;return;}
-  fallbackUntilReady=false;
+  if(active(stage))try{await w.LingZodiacRecast[kind].prepare?.(K,stage);}catch(e){notReady.add(stage);return;}
+  notReady.delete(stage);
  };
- let fallbackUntilReady=false, replacementAdultShown=false;
+ const notReady=new Set();
+ const replacedForms=new Set();
+ const notes={
+  lanternmouse:{adult:'银蓝长鬃沿背扬起，弯尾高悬六角灯。',ascend:'肩背生出金缘雷绡，六角灯随尾尖晃动。'},
+  dewrabbit:{adult:'双耳舒展开来，水绡沿着肩背向后飘。'},
+  incensesnake:{adult:'颈扇渐宽，鳞间长出一对如意金卷。'},
+ };
+ const note=(stage,fallback)=>replacedForms.has(stage)?(notes[kind]?.[stage]||fallback):fallback;
  w.LingPets[kind]={
   ...source, egg:{shell,spot,glow},
   ...(replacement?{prepare:prepareReplacement}:{}),
-  stageNotes:{...source.stageNotes,get adult(){return kind==='lanternmouse'&&replacementAdultShown?'银蓝长鬃沿背扬起，弯尾高悬六角灯，耳廓藏着引雷金纹。':'沿用幼崽的轮廓，长开身形与四肢；化形换上另一套造型。';}},
+  stageNotes:{
+   ...source.stageNotes,
+   get adult(){return note('adult',replacedForms.has('adult')?'成年长出独立体态和轮廓。':'沿用幼崽的轮廓，长开身形与四肢。');},
+   get ascend(){return note('ascend',source.stageNotes?.ascend);},
+  },
   build(K,stage,options={}){
    if(!['baby','adult','ascend'].includes(stage))throw Error('未知生肖形态');
    let model, replaced=false;
-   if(active(stage)&&!fallbackUntilReady)try{model=w.LingZodiacRecast[kind](K,stage,options);replaced=!!model;}catch(e){/* use shipped model */}
+   if(active(stage)&&!notReady.has(stage))try{model=w.LingZodiacRecast[kind](K,stage,options);replaced=!!model;}catch(e){/* use shipped model */}
    if(!model)model=source.build(K,stage==='adult'?'baby':stage,options);
-   if(stage==='adult')replacementAdultShown=replaced;
+   if(replaced)replacedForms.add(stage);else replacedForms.delete(stage);
    const {g,head}=model;
    if(stage==='adult'&&!replaced){
     // 同源成年：四肢和身体拉长，头占比收紧。逐轴缩放不移动各脚的着地点。
@@ -88,5 +100,5 @@ function register(kind){
   },
  };
 }
-w.LingZodiacVisual={register,revision:'20261216z1'};
+w.LingZodiacVisual={register,revision:'20261217growth1'};
 })(window);
