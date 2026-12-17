@@ -66,7 +66,7 @@ test('生肖模型用独立的固定加载名录，不预取普通对战不需�
  assert.equal(loader.has('../zodiac'),false);
  assert.equal(loader.has('__proto__'),false);
  for(const page of ['stage','desk','garden','arena','raid']){
-  assert.match(readFileSync('public/lingchong/'+page+'.html','utf8'),/shanhai-model-loader\.js\?v=20261216r3/,page);
+  assert.match(readFileSync('public/lingchong/'+page+'.html','utf8'),/shanhai-model-loader\.js\?v=20261217fidelity1/,page);
  }
 });
 

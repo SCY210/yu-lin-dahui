@@ -51,7 +51,7 @@
       if (recast.has(kind)) {
         if (window.LingPets?.[kind]) return Promise.resolve();
         if (!loaded.has(kind)) loaded.set(kind,(kind==='raindragon'?Promise.resolve():zodiacScript('zodiac-kit'))
-          .then(()=>script(recast.get(kind)+'.js?v=20261216r3'))
+          .then(()=>script(recast.get(kind)+'.js?v='+(kind==='cloudsheep'?'20261216r3':'20261217fidelity1')))
           .then(()=>{if(!window.LingPets?.[kind])throw Error('生肖实装未加载：'+kind)})
           .catch(error=>{loaded.delete(kind);throw error}));
         return loaded.get(kind);

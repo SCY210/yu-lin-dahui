@@ -33,13 +33,13 @@ test('行雨龙按需加载，失败后可重试，与春组并行也不重复�
   assert.equal(api.has('raindragon'), true);
   assert.equal(api.isZodiac('raindragon'), true);
   await assert.rejects(api.ensure('raindragon'));
-  assert.deepEqual(traces,['pets/raindragon.js?v=20261216r3']);
+  assert.deepEqual(traces,['pets/raindragon.js?v=20261217fidelity1']);
   await Promise.all([api.ensure('raindragon'),api.ensure('raindragon'),api.ensure('dewrabbit')]);
   assert.equal(traces.filter(s=>s.startsWith('pets/raindragon.js')).length,2);
   assert.equal(pets.raindragon,stashed);
   assert.ok(pets.dewrabbit);
-  for (const page of ['stage','desk','arena','realm','raid','garden']) {
-    assert.match(asset(page+'.html'), /shanhai-model-loader\.js\?[^"]*v=20261216r3[^"]*/);
+  for (const page of ['stage','desk','arena','realm','raid','garden','world']) {
+    assert.match(asset(page+'.html'), /shanhai-model-loader\.js\?[^"]*v=20261217fidelity1[^"]*/);
   }
 });
 
