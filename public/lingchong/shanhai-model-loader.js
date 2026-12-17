@@ -21,7 +21,7 @@
     });
   }
   function zodiacScript(file){
-    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v='+(file==='zodiac-kit'?'20261216r3':'20261216z1'))
+    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v='+(file==='zodiac-kit'?'20261216r3':file==='runtime'?'20261217fidelity2':'20261216z1'))
       .catch(error=>{zodiacScripts.delete(file);throw error}));
     return zodiacScripts.get(file);
   }

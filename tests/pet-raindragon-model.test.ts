@@ -39,7 +39,7 @@ test('行雨龙按需加载，失败后可重试，与春组并行也不重复�
   assert.equal(pets.raindragon,stashed);
   assert.ok(pets.dewrabbit);
   for (const page of ['stage','desk','arena','realm','raid','garden','world']) {
-    assert.match(asset(page+'.html'), /shanhai-model-loader\.js\?[^"]*v=20261217fidelity1[^"]*/);
+    assert.match(asset(page+'.html'), /shanhai-model-loader\.js\?[^"]*v=20261217fidelity2[^"]*/);
   }
 });
 
