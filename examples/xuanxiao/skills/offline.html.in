@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>断堤之誓 · 玄霄试招</title>
+<style>
+:root{color-scheme:dark;--a:#87eadb;--dark:#06111b;--z:#ffce85;--line:#c1e1ea24;--dim:#a4bfcb;--light:#f9f1dc;--panel:#0e2131da;--serif:'STKaiti','KaiTi','Songti SC',SimSun,serif}
+*{box-sizing:border-box}body{margin:0;color:#e3edf0;background:radial-gradient(ellipse at 29% -10%,#164460,transparent 58%),radial-gradient(ellipse at 108% 50%,#49352750,transparent 50%),var(--dark);font:15px/1.53 'Microsoft YaHei',system-ui,sans-serif;min-height:100vh}
+button,select{cursor:pointer;background:#0d2435;color:inherit;border:1px solid #82bfd044;padding:8px 13px;border-radius:8px;font:inherit;transition:.18s}
+button:hover:enabled,select:hover{border-color:var(--a);background:#123448}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #ffdc98;outline-offset:3px}button:disabled{opacity:.42;cursor:default}
+strong{font-weight:550;color:var(--light)}h1,h2,p{margin:0}h1{font:500 40px/1.16 var(--serif);letter-spacing:.13em;color:#ffe2ae}h2{font:500 25px var(--serif);letter-spacing:.05em;color:var(--light)}
+main{max-width:1230px;padding:26px 26px 42px;margin:auto}header,.row,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:21px}.logo i{font:19px/1 var(--serif);writing-mode:vertical-rl;letter-spacing:3px;border:1px solid #df916999;border-radius:4px;padding:6px;color:#ffe6c0;background:#8e3828;transform:rotate(-5deg)}
+.status{font-size:13px;color:var(--dim);letter-spacing:.1em}nav{display:flex;gap:7px}nav button{background:transparent}nav button[aria-pressed=true]{background:#e8c994;color:#102334;border-color:#ffeab3}
+.filters{display:flex;align-items:center;gap:16px;margin:20px auto 16px;flex-wrap:wrap;padding:14px 0;border-block:1px solid var(--line);font-size:14px}
+label{color:#bad2de;display:flex;align-items:center;gap:8px}select{color:white;max-width:205px}.filters .gap{flex:1}
+.layout{display:grid;grid-template-columns:1.75fr 1fr;gap:16px;align-items:start}
+.arena,.history,.strategy{border:1px solid var(--line);background:var(--panel);border-radius:16px;overflow:hidden}
+.pair{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#a5d5dd33}
+#swap{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:3;font-size:23px;border-radius:100%;padding:0;width:44px;height:44px;border:1px solid #e6c992c4;background:#071420e6;color:#ffdd9b;box-shadow:0 6px 19px #0006}#swap:hover{background:#342e26}
+.card{background:#0b1c2a;position:relative;min-width:0;--accent:var(--a)}.card.lion{--accent:var(--z)}
+.picture{position:relative;height:clamp(182px,22.3vw,292px);background:linear-gradient(145deg,#173b50,#0a1a2c);overflow:hidden}.picture:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#07152194,transparent 24%,transparent 56%,#0b1c2a 100%)}
+img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
+.symbol{position:absolute;inset:0;display:grid;place-items:center;color:#abc6db56;font:126px var(--serif);background:radial-gradient(circle,#357c8744,transparent 59%)}
+[hidden]{display:none!important}.tag,.ele{position:absolute;top:15px;z-index:1;font-size:12px;color:#fcf7e9;letter-spacing:.09em;border-radius:6px;background:#071829b8;padding:4px 10px}.tag{left:16px;color:var(--accent)}.ele{right:16px}
+.stats{position:relative;margin:-36px 0 0;padding:0 19px 16px}.hp{font-size:14px;color:#d4edf1;font-variant-numeric:tabular-nums}.name{font:500 29px var(--serif);color:var(--light);text-shadow:1px 2px 6px #000}
+.meter{height:6px;border-radius:3px;margin:9px 0 14px;background:#1f3546;overflow:hidden}.meter div{height:100%;background:var(--accent);transition:width .34s}
+.charges{display:flex;gap:7px;align-items:center;height:15px}.charges i{width:12px;height:12px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:50%;background:#0003}.charges i.on{background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 60%,transparent);border-color:#f9fbdf}.lion .charges i{border-radius:2px;transform:rotate(45deg);width:10px;height:10px}.lion i.wind{--accent:#77e1f7}.power{color:var(--accent);font-size:14px}.trait{font-size:13px;color:var(--dim);margin-top:7px}
+.slate{background:linear-gradient(90deg,#2c4c535e,#4b3b2559);padding:11px 20px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;color:#dddfce;font-size:14px;border-block:1px solid var(--line)}
+#oath{font:19px var(--serif);color:var(--z)}.cast{padding:18px}.cast .row{margin-bottom:13px}#index{font-size:14px;color:var(--dim)}#moves{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.move{text-align:left;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:109px;background:linear-gradient(145deg,#143348,#102236);border-color:#5aaeba5e}
+.move b{font:22px var(--serif);color:#e6fff6}.move small{color:#92dace;font-size:12px}.move i{float:right;font:16px Georgia;color:#fbdba1}.move span{font-size:13px;color:#bed3de}.move.art{background:linear-gradient(145deg,#382f35,#232237);border-color:#d3975859}.move.art small{color:#f3c58a}.actions{gap:7px;margin-top:14px}
+.actions button{font-size:14px}#auto{margin-left:auto;color:#052621;background:#8de1d6}#auto:hover{background:#b3f5e3}
+.history{padding:19px 18px 7px}.history h2{font-size:23px}.history ul{padding:0;list-style:none;margin:11px 0 0;max-height:352px;overflow:auto;scrollbar-color:#32546a transparent}.history li{display:grid;grid-template-columns:61px 1fr auto;align-items:start;gap:8px;padding:12px 0;border-top:1px solid var(--line);font-size:14px;min-height:48px}.history li small{display:block;color:#9ebaca;margin-top:2px;line-height:1.46}.history li.awake{background:#8ff0dc0c}.history li b{font-weight:500;color:#ffaf95}.history li i{color:#87edc1;font-style:normal}.history li span{color:var(--a)}.history li.away span{color:var(--z)}
+#end{font:22px var(--serif);color:var(--z)}
+.strategy{margin-top:14px;padding:19px;font-size:14px;color:#bfd6e1}.strategy p{margin:11px auto 0}.strategy summary{cursor:pointer;color:#f4d8a8;letter-spacing:.04em}.strategy b{font-weight:550;color:var(--a)}.strategy summary::marker{font-size:10px}details+details{padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}.strategy button{font-size:13px;margin:12px 5px 0 0}.guide{margin:12px 0 7px;color:var(--dim);font-size:14px;line-height:1.62}#seed{font-variant-numeric:tabular-nums}
+footer{padding:18px 0 0;display:flex;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:12px}
+@media(max-width:980px){main{max-width:792px;padding:19px 15px}.layout{grid-template-columns:1fr}.filters{gap:8px}.picture{height:35.6vw;max-height:297px}.history ul{max-height:324px}}
+@media(max-width:600px){main{padding:16px 10px}.logo{gap:11px}.logo i{font-size:16px}.logo h1{font-size:30px}.status{font-size:12px}nav button{font-size:14px}.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0;padding:10px 0}.filters label{display:grid;grid-template-columns:1fr;gap:3px;min-width:0}.filters select{padding:9px 4px;max-width:100%;width:100%}.filters .gap{display:none}.filters button{align-self:end}.picture{height:45vw}.stats{padding:0 10px 10px;margin-top:-22px}.name{font-size:22px}.hp,.trait{font-size:12px}.tag,.ele{font-size:10px;padding:3px 6px;top:8px;letter-spacing:0}.tag{left:7px}.ele{right:7px}.stats .row{gap:5px}.charges{gap:5px}.charges i{width:8px;height:8px}.lion .charges i{width:7px;height:7px}#swap{width:32px;height:32px;font-size:18px;top:27%}.power{font-size:12px}.slate{padding:10px;display:block;font-size:13px}#oath{margin-right:7px;font-size:17px}.cast{padding:10px}#moves{gap:7px}.move{padding:10px 8px;min-height:116px}.move b{font-size:18px}.move i{font-size:14px}.move small{font-size:11px}.move span{font-size:12px}.actions{gap:6px}.actions button{padding:9px 8px}.history{padding:12px}.strategy{padding:14px}}
+</style>
+<main>
+<header><div class="logo"><i>宿敌</i><div><h1>断堤之誓</h1><div class="status">双灵试招　·　本地演武</div></div></div>
+<nav aria-label="选择操控的灵宠"><button id="dragon">执掌玄霄</button><button id="lion">执掌震苍</button></nav>
+</header>
+<section class="filters">
+<label>形态<select id="tier"><option value="2">化形</option><option value="1">成年</option><option value="0">幼崽</option></select></label>
+<label>双方修习<select id="skill"><option value="1">本命初阶</option><option value="2">本命二阶</option><option value="3">本命三阶</option><option value="4">本命四阶</option><option value="5">本命满修</option><option value="6">满修 · 一秘术</option><option value="7">满修 · 双秘术</option></select></label>
+<label>对手<select id="foe"></select></label>
+<label>宿敌被动<select id="oathMode"><option value="1">开启</option><option value="0">关闭</option></select></label>
+<span class="gap"></span><button id="new">换一局</button>
+</section>
+<div class="layout"><div class="arena">
+<div class="pair"><div id="card0" class="card"></div><button id="swap" aria-label="切换到另一个主角" title="切换到另一个主角">⇄</button><div id="card1" class="card"></div></div>
+<div class="slate"><span id="oath"></span><span id="info" aria-live="polite"></span></div>
+<section class="cast">
+<div class="row"><h2 id="turn">选择招式</h2><span id="index"></span></div><div id="moves"></div>
+<div class="actions"><button id="reset">本局重来</button><button id="undo">退一手</button><button id="hint">推荐一招</button><button id="auto">自动打完</button></div>
+</section></div>
+<aside>
+<div class="history"><div class="row"><h2>战报</h2><span id="end" aria-live="polite"></span></div><p class="guide" id="guide"></p><ul id="log" aria-live="polite"></ul></div>
+<section class="strategy">
+<details open><summary>看一次截雷</summary><p>双方化形时，震苍累计收满六枚风雷印，或先放出进攻秘术，都会触发玄霄的<b>断堤之誓</b>。这一击归零，消耗的印照扣。玄霄得四珠并回 20% 气血。每局一次。</p><button id="example">演示六印截雷</button><button id="early">演示三印抢攻</button></details>
+<details><summary>玄霄 · 八川潮轮</summary><p>化形气血上限提高 18%。每受一段有效直击就积一珠，最多八珠。最先两段直击减伤 23%，秘术直击改为 61.5%。同段减伤取最高值。</p><p>先用<b>沧溟引</b>蓄珠。需要续航就用<b>回澜翼</b>，能存满八珠时再用<b>天河倒悬</b>破防。</p></details>
+<details><summary>震苍 · 风雷六印</summary><p>风、雷各点亮同色三印。普攻与敕令收印，按最后点亮的颜色回血或破防。先收三印可以提前打出伤害，第二次收三印时仍会触发誓约。</p><p>化形气血上限提高 25%。前三段直击减伤 25%，秘术直击改为 60%。</p></details>
+<details><summary>为什么结仇</summary><p>震苍引雷劈开天堤，山城得救。海湾的龙巢被洪水冲走时，玄霄正在堤上替人挡浪。</p><p>震苍问它，若再来一次，你会怎么选。玄霄将八珠嵌进堤心。</p><p>“下一次，你得先过我这一关。”</p></details>
+</section>
+</aside></div>
+<footer><span id="seed"></span><span>化形亲密 20 级 · 幼崽 5 级 · 成年 20 级</span><span>同一局号可重放，单人离线模拟，不写入存档。</span></footer>
+</main>
+<script>const pictures={};</script>
+<script>/*CODE*/</script>
+</html>

@@ -1,6 +1,14 @@
 # 风雷犼 · 震苍
 > 本目录只存放离线原型。未注册到网站，不提供线上入口，不部署。
 
+[建模源码](model/build.mjs) · [风雷六印](skills/design.ts) · [与玄霄的宿敌规则](../xuanxiao/skills/design.ts)
+
+| 形态 | 精细版 | 轻量版 |
+|---|---|---|
+| 幼崽 | [下载模型](glb/baby.glb) | [下载轻量模型](glb/baby-lite.glb) |
+| 成年 | [下载模型](glb/adult.glb) | [下载轻量模型](glb/adult-lite.glb) |
+| 化形 | [下载模型](glb/ascend.glb) | [下载轻量模型](glb/ascend-lite.glb) |
+
 ## 风雷之主｜技能设计第一稿
 
 同一套风雷印，可以在第三手破防，也可以在第三手回血。前两手的顺序决定结果。震苍的优势在于前三段来伤有王域保护，能较稳地打出第一轮连招。对手可以用多段攻击快速消耗王域，再在收印时用闪避或免伤接招。
@@ -78,4 +86,4 @@ node ../../examples/zhencang/model/build.mjs all --animate --final
 node ../../examples/zhencang/model/build.mjs all --lite --animate --final
 ```
 
-生成的 `play.html` 可以直接打开。模型生成器仅依赖 Node 内置模块，文件名中的 `baby`、`adult`、`ascend` 分别表示幼崽、成年、化形，`-lite` 表示轻量版。请在上面的输出目录运行排名和模型脚本，生成物不纳入版本控制。
+生成的 `play.html` 可以直接打开。模型生成器只依赖 Node 内置模块。已选定的成品放在本目录的 `glb` 中。复测时在上述输出目录生成临时文件，避免覆盖成品。
