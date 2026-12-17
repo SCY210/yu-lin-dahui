@@ -66,16 +66,19 @@ try{
  upright=true;await mount();
  assert.ok(has('pw-rotate')&&page().includes('把手机横过来')&&page().includes('自动旋转'));
  await tap('全屏横着显示');assert.ok(!has('pw-rotate')&&has('pw-forced'),'no fullscreen here: falls back to turning the page sideways');
- // real fullscreen hides the phone's clock and battery, then locks landscape; a refused lock or no fullscreen says false
+ // real fullscreen hides the phone's clock and battery, then locks landscape. The page goes fullscreen, not the world's <dialog>
+ // (Chrome refuses a dialog), and the world is shown again so it sits above the page; a refused lock or no fullscreen says false
  {
-  const asked=[],el={requestFullscreen:o=>{asked.push(['full',o?.navigationUI]);document.fullscreenElement=el;return Promise.resolve()}};
+  const asked=[],root=document.documentElement,world={open:true,close:()=>asked.push('close'),showModal:()=>asked.push('show')};
+  root.requestFullscreen=o=>{asked.push(['full',o?.navigationUI]);document.fullscreenElement=root;return Promise.resolve()};
   window.screen={orientation:{lock:d=>{asked.push(['lock',d]);return Promise.resolve()}}};
-  assert.equal(await goFullscreen(el),true);assert.deepEqual(asked,[['full','hide'],['lock','landscape']]);
-  assert.equal(await goFullscreen(el),true,'already fullscreen: only locks again');assert.equal(asked.length,3);
+  assert.equal(await goFullscreen(world),true);assert.deepEqual(asked,[['full','hide'],'close','show',['lock','landscape']]);
+  assert.equal(await goFullscreen(world),true,'already fullscreen: only locks again');assert.equal(asked.length,5);
   window.screen={orientation:{lock:()=>Promise.reject(new Error('no'))}};document.fullscreenElement=null;
-  assert.equal(await goFullscreen(el),false,'fullscreen but the lock is refused');
-  const no={requestFullscreen:()=>Promise.reject(new Error('needs a tap'))};document.fullscreenElement=null;
-  assert.equal(await goFullscreen(no),false);assert.equal(await goFullscreen({}),false);assert.equal(await goFullscreen(null),false);
+  assert.equal(await goFullscreen(world),false,'fullscreen but the lock is refused');
+  root.requestFullscreen=()=>Promise.reject(new Error('needs a tap'));document.fullscreenElement=null;
+  assert.equal(await goFullscreen(world),false);assert.equal(await goFullscreen(null),false);
+  delete root.requestFullscreen;assert.equal(await goFullscreen(world),false,'no fullscreen at all (iPhone)');
   window.screen={};document.fullscreenElement=null;
  }
  upright=false;await mount();assert.ok(!has('pw-rotate'));

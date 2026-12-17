@@ -45,13 +45,16 @@ async function call(body?:Record<string,unknown>,base?:WorldStatus):Promise<Worl
 const sceneMap={w:mapSize.w,h:mapSize.h,zones,ways,sites,plots:plotSpots,marks:marks.map(m=>({id:m.id,name:m.name,zone:m.zone,x:m.x,y:m.y,shape:m.shape})),decos};
 const media=(q:string)=>typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia(q):null;
 /** 真正的全屏（藏起手机的时间、电量和底部按键），再尽量锁成横屏；答应锁成横屏才回 true。浏览器只在手指刚点过之后才答应，
- * 所以进来时试一次，之后在世界里点一下还会再试。iPhone 的 Safari 不让网页全屏，回 false。 */
-export function goFullscreen(el:HTMLElement|null):Promise<boolean>{
- if(!el||typeof document==='undefined'||typeof window==='undefined')return Promise.resolve(false);
+ * 所以进来时试一次，之后在世界里点一下还会再试。iPhone 的 Safari 不让网页全屏，回 false。
+ * 全屏的是整页：Chrome 不让 <dialog> 自己全屏（会报 "Dialog elements are invalid"）。整页全屏后也进了最上层，
+ * 会压在先打开的世界这层上面，所以把这层关了马上再打开，放回最上面（同一刻做完，画面不闪，iframe 不重载）。 */
+export function goFullscreen(world:HTMLDialogElement|null):Promise<boolean>{
+ if(!world||typeof document==='undefined'||typeof window==='undefined')return Promise.resolve(false);
+ const root=document.documentElement;
  const lock=()=>{const o=window.screen?.orientation as (ScreenOrientation&{lock?:(d:string)=>Promise<void>})|undefined;return typeof o?.lock==='function'?o.lock('landscape').then(()=>true,()=>false):Promise.resolve(false)};
- if(document.fullscreenElement===el)return lock();
- if(typeof el.requestFullscreen!=='function')return Promise.resolve(false);
- try{return el.requestFullscreen({navigationUI:'hide'}).then(lock,()=>false)}catch{return Promise.resolve(false)}
+ if(document.fullscreenElement)return lock();
+ if(typeof root?.requestFullscreen!=='function')return Promise.resolve(false);
+ try{return root.requestFullscreen({navigationUI:'hide'}).then(()=>{if(world.open&&typeof world.showModal==='function'){world.close();world.showModal()}return lock()},()=>false)}catch{return Promise.resolve(false)}
 }
 
 export default function PetWorld({actor,onExit,onGo}:Props){
@@ -92,7 +95,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
   return()=>{
    mounted.current=false;leaveWorldView();
    try{window.screen?.orientation?.unlock?.()}catch{/* 没锁过 */}
-   if(el&&typeof document!=='undefined'&&document.fullscreenElement===el)void document.exitFullscreen().catch(()=>{});
+   if(typeof document!=='undefined'&&document.fullscreenElement&&document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{});
    el?.close?.();
    if(dirty.current&&typeof window!=='undefined')window.dispatchEvent(new Event('yulin:club-stale'));
   };
@@ -100,8 +103,8 @@ export default function PetWorld({actor,onExit,onGo}:Props){
  // 进来那一下浏览器常不给全屏（页面还在加载，不算手指点的）；按手机返回退出全屏后也一样：之后在世界里点一下就再试。
  // 3D 场景在同源的 iframe 里，摇杆和点地面的手指落在那里，所以那边也听
  useEffect(()=>{
-  const el=screen.current,f=frame.current;if(!el||typeof document==='undefined'||typeof el.requestFullscreen!=='function')return;
-  const again=()=>{if(document.fullscreenElement!==el)void goFullscreen(el)};
+  const el=screen.current,f=frame.current;if(!el||typeof document==='undefined'||typeof document.documentElement?.requestFullscreen!=='function')return;
+  const again=()=>{if(!document.fullscreenElement)void goFullscreen(el)};
   let inner:Document|null=null;
   const hook=()=>{inner?.removeEventListener('pointerup',again,true);try{inner=f?.contentDocument??null}catch{inner=null}inner?.addEventListener('pointerup',again,true)};
   el.addEventListener('pointerup',again,true);hook();f?.addEventListener('load',hook);
