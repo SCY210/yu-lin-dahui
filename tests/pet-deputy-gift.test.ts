@@ -31,7 +31,7 @@ test('九尾狐只认唯一副宗主，已有同种只记回执，满仓有空�
  assert.equal(prior.settings.feiyueDeputyGift!.petId,egg.id);assert.equal(prior.players[1].pets!.items.length,1);
 });
 test('谱尼只发给唯一副宗主一次，保留原巢位、旧赠蛋回执、羽币和其他球友',()=>{
- const s=fixture();petGift(s,s.accounts[0],{playerId:s.players[1].id,kind:'fairy'},coinEpoch-1);
+ const s=fixture();const egg={id:'legacy-fairy',kind:'fairy' as const,at:coinEpoch-1,source:'gift' as const,affinity:0,storage:'stored' as const};s.players[1].pets={items:[egg],nest:egg.id};
  const oldPet=structuredClone(s.players[1].pets!.items[0]),nest=s.players[1].pets!.nest,others=structuredClone([s.players[0],...s.players.slice(2)]),money=structuredClone(s.treasureLedger);
  s.settings.petLaunchGifts={version:'fairy-psyduck-v1',at:1,ownerPlayerId:s.players[0].id,deputyPlayerId:s.players[1].id,petIds:['prior']};const receipt=structuredClone(s.settings.petLaunchGifts);
  assert.equal(grantPetDeputyGift(s,coinEpoch),true);const pet=s.players[1].pets!.items.at(-1)!;

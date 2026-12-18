@@ -1113,6 +1113,7 @@ function talk(id) { const n = folk.get(id); if (!n) return; const p = n.f.root.p
 // 跟宠与单宠页共用缓存键，地址只来自名录。生肖和山海的分包仍由原加载器管理。
 const petSources = new Map();
 const petVersions = {
+  fairy:'?v=original1', psyduck:'?v=original1', pikachu:'?v=original1', arceus:'?v=original1',
   starDeer: '?v=1', moon: VER + '&moon=2', chaoling: VER + '&chaoling=20261215hug1',
   pearlcat: VER + '&pearlcat=20261215pearl4', crystallion: VER + '&crystallion=20261215lion1',
   roselion: VER + '&roselion=20261216rose1'

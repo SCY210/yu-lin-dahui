@@ -60,7 +60,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
 function sharedModel(kind:BattleKind,stage:Form){
  if(kind==='emberhorse')return '十二辰灵兽 · 可从宝阁的生肖灵蛋获得。';
  if(isZodiacKind(kind))return stage==='adult'?'成年与幼崽同源，身形与四肢比例不同。':'十二辰灵兽 · 可从宝阁的生肖灵蛋获得。';
- if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
+ if(kind==='arceus')return '幼崽是悬空碑心，成年显出石甲与双手，化形时五块符碑环绕。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
  if(kind==='chaoling')return '走路时爱心会变成小挂坠，坐下后再抱回怀里。';
  if(kind==='feifei')return '仅宗主可赠予灵蛋。化形带上藏忧，进场即有尾护。';

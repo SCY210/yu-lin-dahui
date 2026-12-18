@@ -138,7 +138,7 @@ try{
   await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel}));
  };
  await revisit(plates);
- assert.ok(page().includes('水滴石板 · 召唤石碑攻击 · 提升防御')&&page().includes('阿尔宙斯 · 水系'));
+ assert.ok(page().includes('水滴石板 · 召唤石碑攻击 · 提升防御')&&page().includes('五曜碑灵 · 水系'));
  assert.ok(page().includes('基础回复 30% 气血')&&page().includes('攻击 +20%'));
  await act(()=>button('万象石板').props.onClick());
  assert.deepEqual(moves().at(-1),{t:'move',move:{type:'skill',skill:'jade'}});
@@ -146,7 +146,7 @@ try{
  applyDuelMove(plates,1,{type:'skill',skill:'edict'});
  await act(()=>ui.unmount());await revisit(plates);
  // 「石板护身」只写在对战记录里，打的时候不显示（打完点「查看对战记录」）
- for(const note of ['阿尔宙斯 · 水系','水滴石板','破障就绪','水系 · 克制 ×1.3','破障 · 命中 ×1.5'])assert.ok(page().includes(note),note+': '+page());
+ for(const note of ['五曜碑灵 · 水系','水滴石板','破障就绪','水系 · 克制 ×1.3','破障 · 命中 ×1.5'])assert.ok(page().includes(note),note+': '+page());
  assert.ok(!page().includes('石板护身'));
  await act(()=>button('制裁光砾').props.onClick());
  assert.deepEqual(moves().at(-1),{t:'move',move:{type:'skill',skill:'quake'}});

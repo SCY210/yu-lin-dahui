@@ -185,7 +185,7 @@ function SkillBook({pet,learning,open,busy,balance}:Props){
      {learning&&balance!==undefined&&<WisdomBuyButton wisdom={learning.wisdom} balance={balance} open={open} busy={busy}/>}</span><span>修炼与五行</span></summary>
     <div className="pk-notes">
      <p>储物戒里有 {held} 颗{pill}（上面点「买」，或在商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{isCrystalLion(kind)?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。晶翼折光固定，不消耗悟道丹。</>:kind==='pearlcat'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。抱珠护身固定，不消耗悟道丹。珠影回爪不随修炼升级。</>:kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
-     <p>五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
+     <p>五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；五曜碑灵的本命招式是全系，举起石板后跟石板。</p>
      <details><summary>斗法结算 · 以大欺小</summary>看灵宠的亲密等级，不看招式等级，不降低招式伤害。{strideNote}{rewardNote}</details>
     </div>
    </details>

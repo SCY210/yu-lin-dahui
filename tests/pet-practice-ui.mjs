@@ -174,7 +174,7 @@ try{
  assert.ok(page().includes('全系 · 气血'),'未唤醒石板时配置面板显示战斗全系');
  assert.ok(page().includes('五方创世碑'));assert.ok(page().includes('破障'));assert.ok(page().includes('25%'));
  await click('万象石板');assert.ok(page().includes('也不要求携带万象石板'));assert.ok(!text(ui.root.findByProps({'aria-label':'五方创世碑'})).includes('召唤石碑攻击一次'));await click('万象石板');
- await click('开始练习 · 1v1');assert.ok(page().includes('阿尔宙斯 · 水系'));await click('直接看结果');await click('调整阵容');
+ await click('开始练习 · 1v1');assert.ok(page().includes('五曜碑灵 · 水系'));await click('直接看结果');await click('调整阵容');
  await change('我方第1位选择灵宠','trial/xiezhi');
  await click('对手第1位 昆仑白泽');await change('对手第1位选择灵宠','trial/taowu');
  await click('开始练习 · 1v1');assert.match(page(),/明察两招/);
