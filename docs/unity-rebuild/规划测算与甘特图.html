@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>灵兽园 · 工期和托管测算</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:3vw;background:#f4f3ee;color:#153835;font:16px/1.65 "Microsoft YaHei",sans-serif}header{border-top:5px solid #13544c;padding:22px 0 15px}h1{font-size:clamp(23px,3vw,36px);margin:6px 0}h2{font-size:21px;margin:12px 0 18px}p,small{color:#48605c}p{margin:10px 0}section{background:white;border:1px solid #d6dfd8;border-radius:12px;padding:clamp(12px,2.4vw,27px);margin-bottom:20px}.inputs,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14px}.metrics{margin-top:22px;font-size:14px}.metrics div{background:#e5f2eb;padding:14px;border-radius:9px}.metrics div:first-child{background:#154f48;color:white}.metrics strong{font-size:26px;display:block;font-variant-numeric:tabular-nums}label{font-size:14px;color:#49635e}input,select,button{width:100%;display:block;padding:9px;border:1px solid #abc0b8;border-radius:5px;background:white;color:#163f3a;font-size:16px}button{width:auto;float:right;cursor:pointer}a{color:#136556;margin-right:15px}.scroll{overflow:auto}.g{min-width:615px;display:grid;grid-template-columns:190px 1fr;gap:6px 12px;font-size:14px}.track,.axis{display:grid;grid-template-columns:repeat(65,minmax(0,1fr));align-items:center}.track{background:repeating-linear-gradient(90deg,#f3f5f2 0 calc(100% / 13 - 1px),#cbd9d0 calc(100% / 13 - 1px) calc(100% / 13));border-radius:3px}.bar{height:13px;border-radius:3px;background:#32837a}.focus{background:#bf632c}.axis span{color:#59756c;text-align:right;font-size:12px;grid-column:span 5}.k{font-size:13px;font-weight:bold;letter-spacing:1.6px;color:#966037}footer{padding:10px 0 26px;font-size:14px}@media print{body{padding:0}section{break-inside:avoid}button{display:none}}
+</style>
+<header><button onclick="location.reload()">重置参数</button><div class="k">灵兽园　/　2026.12.18　/　可行性研究</div>
+<h1>工期与托管费用测算</h1><p>当前先看高性能对照试验。其余三档是旧的未校准情景，不代表实际工期。所有更改仅在当前页面生效。尚未在 Unity 和手机上测量开发速度。</p></header>
+<section><h2>01　选择要做到哪一步</h2><div class="inputs">
+<label>交付范围<select id="scope"><option>MVP</option><option>完整平移</option><option>高质量重制</option><option selected>高性能对照试验</option></select></label>
+<label>工时假设<select id="risk"><option>乐观</option><option selected>最可能</option><option>保守</option></select></label>
+<label>执行模式<select id="mode"><option>单 Agent</option><option selected>约 3 个</option><option>5–7 个（假设）</option><option>3 槽长时</option></select></label>
+<label>人工每周可用小时<input id="human" type="number" min="1" max="70" value="10"></label>
+<label>Agent 容量达成率 %<input id="capacity" type="number" min="5" max="200" value="100"></label>
+<label>代码用时占原估 %<input id="code" type="number" min="10" max="300" value="100"></label>
+<label>模型与特效用时 %<input id="art" type="number" min="10" max="300" value="100"></label>
+<label>额外净动手小时<input id="extra" type="number" min="0" max="50000" value="0"></label>
+</div><div class="metrics" id="time"></div><p id="reason"></p>
+<small>已含返工、协调、关键等待与外审假设。人工与 Agent 并行，两者取耗时较长的一侧。各范围从零累计，不能相加。</small></section>
+<section><h2>02　原完整平移的假设排程（非当前目标）</h2>
+<p>以下保留历史推算，性能路线见第 16 章。旧参考情景为约 3 个 Agent，约 65 周。横轴是获准后的相对周次，色条表示分批工作窗口。橙色为可行性和角色资产工作。上方参数只影响总工期估算。</p>
+<div class="scroll"><div class="g"><b>阶段 · 周次</b><div class="axis"><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40</span><span>45</span><span>50</span><span>55</span><span>60</span><span>65</span></div>
+<span>P0 基线与恢复　1–2</span><div class="track"><div class="bar " style="grid-column:1/3"></div></div>
+<span>P1 环境校验　1–1</span><div class="track"><div class="bar " style="grid-column:1/2"></div></div>
+<span>P2 模型与平台验证　1–3</span><div class="track"><div class="bar focus" style="grid-column:1/4"></div></div>
+<span>P3 核心与协议　3–7</span><div class="track"><div class="bar " style="grid-column:3/8"></div></div>
+<span>P4 身份与玩家投影　4–12</span><div class="track"><div class="bar " style="grid-column:4/13"></div></div>
+<span>P5 图鉴与培养　6–16</span><div class="track"><div class="bar " style="grid-column:6/17"></div></div>
+<span>P6 战斗、约战与赛事　7–32</span><div class="track"><div class="bar " style="grid-column:7/33"></div></div>
+<span>P7 全量角色和特效　3–52</span><div class="track"><div class="bar focus" style="grid-column:3/53"></div></div>
+<span>P8 UI、轻端与适配　6–54</span><div class="track"><div class="bar " style="grid-column:6/55"></div></div>
+<span>P9 世界、剧情与副本　19–49</span><div class="track"><div class="bar " style="grid-column:19/50"></div></div>
+<span>P10 经济与权限　6–50</span><div class="track"><div class="bar " style="grid-column:6/51"></div></div>
+<span>P11 性能与回归　2–60</span><div class="track"><div class="bar " style="grid-column:2/61"></div></div>
+<span>P12 玩家灰度　9–63</span><div class="track"><div class="bar " style="grid-column:9/64"></div></div>
+<span>P13 切换与交接　10–65</span><div class="track"><div class="bar " style="grid-column:10/66"></div></div>
+</div></div><p>第 10 周为 MVP 校验点。完整替代须同时完成资产与业务两条路径，灰度集中在末段。高质量重制需另做季度校准。</p></section>
+<section><h2>03　改变同时在线人数和使用时长</h2>
+<div class="inputs"><label>同时在线人数<input type="number" id="ccu" min="1" max="5000" value="30"></label>
+<label>每日等效满载小时<input id="hours" type="number" min="0.5" max="24" step="0.5" value="4"></label>
+<label>负载<select id="net"><option>回合制</option><option>实时 4 人房</option><option>高频重写压力</option></select></label>
+<label>美元折合欧元<input id="rate" type="number" min="0.01" max="10" step=".01" value=".9"></label></div>
+<div class="metrics" id="money"></div><p id="fee"></p>
+<small>估算只含 Workers、D1 行和 DO 计算，未计旧站占用、存储、AI、设备、商店、税与人工。成本低不代表吞吐足够。</small></section>
+<footer><a href="16_高性能重构与工期修正.md">性能实测与排期修正</a><a href="00_Executive_Summary.md">总览</a><a href="13_Time_Estimation.md">时间假设</a><a href="14_Cost_Estimation.md">价格来源</a><a href="功能迁移矩阵.csv">功能表</a><a href="灵宠模型迁移矩阵.csv">模型表</a></footer>
+<script>
+const data=[[{"base":206,"human":[7,10,8],"machine":[6,3],"ext":0,"a":[130,34,42]},{"base":338,"human":[10,16,12],"machine":[10,6],"ext":0,"a":[204,57,77]},{"base":632,"human":[18,29,22],"machine":[21,13],"ext":0,"a":[375,108,149]}],[{"base":1649,"human":[42,98,52],"machine":[36,87],"ext":0,"a":[828,691,130]},{"base":2606,"human":[64,150,80],"machine":[66,158],"ext":0,"a":[1220,1147,239]},{"base":4845,"human":[115,270,144],"machine":[139,332],"ext":0,"a":[2186,2186,473]}],[{"base":3386,"human":[202,328,109],"machine":[99,418],"ext":15,"a":[1067,2023,296]},{"base":6117,"human":[310,505,168],"machine":[180,760],"ext":28,"a":[1694,3845,578]},{"base":11985,"human":[558,909,302],"machine":[378,1596],"ext":63,"a":[3139,7678,1168]}]]
+data.push([{"human":[2,3,6],"machine":[3,2],"ext":0,"a":[22,10,20]},{"human":[3,5,9],"machine":[5,4],"ext":0,"a":[42,20,36]},{"human":[5,9,16],"machine":[11,8],"ext":0,"a":[77,36,67]}])
+const calc=(n,hrs=4,fast=false,heavy=false)=>{
+let s=n*hrs*30*3600,hand=fast?s/1800:0,q=s/(heavy?3:12),w=(q+hand)/1e6,cpu=(q*(heavy?15:5)+hand*5)/1e6,read=q*(heavy?2500:100)/1e6,wr=q*(heavy?3:.5)/1e6,req=(q*.5+hand+(fast?s*5/20:0))/1e6,dur=.128*(q*.5*.02+(fast?Math.ceil(n/4)*hrs*30*3600:0)),amount=[.3*Math.max(0,w-10),.02*Math.max(0,cpu-30),.001*Math.max(0,read-25000),Math.max(0,wr-50),.15*Math.ceil(Math.max(0,req-1)),12.5*Math.ceil(Math.max(0,dur-400000)/1e6)]
+const cost=amount.reduce((a,b)=>a+b,5)
+return {w,cpu,read,wr,req,dur,amount,cost,pr:'$'+cost.toFixed(2)+' / €'+(cost*.9).toFixed(2)}
+};
+const by=id=>document.getElementById(id),ind=id=>by(id).selectedIndex,val=id=>Math.min(+by(id).max,Math.max(+by(id).min,+by(id).value||0)),sum=a=>a.reduce((x,y)=>x+y,0)
+const show=(id,rows)=>by(id).innerHTML=rows.map(r=>'<div>'+r[0]+'<strong>'+r[1]+'</strong></div>').join('')
+function update(){
+const i=ind('scope'),j=ind('mode'),k=ind('risk'),x=data[i][k],b=Math.round(x.a[0]*val('code')/100+x.a[1]*val('art')/100+x.a[2]+val('extra')),f=Math.round(b*[.1,.22,.4][k]),o=Math.round((b+f)*[0,.09,.19,.12][j]),w=b+f+o,s=[.42,.27,.32,.42][i]
+const a=w*(s/[30,30,30,46][j]+(1-s)/[30,78,115,110][j])*100/val('capacity'),h=sum(x.human)/val('human'),m=sum(x.machine),d=Math.ceil(7*Math.max(a,h,m/60)+m*.20/6)+x.ext
+show('time',[['自然周',(d/7).toFixed(1)],['自然日',d],['Agent 累计小时',w],['人工小时',sum(x.human)],['机器等待小时',m]])
+by('reason').textContent='主要约束为'+(a>=h?'Agent 执行与串行任务':'人工开发、审核和真机验收')+'。基础 '+b+' 小时，修复 '+f+' 小时，协作 '+o+' 小时，外部等待 '+x.ext+' 天。'
+const q=calc(Math.round(val('ccu')),val('hours'),ind('net')===1,ind('net')===2)
+show('money',[['每月美元','$'+q.cost.toFixed(2)],['每月欧元','€'+(q.cost*val('rate')).toFixed(2)],['动态请求 / 百万',q.w.toFixed(2)],['D1 写行 / 百万',q.wr.toFixed(2)],['DO 驻留 GB-s',Math.round(q.dur).toLocaleString()]])
+by('fee').textContent='含账户基费 $5。各项超额为 '+['请求','CPU','读行','写行','DO 请求','DO 时长'].map((x,i)=>x+' $'+q.amount[i].toFixed(2)).join('，')+'。'
+}
+document.addEventListener('input',update);update()
+</script></html>
