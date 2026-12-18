@@ -1,0 +1,8 @@
+{"hz":60,"target":30,"fps":30,"p95":33.33,"idleAfterMs":1000,"idleFps":12}
+{"hz":60,"target":60,"fps":60,"p95":16.67,"idleAfterMs":1000,"idleFps":12}
+{"hz":90,"target":30,"fps":30,"p95":33.33,"idleAfterMs":1000,"idleFps":11.97}
+{"hz":90,"target":60,"fps":60,"p95":22.22,"idleAfterMs":1000,"idleFps":11.97}
+{"hz":120,"target":30,"fps":30,"p95":33.33,"idleAfterMs":1000,"idleFps":12}
+{"hz":120,"target":60,"fps":60,"p95":16.67,"idleAfterMs":1000,"idleFps":12}
+{"hz":144,"target":30,"fps":30,"p95":34.72,"idleAfterMs":1000,"idleFps":12}
+{"hz":144,"target":60,"fps":60,"p95":20.83,"idleAfterMs":1000,"idleFps":12}
