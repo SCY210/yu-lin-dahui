@@ -1,0 +1,67 @@
+{
+  "v": 1,
+  "battleId": "demo-01",
+  "rulesVersion": 77,
+  "steps": [
+    {
+      "seq": 1,
+      "round": 1,
+      "by": 0,
+      "move": "basic",
+      "name": "角触",
+      "hits": [
+        {
+          "damage": 8
+        }
+      ],
+      "hp": [
+        36,
+        10
+      ]
+    },
+    {
+      "seq": 2,
+      "round": 1,
+      "by": 1,
+      "move": "basic",
+      "name": "拂尾",
+      "hits": [
+        {
+          "damage": 0,
+          "miss": true,
+          "missReason": "dodge"
+        }
+      ],
+      "hp": [
+        36,
+        10
+      ]
+    },
+    {
+      "seq": 3,
+      "round": 2,
+      "by": 0,
+      "move": "basic",
+      "name": "角触",
+      "hits": [
+        {
+          "damage": 10
+        }
+      ],
+      "down": true,
+      "hp": [
+        36,
+        0
+      ]
+    }
+  ],
+  "result": {
+    "winner": 0,
+    "rounds": 2,
+    "knockout": true,
+    "hp": [
+      36,
+      0
+    ]
+  }
+}

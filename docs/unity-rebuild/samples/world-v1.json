@@ -1,0 +1,46 @@
+{
+  "input": {
+    "v": 1,
+    "type": "move",
+    "seq": 7,
+    "dx": 1,
+    "dy": 0
+  },
+  "snapshot": {
+    "v": 1,
+    "type": "snapshot",
+    "tick": 80,
+    "ack": 6,
+    "selfId": "p1",
+    "entities": [
+      {
+        "id": "p1",
+        "x": 32,
+        "y": 21.6,
+        "pet": {
+          "kind": "starDeer",
+          "stage": "adult"
+        }
+      },
+      {
+        "id": "p2",
+        "x": 34,
+        "y": 21.6
+      }
+    ]
+  },
+  "delta": {
+    "v": 1,
+    "type": "delta",
+    "tick": 81,
+    "ack": 7,
+    "updates": [
+      {
+        "id": "p1",
+        "x": 32.62,
+        "y": 21.6
+      }
+    ],
+    "removed": []
+  }
+}

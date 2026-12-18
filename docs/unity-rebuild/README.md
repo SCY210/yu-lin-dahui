@@ -1,5 +1,7 @@
 # 灵兽园高性能重构规划
 
+**[并行开发入口及接口样例](COLLABORATION.md)** · [当前认领状态](https://github.com/SCY210/yu-lin-dahui/pull/189) · 从最新主线独立开分支。
+
 **提案阶段 · 2026 年 12 月 18 日**　基于 [177a6cf1](https://github.com/SCY210/yu-lin-dahui/commit/177a6cf19dcb552e649a36d4c959c79f84abb6e5) 的公开源码。这里记录技术选型和验证计划，未更改游戏、账号权限或云端服务。
 
 ## 先看三项决策
