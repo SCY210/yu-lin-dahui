@@ -279,3 +279,29 @@ for(const kind of ['jinwu','jiuying']){
  b.g.userData.dispose();
 }
 console.log('PASS 金乌、九婴的六形态和双精度资源、骨架、触摸、图鉴动作及逐首显示');
+
+// 斗法按实例选择轻量包。复用同一页的模型工厂，不能把之后的高清造型也切到轻量档。
+const arena=readFileSync('public/lingchong/arena.html','utf8');
+const prepareActor=vm.runInNewContext('('+arena.match(/async function prepareActor\([\s\S]*?\n\}/)[0]+')');
+for(const kind of ['jinwu','jiuying','emberhorse']){
+ const {K,pets,fetched}=page(),pet=pets[kind],stage='ascend';
+ const choices=await Promise.all([true,true,false].map(touch=>prepareActor(pet,K,kind,stage,touch)));
+ assert.equal(fetched.length,2,'同档同形态只取一次');
+ assert.equal(fetched.filter(f=>f.includes('-lite.glb.gz')).length,1);
+ const low=pet.build(K,stage,choices[0]),high=pet.build(K,stage,choices[2]);
+ assert.ok(meshes(low)[1]<meshes(high)[1]);
+ assert.equal(choices[2],undefined);
+ low.g.userData.dispose();high.g.userData.dispose();
+ const attempts=[];
+ const fallback=await prepareActor({prepare:async(k,s,lite)=>{
+  attempts.push(lite);if(lite)throw Error('轻量包不可用');
+  await pet.prepare(k,s,lite);
+ }},K,kind,stage,true);
+ assert.deepEqual(attempts,[true,false]);assert.equal(fallback.compact,false);
+ const original=pet.build(K,stage,fallback);
+ assert.ok(meshes(original)[1]>0);original.g.userData.dispose();
+}
+await assert.rejects(prepareActor({prepare:async()=>{throw Error('模型不可用')}},{},'jiuying','baby',true),/模型不可用/);
+assert.equal((await prepareActor({},{},'pearlcat','adult',true)).battle,true);
+assert.equal(await prepareActor({},{},'feiyue','adult',true),undefined);
+console.log('PASS 触屏擂台九婴、金乌和流焰马选档、原版回退与同页精度隔离');

@@ -6,7 +6,7 @@
   const src=host?.currentScript?.src;
   const compact=host?.querySelector?.('script[src*="shanhai.js"]')?.dataset?.compact==='true'
     ||!!host?.querySelector?.('script[src*="tarn-stage.js"]');
-  async function prepare(K,stage){
+  async function prepare(K,stage,light=compact){
     if(!window.LingRegalia){
       if(!window.LingRegaliaTask)window.LingRegaliaTask=new Promise((ok,no)=>{
         const script=host.createElement('script');
@@ -17,7 +17,7 @@
       }).finally(()=>{delete window.LingRegaliaTask;});
       await window.LingRegaliaTask;
     }
-    await window.LingRegalia.prepare(K,'jiuying',stage,compact);
+    await window.LingRegalia.prepare(K,'jiuying',stage,light);
   }
   const COUNT={baby:3,adult:6,ascend:9};
   const elements=stage=>Array.from({length:COUNT[stage]||0},(_,i)=>i%2?'火':'水');
@@ -45,6 +45,6 @@
     headCount: stage => COUNT[stage] || 0,
     headElements: elements,
     prepare,
-    build(K,stage,options){return window.LingRegalia.build(K,'jiuying',stage,{...options,compact});}
+    build(K,stage,options){return window.LingRegalia.build(K,'jiuying',stage,{compact,...options});}
   };
 })();

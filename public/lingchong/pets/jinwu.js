@@ -6,7 +6,7 @@
   const src=host?.currentScript?.src;
   const compact=host?.querySelector?.('script[src*="shanhai.js"]')?.dataset?.compact==='true'
     ||!!host?.querySelector?.('script[src*="tarn-stage.js"]');
-  async function prepare(K,stage){
+  async function prepare(K,stage,light=compact){
     if(!window.LingRegalia){
       if(!window.LingRegaliaTask)window.LingRegaliaTask=new Promise((ok,no)=>{
         const script=host.createElement('script');
@@ -17,7 +17,7 @@
       }).finally(()=>{delete window.LingRegaliaTask;});
       await window.LingRegaliaTask;
     }
-    await window.LingRegalia.prepare(K,'jinwu',stage,compact);
+    await window.LingRegalia.prepare(K,'jinwu',stage,light);
   }
 
   LP.jinwu = {
@@ -42,6 +42,6 @@
       ascend: '化形 · 双翼高举，日轮外燃起一圈火羽，金冠羽迎风扬起。'
     },
     prepare,
-    build(K,stage,options){return window.LingRegalia.build(K,'jinwu',stage,{...options,compact});}
+    build(K,stage,options){return window.LingRegalia.build(K,'jinwu',stage,{compact,...options});}
   };
 })();

@@ -35,17 +35,62 @@ html[data-field=tribulation] body{background:radial-gradient(50% 35% at 50% 0%,r
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
-   words are drawn by the app over the frame. Kept light like the desk pet: at most 1.5x pixel ratio, 30 frames a second. */
+   words are drawn by the app over the frame. */
 (function () {
 'use strict';
 const q = new URLSearchParams(location.search), kinds = [q.get('a') || '', q.get('b') || ''], stages = [q.get('as') || 'baby', q.get('bs') || 'baby'];
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!kinds.every(k => /^(?:[a-z]+|starDeer)$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
+// 只给擂台里的双精度造型选档。每一侧把实际加载成功的档位带给 build，图鉴仍用原来的默认值。
+async function prepareActor(def, K, kind, stage, mobile) {
+  if (mobile && ['jiuying', 'jinwu', 'emberhorse'].includes(kind)) {
+    try {
+      await def.prepare(K, stage, true);
+      return { compact: true };
+    } catch {
+      // 轻量包（含未压缩副本）不可用时只重试这一侧，原版也失败则由宿主显示兜底画面。
+      await def.prepare(K, stage, false);
+      return { compact: false };
+    }
+  }
+  await def.prepare?.(K, stage);
+  return kind === 'pearlcat' ? { battle: true } : undefined;
+}
+
+// 以真实秒数调度，不能用回放倍速或已画帧数推算待机时间。
+function arenaCadence({ mobile, reduced }) {
+  let idleSince = null, sampleStart = null, frames = 0, slowUntil = 0;
+  return (now, elapsed, active) => {
+    if (active) idleSince = null;
+    else {
+      idleSince ??= now;
+      if (now - idleSince >= 1) {
+        sampleStart = null;
+        return mobile ? 10 : 12;
+      }
+    }
+    if (mobile || reduced || now < slowUntil) return 30;
+    // 排除待机、后台恢复和首次编译的长间隔。持续低于 45 帧才降档，10 秒后重试。
+    if (sampleStart === null || !elapsed || elapsed > 0.25) {
+      sampleStart = now;
+      frames = 0;
+    } else {
+      frames++;
+      const duration = now - sampleStart;
+      if (duration >= 1.5) {
+        if (frames / duration < 45) slowUntil = now + 10;
+        sampleStart = null;
+      }
+    }
+    return now < slowUntil ? 30 : 60;
+  };
+}
+
 async function loadModels() {
   try {
     await Promise.all([...new Set(kinds)].map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):
       new Promise((resolve,reject)=>{
-        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (['fairy','psyduck','pikachu','arceus'].includes(k) ? '&original=1' : k === 'jinwu' || k === 'jiuying' ? '&regalia=20261216sun1' : k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261215pearl4' : k === 'crystallion' ? '&crystallion=20261215lion1' : k === 'roselion' ? '&roselion=20261216rose1' : '');
+        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (['fairy','psyduck','pikachu','arceus'].includes(k) ? '&original=1' : k === 'jinwu' || k === 'jiuying' ? '&regalia=20261218arena1' : k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261215pearl4' : k === 'crystallion' ? '&crystallion=20261215lion1' : k === 'roselion' ? '&roselion=20261216rose1' : '');
         node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
       })));
     await start();
@@ -57,7 +102,8 @@ async function start() {
   const defs = kinds.map(k => window.LingStyle ? LingStyle.resolve(k,window.LingPets?.[k]) : window.LingPets?.[k]);
   if (defs.some(d => !d)) { toParent({ type: 'arena:error' }); return; }
   const K = LingPetKit(THREE);
-  try { await Promise.all(defs.map((d, i) => d.prepare ? d.prepare(K, stages[i]) : null)); }
+  let actorOptions;
+  try { actorOptions = await Promise.all(defs.map((d, i) => prepareActor(d, K, kinds[i], stages[i], window.LingMotion.mobile))); }
   catch (e) { toParent({ type: 'arena:error' }); return; }
   const canvas = document.getElementById('c');
   let renderer;
@@ -93,7 +139,7 @@ async function start() {
   /* each pet scaled to the same height, standing a little apart and turned to face the other (and a bit toward us) */
   let P;
   try { P = [0, 1].map(i => {
-    const B = defs[i].build(K, stages[i],kinds[i]==='pearlcat'?{battle:true}:undefined), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
+    const B = defs[i].build(K, stages[i], actorOptions[i]), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
     B.g.updateMatrixWorld(true);
     const box = K.bounds(B.g), h = box.getSize(new THREE.Vector3()).y || 1, k = 1.5 / Math.max(1.1, h);
     root.scale.setScalar(k);
@@ -845,14 +891,13 @@ async function start() {
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
-  let idle = 0;
+  const frameRate = arenaCadence(window.LingMotion);
   const kick = window.LingMotion.loop(canvas, (now, elapsed) => {
     const held = now < stopUntil, step = held ? 0 : Math.min(.18, elapsed * speed);
     gameTime += step; advanceCues();
     const busy = update(gameTime, Math.min(0.05 * speed, step));
     renderer.render(scene, camera);
-    idle = busy || held || cues.length ? 0 : idle + 1;
-    return idle > 30 ? (window.LingMotion.mobile ? 10 : 12) : 30;
+    return frameRate(now, elapsed, busy || held || cues.length > 0);
   });
   P.forEach((p, i) => introFx(p, 0.1 + i * 0.15));
   kick();

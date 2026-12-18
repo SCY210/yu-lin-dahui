@@ -17,6 +17,10 @@ for(const scene of ['desk','stage','garden','arena','raid']){
 }
 const desk=part(read('desk.html'),'  const motion = window.LingMotion;', "  toParent({ type: 'desk:ready'");
 const stage=part(read('stage.html'),'const motion = window.LingMotion;', '/* ---------- hatching and growth');
+const arenaHtml=read('arena.html');
+const cadence=part(arenaHtml,'function arenaCadence(', 'async function loadModels()');
+const arena=cadence+'\nlet gameTime=0, stopUntil=0, speed=1;const cues=[];function advanceCues(){}\n'
+ +part(arenaHtml,'  const frameRate = arenaCadence(', '  P.forEach((p, i) => introFx(')+'\nkick();';
 const snow=transformSync(part(readFileSync('app/christmas.tsx','utf8'),'function SnowFall(', 'return <canvas ref=')+'}',{loader:'tsx'}).code+';SnowFall({heavy:false})';
 function test(scene,hz,{touch=true,reduced=false,walking=false,sleep=false,action=false}={}){
  let time=0,id=0,painted=0,callbacks=0,marks=0,observer,cleanup;
@@ -29,7 +33,7 @@ function test(scene,hz,{touch=true,reduced=false,walking=false,sleep=false,actio
  const S={walk:walking?1:0,sleep},A={act:action};
  const globals={window,document,navigator,canvas,stageEl:canvas,S,A,cur:{},B:{},scene:{},camera:{},
   sleeping:()=>S.sleep,modelLoading:false,growPending:false,fruit:null,shot:null,drag:null,
-  performance:{now:()=>time},renderer:{render:()=>painted++},update(){},resize(){},
+  performance:{now:()=>time},renderer:{render:()=>painted++},update:()=>action,resize(){},
   requestAnimationFrame:f=>{frames.set(++id,f);return id},cancelAnimationFrame:k=>frames.delete(k),
   setTimeout:(f,ms)=>{timers.set(++id,{f,at:time+ms});return id},clearTimeout:k=>timers.delete(k),
   ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(f){observer=on=>f([{isIntersecting:on}])}observe(){}},
@@ -73,6 +77,26 @@ for(const hz of [60,120]){
   const asleep=test(scene,hz,{sleep:true});assert.equal(asleep.frames,1);assert.equal(asleep.callbacks,1);
  }
  console.log('PASS 手机前台一分钟绘制次数',hz,result);
+ for(const [touch,reduced,target] of [[false,false,60],[true,false,30],[false,true,30]]){
+  const active=test(arena,hz,{touch,reduced,action:true});
+  assert.ok(Math.abs(active.frames-60*target)<=1,JSON.stringify({hz,touch,reduced,active}));
+  const idle=test(arena,hz,{touch,reduced});
+  assert.ok(Math.abs(idle.frames-(target+59*(touch?10:12)))<=2,'约一秒后待机降频');
+ }
 }
+// 不把低频待机、重载首帧或恢复前的时间算成持续丢帧。
+const rate=runInNewContext(cadence+'; arenaCadence({mobile:false,reduced:false})');
+assert.equal(rate(0,0,true),60);
+assert.equal(rate(0.6,0.6,true),60);
+for(let i=1;i<=44;i++)assert.equal(rate(.6+i/30,1/30,true),60);
+assert.equal(rate(2.11,1/30,true),30);
+assert.equal(rate(3,0,false),30);
+assert.equal(rate(4,1/30,false),12);
+assert.equal(rate(5,1/12,true),30);
+assert.equal(rate(12.12,1/30,true),60);
+for(let i=1;i<=120;i++)assert.equal(rate(12.12+i/60,1/60,true),60);
+assert.equal(rate(40,0,true),60);
+assert.equal(rate(40.02,.02,true),60);
+console.log('PASS 双宠擂台触屏、减动、桌面、待机、慢帧降档和恢复');
 assert.equal(test(snow,60,{reduced:true}).frames,0);
 assert.equal(test(snow,60,{touch:false}).frames,3600);
