@@ -53,10 +53,10 @@ export const petCatalog=[
  {id:'axolotl',label:'樱冠六角',name:'小樱',element:'水雷',pool:'gift'},
  {id:'duck',label:'密探灵鸭',name:'小谍',element:'水',pool:'gift'},
  {id:'moon',label:'广寒灵兔',name:'小婵',element:'风',pool:'gift'},
- {id:'fairy',label:'皮皮',name:'皮皮',element:'风',pool:'gift'},
- {id:'psyduck',label:'可达鸭',name:'可达鸭',element:'水',pool:'gift'},
- {id:'arceus',label:'阿尔宙斯',name:'阿尔宙斯',element:'土',pool:'gift'},
- {id:'pikachu',label:'皮卡丘',name:'皮卡丘',element:'雷',pool:'gift'},
+ {id:'fairy',label:'铃茸兽',name:'铃茸兽',element:'风',pool:'gift'},
+ {id:'psyduck',label:'墨沼水獭',name:'墨沼水獭',element:'水',pool:'gift'},
+ {id:'arceus',label:'五曜碑灵',name:'五曜碑灵',element:'土',pool:'gift'},
+ {id:'pikachu',label:'霆针灵猬',name:'霆针灵猬',element:'雷',pool:'gift'},
  {id:'wolf',label:'霜月白狼',name:'小霜',element:'风',pool:'gift'},
  {id:'panda',label:'竹灵熊猫',name:'团团',element:'土',pool:'gift'},
  {id:'leopard',label:'踏雪灵豹',name:'小雪',element:'水',pool:'gift'},
@@ -139,8 +139,10 @@ export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=
 export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);
 export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.7/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.3/petRareKinds.length}))];
 export const petEggPrice=50;
-/** 宝可梦灵蛋（2026-12-10 起按宗主要求，中等奖池）：阿尔宙斯 1%，皮皮、可达鸭、皮卡丘各 33%。宗主仍可以单独赠送它们。 */
+/** 初灵蛋已停售，仅供旧库存和战报兼容；内部编号不变。 */
 export const petPokeKinds:PetKind[]=['fairy','psyduck','arceus','pikachu'];
+export const legacySpiritEggName='初灵蛋';
+export const isLegacySpiritEgg=(kind:string)=>(petPokeKinds as string[]).includes(kind);
 export const petPokeRare={kind:'arceus' as PetKind,chance:0.01};
 export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:kind===petPokeRare.kind?petPokeRare.chance:(1-petPokeRare.chance)/(petPokeKinds.length-1)}));
 export const petPokeEggPrice=100;
@@ -152,7 +154,7 @@ export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
 export const xiongshuiPetKinds:PetKind[]=['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou'];
 export const isXiongshuiPet=(kind:string)=>(xiongshuiPetKinds as string[]).includes(kind);
 /** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
-export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind)&&!isZodiacKind(kind);
+export const manualGiftKind=(kind:PetKind)=>!isLegacySpiritEgg(kind)&&!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind)&&!isZodiacKind(kind);
 /** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 灵兽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));

@@ -41,42 +41,38 @@ function meshSignature(model){
   assert.ok(count>1000&&count<200000,'模型保持适合手机的顶点规模');return hash.digest('hex');
 }
 function meshes(model){const result=[];model.g.traverse(o=>{if(o.isMesh)result.push(o)});return result}
-assert.throws(()=>window.LingPets.fairy.build(K,'baby'),/先加载/);
-await Promise.all([window.LingPets.fairy.prepare(K,'baby'),window.LingPets.fairy.prepare(K,'baby')]);
-assert.equal(loads.get(173),1,'并发准备同种模型只加载一次');
-await assert.rejects(window.LingPets.psyduck.prepare(K,'baby'),/临时网络故障/);
-await window.LingPets.psyduck.prepare(K,'baby');assert.equal(loads.get(54),2,'加载失败可重试');
-for(const kind of ['fairy','psyduck','arceus','pikachu']){
+const labels={fairy:'铃茸兽',psyduck:'墨沼水獭',arceus:'五曜碑灵',pikachu:'霆针灵猬'};
+for(const kind of Object.keys(labels)){
  const signatures=[];
  for(const stage of ['baby','adult','ascend']){
-  const def=window.LingPets[kind];await def.prepare(K,stage);
+  const def=window.LingPets[kind];
+  assert.equal(def.label,labels[kind]);
+  assert.equal(def.prepare,undefined,'原创建模不再请求旧模型');
   const model=def.build(K,stage),another=def.build(K,stage);
   for(const name of ['g','body','head','jaw','mouth','top','crest','tail','hand'])assert.ok(model[name]?.isObject3D,kind+'/'+stage+'/'+name);
-  assert.equal(model.eyes.length,2);assert.equal(model.wings.length,2);
-  const expected={fairy:{baby:173,adult:35,ascend:36},psyduck:{baby:54,adult:54,ascend:55},arceus:{baby:493,adult:493,ascend:493},pikachu:{baby:172,adult:25,ascend:26}}[kind][stage];
-  assert.equal(model.g.userData.modelId,expected);
-  const a=meshes(model),b=meshes(another);assert.ok(a.some(m=>m.isSkinnedMesh),'原模型须有可驱动蒙皮');
+  assert.equal(model.g.userData.modelId,kind);
+  assert.equal(model.g.userData.originalPet,true);
+  const a=meshes(model),b=meshes(another);
+  assert.equal(a.length,b.length);
   for(let i=0;i<a.length;i++){
-   assert.notEqual(a[i].material,b[i].material,'对战两只宠物的表情材质独立');
-   if(a[i].material.map)assert.notEqual(a[i].material.map,b[i].material.map,'表情图集偏移独立');
-   if(a[i].skeleton)assert.notEqual(a[i].skeleton.bones[0],b[i].skeleton.bones[0],'骨骼独立');
+   assert.notEqual(a[i].material,b[i].material);
+   assert.notEqual(a[i].geometry,b[i].geometry);
   }
   const before=meshSignature(model),otherBefore=meshSignature(another);signatures.push(before);
-  model.head.rotation.set(.16,.3,.2);model.jaw.rotation.x=.3;model.eyes.forEach(e=>{e.scale.y=.12});
+  model.head.rotation.set(.16,.3,.2);model.eyes.forEach(e=>{e.scale.y=.12});
   model.wings.forEach(w=>{w.rotation.z=w.userData.s*.6});model.tail.rotation.y=.3;
-  model.update(1,.03,{hop:.2,act:'lunge',pet:true});
-  assert.notEqual(meshSignature(model),before,'关节必须带动真实网格');
-  assert.equal(meshSignature(another),otherBefore,'一只互动不影响另一只');
-  assert.ok(a.some(m=>m.material.map&&(m.material.map.offset.x!==0||m.material.map.offset.y!==0)),'闭眼或张嘴须改变实际贴图');
+  model.update(1,.03,{hop:.2,act:'cast',pet:true});
+  assert.notEqual(meshSignature(model),before);
+  assert.equal(meshSignature(another),otherBefore);
   const box=K.bounds(model.g),size=box.getSize(new T.Vector3());assert.ok([size.x,size.y,size.z].every(n=>Number.isFinite(n)&&n>0));
-  let releasedMaterials=0,releasedTextures=0,releasedGeometry=0;
-  for(const mesh of a){mesh.material.addEventListener('dispose',()=>releasedMaterials++);mesh.material.map?.addEventListener('dispose',()=>releasedTextures++);mesh.geometry.addEventListener('dispose',()=>releasedGeometry++);}
-  model.g.userData.dispose();assert.equal(releasedMaterials,a.length,'退出释放实例材质');assert.ok(releasedTextures>0,'退出释放实例纹理');assert.equal(releasedGeometry,0,'共享原模型几何仍可复用');
-  assert.equal(meshSignature(another),otherBefore,'销毁一只不影响另一只');
   const icon=readFileSync(`public/lingchong/icons/${kind}-${stage}.webp`);assert.equal(icon.toString('ascii',0,4),'RIFF');assert.equal(icon.toString('ascii',8,12),'WEBP');assert.ok(icon.length>1000);
+  if(kind==='arceus'&&stage==='ascend'){
+   let n=0;model.g.traverse(o=>{if(o.userData.originalJoint==='tablet')n++});assert.equal(n,5);
+  }
  }
- assert.equal(new Set(signatures).size,3,'三个阶段须有不同的实际姿态、比例或模型');
+ assert.equal(new Set(signatures).size,3);
 }
+assert.equal(loads.size,0);
 const sources=JSON.parse(readFileSync('public/lingchong/models/sources.json','utf8'));
 for(const id of [173,35,36,54,55,493,172,25,26]){
  const bytes=readFileSync(`public/lingchong/models/${id}.glb`);assert.equal(bytes.toString('ascii',0,4),'glTF');

@@ -17,7 +17,7 @@ try{
  failWrite=true;await assert.rejects(api.loadClubState(),/forced gift rollback/);failWrite=false;
  const failed=await api.load();assert.equal(failed.settings.petLaunchGifts,undefined);assert.equal(failed.settings.feiyueDeputyGift,undefined);assert.equal(failed.settings.hostRaidTeam,undefined);assert.ok(failed.players.every(p=>!p.pets));
  const results=await Promise.all(Array.from({length:8},()=>api.loadClubState()));
- const saved=await api.load();assert.ok(saved.settings.petLaunchGifts);assert.equal(saved.players[0].pets.items.filter(p=>p.kind==='psyduck').length,1);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='fairy').length,1);assert.equal(saved.audits.filter(a=>a.action==='petGift').length,5);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='puni').length,1);assert.ok(saved.settings.petDeputyGift);
+ const saved=await api.load();assert.equal(saved.settings.petLaunchGifts,undefined);assert.equal(saved.players[0].pets.items.filter(p=>p.kind==='psyduck').length,0);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='fairy').length,0);assert.equal(saved.audits.filter(a=>a.action==='petGift').length,3);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='puni').length,1);assert.ok(saved.settings.petDeputyGift);
  // 宗主的首领战神队（2026-12-15）：八次并发也只发一份
  const team=saved.players[0].pets.items.filter(p=>p.source==='gift'&&p.kind==='kun');assert.equal(team.length,6);assert.deepEqual(saved.settings.hostRaidTeam.petIds.sort(),team.map(p=>p.id).sort());
  const foxes=saved.players[1].pets.items.filter(p=>p.kind==='feiyue');assert.equal(foxes.length,1);

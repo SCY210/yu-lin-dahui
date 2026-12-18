@@ -332,15 +332,15 @@ try{
  // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
  await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));
  await showTab('图鉴');
- assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸R已有 2 只'),'稀有度角标跟在名字后面');
- assert.ok(page().includes('稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。'),'稀有度声明');assert.ok(!/常见 ·|珍稀 ·/.test(page()),'旧的常见、珍稀、稀有分级换成了四级稀有度');assert.ok(page().includes('阿尔宙斯'));
+ assert.ok(page().includes('灵蛋里抽得到的共 3 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸R已有 2 只'),'稀有度角标跟在名字后面');
+ assert.ok(page().includes('稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。'),'稀有度声明');assert.ok(!/常见 ·|珍稀 ·/.test(page()),'旧的常见、珍稀、稀有分级换成了四级稀有度');assert.ok(page().includes('五曜碑灵'));
  assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
  assert.ok(!cards.includes('玄曜九尾'));
  assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
  assert.ok(!cards.includes('珍珠灵猫')&&!cards.includes('潮铃水豚')&&!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿')&&!cards.includes('忘忧朏朏'),'赠予限定灵宠不列入蛋池');
- assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));
+ assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('初灵蛋 · 已停止发放'));assert.ok(page().includes('斗法 +18%'));
  // 没持有、没长到的形态也可以看，各分册共用一个按需加载的只读舞台。
  const calls=[forms.length,runs.length],stages=()=>renderer.root.findAllByType('iframe');
  assert.equal(stages().length,0,'浏览图鉴时不再绘制原舞台');
@@ -360,7 +360,7 @@ try{
  const at25=statRows();await press('Lv.1');assert.ok(page().includes('Lv.1 · 不计性格'));assert.notDeepEqual(statRows(),at25,'等级不同数值不同');
  await press('Lv.100');assert.ok(page().includes('Lv.100 · 不计性格'));
  await press('关闭形态预览');assert.equal(stages().length,0);
- await press('预览阿尔宙斯形态');assert.ok(page().includes('三个阶段保留同一原形'));await press('关闭形态预览');
+ await press('预览五曜碑灵形态');assert.ok(page().includes('化形时五块符碑环绕'));await press('关闭形态预览');
  await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
  const roselion=button('预览粉晶天狮兽形态'),blueLion=button('预览晶甲天狮兽形态');
  assert.ok(roselion&&blueLion&&text(roselion).includes('土雷 · 宗主赠送灵蛋'));
@@ -402,7 +402,7 @@ try{
  await press('关闭形态预览');
  const deer=button('预览星穗灵鹿形态');
  assert.ok(deer&&text(deer).includes('土 · 宗主赠送灵蛋'));
- assert.ok(!page().replaceAll('宗主赠送灵蛋','').replaceAll('宝阁异兽灵蛋','').includes('灵蛋')&&!button('预览阿尔宙斯形态'));
+ assert.ok(!page().replaceAll('宗主赠送灵蛋','').replaceAll('宝阁异兽灵蛋','').includes('灵蛋')&&!button('预览五曜碑灵形态'));
  assert.ok(text(button('预览雷泽夔牛形态')).includes('雷 · 宝阁异兽灵蛋'),'五只新灵宠写从异兽灵蛋得到');
  await press('预览星穗灵鹿形态');
  assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
@@ -481,13 +481,11 @@ try{
  assert.ok(forms.at(-1).description.includes('青羽灵雀 80%')&&forms.at(-1).description.includes('金霆灵龙 20%'),'the odds are shown');
  await act(()=>buys[1].props.onClick());
  assert.equal(forms.at(-1).action,'petPillBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:500});
- // the 宝可梦灵蛋 beside it
- await mount({...data({items:[]},600),treasureShop:{...data({items:[]},600).treasureShop,pets:{...data({items:[]},600).treasureShop.pets,pokeEgg:{price:100,odds:[{kind:'fairy',chance:0.25},{kind:'pikachu',chance:0.75}]}}}});
+ // 老客户端留下的蛋池也不能让商店重新显示已下架的蛋。
+ await mount({...data({items:[]},600),treasureShop:{...data({items:[]},600).treasureShop,pets:{...data({items:[]},600).treasureShop.pets,pokeEgg:{price:100,odds:[{kind:'fairy',chance:1}]}}}});
  await showTab('商店');
- const poke=buttons().filter(b=>text(b).includes('买下'));assert.equal(poke.length,3,'two eggs and a pill');
- await act(()=>poke[1].props.onClick());
- assert.equal(forms.at(-1).title,'购买宝可梦灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'poke',expectedPrice:100});assert.ok(forms.at(-1).description.includes('皮卡丘 75%'));
- await act(()=>poke[0].props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
+ assert.equal(buttons().filter(b=>text(b).includes('买下')).length,2);
+ assert.ok(!page().includes('购买初灵蛋'));
  // 背包与仓库只能双向互换，必须提交两只灵宠的编号。
  const lineup=Array.from({length:6},(_,i)=>pet({id:'slot'+i,stage:'adult',inNest:false,carried:i===0}));
  const waiting=pet({id:'box',name:'九霄',kind:'dragon',inNest:false,stage:'ascend',level:10,health:{hp:32,max:180}});
@@ -766,9 +764,11 @@ try{
   // 凶水八宠（2026-12-15）的新模型单独用 20261215xiong1，其余仍共用一个版本号
   const xiong=/pets\/(?:fengxi|dafeng|xiushe|yayu|zaochi|jiuying|jinwu|tiangou)\.js\?v=(\w+)/g;
   assert.deepEqual([...new Set([...readFileSync('public/lingchong/stage.html','utf8').matchAll(xiong)].map(m=>m[1]))],['20261215xiong1']);
-  const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').replace(xiong,'').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
+  const originals=/pets\/(?:fairy|psyduck|pikachu|arceus)\.js\?v=original1/g;
+  assert.equal([...readFileSync('public/lingchong/stage.html','utf8').matchAll(originals)].length,4);
+  const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').replace(xiong,'').replace(originals,'').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
   // 按以下正则统计小写种类脚本和两项公共依赖；山海仅在对应形态需要时按需加载。
-  assert.equal(versions[0].length,40);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  assert.equal(versions[0].length,36);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

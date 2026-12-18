@@ -8,7 +8,7 @@ import {PetPlayNotice} from './pet-play-notice';
 import {useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType,type CSSProperties} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {petWarmGain,petBagLimit,petStorageLimit,petSoulCoins,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,isXiongshuiPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {legacySpiritEggName,isLegacySpiritEgg,petWarmGain,petBagLimit,petStorageLimit,petSoulCoins,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,isXiongshuiPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petTalents} from '../lib/domain/pet-buffs';
 import {petCarryDayGames,petNestDayGames} from '../lib/domain/pet-activity-shared';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
@@ -43,7 +43,8 @@ type Pet=PetsView['items'][number];
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 const half=(n:number)=>Number.isInteger(n)?String(n):n.toFixed(1);
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
-const title=(p:Pet)=>p.stage==='egg'?label(p.kind)+'灵蛋':p.name||label(p.kind);
+const eggLabel=(kind:Pet['kind'])=>isLegacySpiritEgg(kind)?legacySpiritEggName+' · '+label(kind):label(kind)+'灵蛋';
+const title=(p:Pet)=>p.stage==='egg'?eggLabel(p.kind):p.name||label(p.kind);
 const drawNames=petDrawPool.map(label).join('、');
 
 /** Pet actions are small and frequent: one at a time, and a save already in flight is retried quietly. */
@@ -66,7 +67,7 @@ type Stored=PetsView['storage'][number];
 // 背包、待安置和仓库共用展示与互换字段，返魂仍接收完整的仓库记录。
 type StorageEntry=Pick<Stored,'id'|'kind'|'stage'|'name'|'hatch'|'level'|'bound'|'away'>;
 type StorageProps={pets:PetsView;open:Props['open'];busy:boolean};
-const storageName=(x:StorageEntry)=>x.stage==='egg'?label(x.kind)+'灵蛋':x.name||label(x.kind);
+const storageName=(x:StorageEntry)=>x.stage==='egg'?eggLabel(x.kind):x.name||label(x.kind);
 const storageNote=(x:StorageEntry)=>(x.bound?'绑定 · ':'')+(x.stage==='egg'?(x.hatch?'已孵 '+half(x.hatch)+'/'+petHatchGames:'灵蛋'):petStageNames[x.stage]+' · Lv.'+x.level);
 function PetSupport({pets,open,busy}:StorageProps){
  const plan=pets.support;
@@ -529,18 +530,18 @@ export function PetBook({data}:{data:ClubData}){
  // 保留宿主对更新后旧分包失效的刷新恢复。
  if(failure)throw failure.error;
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
- const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>{const o=pets.kunlunEgg?.odds.find(x=>x.kind===kind);return [kind,'首领战奖励'+(o?` · 昆仑灵蛋 ${pct(o.chance)}`:'')] as [string,string]})]);
+ const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>{const o=pets.kunlunEgg?.odds.find(x=>x.kind===kind);return [kind,'首领战奖励'+(o?` · 昆仑灵蛋 ${pct(o.chance)}`:'')] as [string,string]})]);
  // 凶水灵蛋上架以后，凶水八宠也进收藏图鉴，写明概率
  for(const o of pets.xiongshuiEgg?.odds??[])odds.set(o.kind,`首领战奖励 · 凶水灵蛋 ${pct(o.chance)}`);
  for(const o of pets.beastEgg?.odds??[])odds.set(o.kind,`异兽灵蛋 ${pct(o.chance)}`);
  for(const o of pets.zodiacEgg?.odds??[])odds.set(o.kind,`生肖灵蛋 ${pct(o.chance)}`);
  for(const o of pets.shanhaiEgg?.odds??[]){const old=odds.get(o.kind);odds.set(o.kind,[old,`山海灵蛋 ${pct(o.chance)}`].filter(Boolean).join(' · '))}
- const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)&&!isXiongshuiPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
+ const how=(kind:string,pool:string)=>isLegacySpiritEgg(kind)?legacySpiritEggName+' · 已停止发放':[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)&&!isXiongshuiPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
- const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)));
+ const listed=petCatalog.filter(c=>odds.has(c.id)||isLegacySpiritEgg(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)||isLegacySpiritEgg(k)));
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴">
   {!PetBookForms?<p role="status" className="pet-note">正在展开图鉴…</p>:
-   <PetBookForms shanhaiOn={!!pets.shanhaiEgg} listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)||pets.shanhaiEgg?.odds.some(o=>o.kind===c.id)||pets.kunlunEgg?.odds.some(o=>o.kind===c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
+   <PetBookForms shanhaiOn={!!pets.shanhaiEgg} listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>odds.has(c.id)&&(!isRaidPet(c.id)||pets.shanhaiEgg?.odds.some(o=>o.kind===c.id)||pets.kunlunEgg?.odds.some(o=>o.kind===c.id))).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
     const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
     return <><b>{c.label}<RarityBadge kind={c.id}/>{mine>0&&<em>已有 {mine} 只</em>}</b><small>{battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
    }} owned={owned}/>
@@ -570,8 +571,8 @@ function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  const result=to>lv?`从 Lv.${lv} 升到 Lv.${to}`:`仍为 Lv.${lv}，距离下一级还需 ${count(Math.max(0,affinityFor(lv+1,pet.kind)-after))} 亲密`;
  const eggs=foods.filter(x=>x.stage==='egg').length,same=foods.length-eggs;
  const ask=()=>open('喂灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
-  options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?`（同种，+${double}）`:''):` Lv.${x.level}`}`]),
-  optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.inNest?' · 孵化中':''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10}/${petHatchGames}`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
+  options:foods.map(x=>[x.id,`${x.stage==='egg'?eggLabel(x.kind):title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?`（同种，+${double}）`:''):` Lv.${x.level}`}`]),
+  optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?eggLabel(x.kind):title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.inNest?' · 孵化中':''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10}/${petHatchGames}`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
   `把一只重复的${label(pet.kind)}或一颗同属性（${petInfo(pet.kind)?.element}）的灵蛋喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。亲密只会加到普通培养上限 Lv.${petTrainingMaxLevel}。等级越高，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，仓库有灵宠或灵蛋时会自动补位。孵化巢里的蛋也能喂，喂掉后它的孵化进度就没了，仓库里下一颗蛋接着进孵化巢。宗主赠予的、被羁押的和正带着的不能喂掉。`);
  return <ItemTile kind="egg" color={eggColor[foods[0].kind]} name={same?'喂同种':'喂灵蛋'} sub={`可喂 ${foods.length}`} label={`${same?'喂同种或灵蛋':'喂灵蛋'} · +${top>low?`${low}～${top}`:top} 亲密（可喂 ${foods.length} 只）`} disabled={busy} onClick={ask}/>;
 }
@@ -599,7 +600,7 @@ function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Pr
   `花 ${count(item.price)} 灵兽币让「${title(pet)}」服下${item.name}，马上${to}，不看陪伴进度和亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}囊中现有 ${count(balance)} 灵兽币。`);
  // 同种灵蛋当破境丹用 (宗主 2026-12-13): the server checks the same; gift eggs and the one in the nest stay
  const eggs=allOf(pets).filter(x=>x.stage==='egg'&&x.kind===pet.kind&&x.source!=='gift'&&x.source!=='support'&&!x.inNest);
- const eggName=(x:Pet)=>`${label(x.kind)}灵蛋${x.hatch>0?`（已孵 ${Math.round(x.hatch*10)/10}/${petHatchGames}）`:''}`;
+ const eggName=(x:Pet)=>`${eggLabel(x.kind)}${x.hatch>0?`（已孵 ${Math.round(x.hatch*10)/10}/${petHatchGames}）`:''}`;
  const useEgg=()=>open(`用同种灵蛋破境`,'petBreak',{petId:pet.id,eggId:eggs[0].id},eggs.length>1?[{key:'eggId',label:'用哪一颗',type:'select',options:eggs.map(x=>[x.id,eggName(x)]),
   optionView:id=>{const x=eggs.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={eggName(x)} note="同种灵蛋"/>}}]:[],v=>({petId:v.petId,eggId:v.eggId}),
   `用一颗${label(pet.kind)}灵蛋代替${item.name}，让「${title(pet)}」马上${to}，不看陪伴进度和亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}用掉的灵蛋就没了${eggs.length>1?'':`（${eggName(eggs[0])}）`}，仓库有灵宠或灵蛋时会自动补位。`);
@@ -713,8 +714,6 @@ export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['ope
  const pets=data.treasureShop.pets;
  return <>
   <EggBuy data={data} open={open} busy={busy} name="灵蛋" egg="spirit" price={pets.eggPrice} odds={pets.eggOdds}/>
-  {/* 宝可梦灵蛋 (中等奖池): one of the four 宝可梦, each 25% */}
-  {pets.pokeEgg&&<EggBuy data={data} open={open} busy={busy} name="宝可梦灵蛋" egg="poke" price={pets.pokeEgg.price} odds={pets.pokeEgg.odds}/>}
   {/* 昆仑灵蛋: only once a 首领战 is over (lib/domain/pets.ts kunlunEggOpen) */}
   {pets.kunlunEgg&&<EggBuy data={data} open={open} busy={busy} name="昆仑灵蛋" egg="kunlun" price={pets.kunlunEgg.price} odds={pets.kunlunEgg.odds}/>}
   {/* 凶水灵蛋: only once the 凶水 · 九婴 首领战 is over (lib/domain/pets.ts xiongshuiEggOpen) */}
