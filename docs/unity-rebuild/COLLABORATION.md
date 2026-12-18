@@ -12,6 +12,7 @@
 |W01 实时世界|可认领，推荐优先|新增 `lib/domain/world-sync/` 和 `tests/world-sync*.test.ts`，只读 `pet-world.ts`|纯 TS 输入序号、移动校验、可见范围增量，2 人与 30 人合成测试|
 |B01 回合事件|可认领，推荐优先|新增 `lib/domain/battle-events/` 和 `tests/battle-events*.test.ts`，只读 `pet-battle-rules.ts`|从已有战斗结果逐条生成事件，保留多段、反击、倒地、最终气血，禁止另写伤害公式|
 |A01 模型审计|可认领|新增 `tools/spirit-assets/`，只读 `public/lingchong/`|九尾和九婴的骨架、顶点色、动作与轻重档报告，不覆盖原模型|
+|A1 网页性能对照|小单 · 隔离对照已完成|仅 `docs/unity-rebuild/a1-web/` 内的报告、脚本和合成测量记录|[报告与复跑证据](a1-web/RESULTS.md)：原档/轻档 × 30/60 四组各 3 轮；冷载少 31%，每帧三角面少约 39%。Android/iPhone 真机待 Q01；未改游戏或上线|
 |Q01 真机基线|可认领|新增 `docs/spirit-performance/`，参考 #190|先记录当前网页的双宠与世界行走帧时、首载、切后台，附设备与复现条件|
 |P01 双宠擂台|Codex 已提交 #190，未合并|保留现有擂台与模型选档文件|由 Q01 独立验证|
 
