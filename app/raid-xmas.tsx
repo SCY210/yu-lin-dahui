@@ -1,5 +1,6 @@
 'use client';
 import {useState,useSyncExternalStore,type CSSProperties,type ReactNode} from 'react';
+import {ItemIcon} from './pet-items';
 import {bellMult,coalSwap,coopAt,energyNow,flakeRule,giftName,giftPerDay,thiefRule,thiefSpots,treeRule,xmasMaxMult,xmasShopDays,xmasSock,type Energy} from '../lib/domain/pet-raid-xmas';
 import {raidDay} from '../lib/domain/pet-raid-events';
 import {petInfo} from '../lib/domain/pet-catalog';
@@ -150,13 +151,16 @@ export function XmasBag({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];b
 /** 霜鹿小铺：雪晶换灵蛋 */
 export function XmasShop({raid:r,now,open,busy}:{raid:Raid;now:number;open:CardContext['open'];busy:boolean}){
  const x=xm(r),b=x.bag,shut=now>=x.shop.until;
- const buy=(i:Xmas['shop']['items'][number])=>open(`兑换${i.name}`,'petRaidShop',{item:i.id,expectedPrice:i.price},[],v=>({item:v.item,expectedPrice:v.expectedPrice}),`花 ${i.price} 雪晶换${i.name}，你现在有 ${b.flakes} 雪晶。${i.kind?'每人限一颗，直接放进储物戒；这颗灵蛋可以孵化、喂养，不能卖。':''}`);
- const eggs=x.shop.items.filter(i=>i.kind),rest=x.shop.items.filter(i=>!i.kind);
+ const buy=(i:Xmas['shop']['items'][number])=>open(`兑换${i.name}`,'petRaidShop',{item:i.id,expectedPrice:i.price},[],v=>({item:v.item,expectedPrice:v.expectedPrice}),`花 ${i.price} 雪晶换${i.name}，你现在有 ${b.flakes} 雪晶。${i.kind?'每人限一颗，直接放进储物戒；这颗灵蛋可以孵化、喂养，不能卖。':i.good?`直接放进储物戒，${i.note}。每人最多换 ${i.limit} 份，已换 ${i.got} 份。`:''}`);
+ const eggs=x.shop.items.filter(i=>i.kind),goods=x.shop.items.filter(i=>i.good),rest=x.shop.items.filter(i=>!i.kind&&!i.good);
  const button=(i:Xmas['shop']['items'][number])=>{const out=i.got>=i.limit,short=b.flakes<i.price;return <button type="button" className={out||short||shut?'ghost':'primary'} disabled={busy||out||short||shut} onClick={()=>buy(i)}>{out?(i.kind?'已换到':'换满了'):short?`还差 ${i.price-b.flakes}`:`${i.price} 雪晶`}</button>};
  return <section className="xm-card xm-shop" aria-label="霜鹿小铺"><h3>霜鹿小铺<small>{shut?'已关门':`开到 ${date(x.shop.until)}`}</small></h3>
   <p className="xm-purse"><Flake/><b>{count(b.flakes)}</b>雪晶<small>累计得过 {count(b.earned)}</small></p>
   <ul className="xm-eggs">{eggs.map(i=>{const p=petInfo(i.kind!);return <li key={i.id} className={i.got?'got':''}><PetMark kind={i.kind!} stage="adult" size="ring"/><b>{p?.label}</b><small>{i.note}</small>
    {!i.got&&<i className="xm-bar" style={{'--p':Math.min(100,b.flakes/i.price*100)+'%'} as CSSProperties}/>}{b.flakes<i.price&&!i.got&&<span>共需 {i.price} 雪晶</span>}{button(i)}</li>})}</ul>
+  <h4>丹药和灵果<small>每样限量，直接进储物戒</small></h4>
+  <ul className="xm-goods">{goods.map(i=><li key={i.id}><ItemIcon kind={i.good==='pill'?'ascend':i.good!} size={36}/><div><b>{i.name}</b><small>{i.note} · 已换 {i.got}/{i.limit}</small></div>{button(i)}</li>)}</ul>
+  <h4>其他</h4>
   <ul className="xm-goods">{rest.map(i=><li key={i.id}><div><b>{i.name}</b><small>{i.note} · 已换 {i.got}/{i.limit}</small></div>{button(i)}</li>)}</ul>
  </section>;
 }
@@ -182,7 +186,7 @@ export function XmasTabs({raid:r,now,tab,onTab}:{raid:Raid;now:number;tab:XmasTa
 export function XmasHintFor({tab}:{tab:XmasTab}){
  return tab==='go'?<Hint id="go">每次出手用 1 点体力，很快就恢复。灵宠每次都满血上阵，打完不受伤，放心连着打。</Hint>
   :tab==='help'?<Hint id="help">这里不看战力：一起挂灯、抓小贼，首领就会变弱，全宗都受益。按场次开放，不用每晚来。</Hint>
-  :tab==='shop'?<Hint id="shop">四只圣诞灵宠都在这里用雪晶换，每种一颗。排名高低不影响能不能换。</Hint>:null;
+  :tab==='shop'?<Hint id="shop">四只圣诞灵宠都在这里用雪晶换，每种一颗；往下还有丹药和灵果，每样限量。排名高低不影响能不能换。</Hint>:null;
 }
 
 /** 活动说明：来历和怎么玩；compact 是开场弹窗，只放一屏的要点 */
@@ -208,7 +212,7 @@ export function XmasStory({raid:r,compact}:{raid:Raid;compact?:boolean}){
    <li><b>抓小贼</b>每次开放找一次，找错的地方大家都看得见。抓到时，这一轮找过的道友都有雪晶。</li>
    <li><b>钟声</b>{t.bowNeed} 位道友各出手一次就敲响，{t.bowMinutes} 分钟内全员伤害 ×{t.bowMult}。</li>
    <li><b>礼盒</b>每天前 {giftPerDay} 次出手，打完各开一个：灵兽币、灵果、雪球、铃铛，也可能是一块煤。出手满 {xmasSock.hits} 次，圣诞袜送 {xmasSock.coins} 灵兽币。</li>
-   <li><b>小铺</b>{eggs.map(i=>`${petInfo(i.kind!)?.label} ${i.price}`).join('、')} 雪晶，每种每人一颗。极夜驯鹿是独有的雪系，和谁都不相克，会叠积雪、扔雪球、拆礼盒、开雪橇。活动结束后再开 {xmasShopDays} 天，没用完的雪晶到时作废。</li>
+   <li><b>小铺</b>{eggs.map(i=>`${petInfo(i.kind!)?.label} ${i.price}`).join('、')} 雪晶，每种每人一颗；还能换悟道丹、破境丹、催灵火、蟠桃这些，每样限量。极夜驯鹿是独有的雪系，和谁都不相克，会叠积雪、扔雪球、拆礼盒、开雪橇。活动结束后再开 {xmasShopDays} 天，没用完的雪晶到时作废。</li>
   </ol>
   <p className="raid-story-note">首领的气血按上一关出手的人数定，打得太快下一关会更硬，太慢会变软。加成全部叠起来最多 ×{xmasMaxMult}。{date(r.endAt)} 结束，按功勋名次另发灵兽币，名次不发灵蛋。</p>
  </div>;

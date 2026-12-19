@@ -10,10 +10,11 @@ import {battleSide,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,raidBu
 import {withoutScrolls} from './pet-practice-books';
 import {battleBuffs,battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
 import {bossFighter,raidLeadRanks,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,leadRanks,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidBossFighter,type RaidFighter} from './pet-raid-rules';
-import {coalSwap,bellMult,coopAt,coopWindows,emptyBag,emptyXmas,energyNow,flakeRule,flakesOf,giftName,giftOf,giftPerDay,hornNo,nextEase,thiefAt,thiefRule,thiefSpots,treeFloor,treeNeed,treeRule,xmasAoe,xmasCoalKing,xmasDecoy,xmasDefaults,xmasEndAt,xmasFirstHead,xmasHornCoins,xmasHp,xmasLevel,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasSleigh,xmasSock,xmasStages,xmasTune,type Gift,type XmasState} from './pet-raid-xmas';
+import {coalSwap,bellMult,coopAt,coopWindows,emptyBag,emptyXmas,energyNow,flakeRule,flakesOf,giftName,giftOf,giftPerDay,hornNo,nextEase,thiefAt,thiefRule,thiefSpots,treeFloor,treeNeed,treeRule,xmasAoe,xmasCoalKing,xmasDecoy,xmasDefaults,xmasEndAt,xmasFirstHead,xmasHornCoins,xmasHp,xmasLevel,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasSleigh,xmasSock,xmasStages,xmasTune,type Gift,type XmasState,type XmasGood} from './pet-raid-xmas';
 import {breathOf,edgeByRank,featuredDraw,headsOf,jiuyingDefaults,jiuyingHeads,jiuyingKind,jiuyingLeadIndex,jiuyingStages,median,meritEvent,meritOf,rosterPower,raidDay,raidHour,raidEventIds,raidEvents,seedOf,stageStartOf,tideAt,tuneOf,weightedDraw,zaochiPhase,type JiuyingTune,type RaidMech,type RaidMechKind,type RaidRole} from './pet-raid-events';
 import {seededRandom} from './pet-battle-rules';
-import {isXiongshuiPet,petFruitItem,petInfo,petLevelOf,type PetKind} from './pet-catalog';
+import {isXiongshuiPet,petFruitItem,petInfo,petLevelOf,petPeachItem,type PetHolding,type PetKind} from './pet-catalog';
+import {wisdomLimit} from './pet-support';
 import {isClubOwner} from './ownership';
 import {madridDateTime} from '../time-planning';
 import {fail,type Account,type State} from './types';
@@ -320,6 +321,18 @@ export function petRaidSearch(s:State,a:Account,input:unknown,now:number){
 export const xmasShopUntil=(r:Pick<PetRaid,'endAt'|'stoppedAt'>)=>Math.min(r.endAt,r.stoppedAt??Infinity)+xmasShopDays*86400000;
 const shopOpen=(r:PetRaid|undefined,now:number)=>r?.event==='xmas'&&now<xmasShopUntil(r);
 /** 活动小铺：用雪晶换。灵蛋来源「首领战」，不能卖；灵兽币记账 */
+/** 小铺的道具直接放进储物戒；存满了就不换，不扣雪晶 */
+function giveGood(h:PetHolding,good:XmasGood,n:number){
+ const room=(held:number,max:number,name:string)=>{if(held+n>max)fail(`${name}最多存 ${max}，你有 ${held}，先用掉一些再来换`);return held+n};
+ switch(good){
+  case 'wisdom':h.potions={...h.potions,wisdom:room(h.potions?.wisdom??0,wisdomLimit,'悟道丹')};break;
+  case 'peach':h.peaches=room(h.peaches??0,petPeachItem.holdLimit,petPeachItem.name);break;
+  case 'fruit':h.fruits=room(h.fruits??0,petFruitItem.holdLimit,petFruitItem.name);break;
+  case 'break':h.breaks=(h.breaks??0)+n;break;
+  case 'pill':h.pills=(h.pills??0)+n;break;
+  case 'quicken':h.quickensBought=(h.quickensBought??0)+n;break;
+ }
+}
 export function petRaidShop(s:State,a:Account,input:unknown,now:number){
  const c=petRaidShopInput.parse(input),p=member(s,a,'在活动小铺兑换'),r=raidOf(s);if(!r||!shopOpen(r,now))fail('霜鹿小铺已经关门了');
  if(s.audits.some(x=>x.action==='petRaidShop'&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return;
@@ -329,6 +342,7 @@ export function petRaidShop(s:State,a:Account,input:unknown,now:number){
  if(c.expectedPrice!==item.price)fail('409: 价格已更新，请刷新后重新确认');
  if(got>=item.limit)fail(item.kind?'这颗灵蛋每人只能换一颗':`最多换 ${item.limit} 份，你已经换满了`);
  if(bag.flakes<item.price)fail(`雪晶不够：要 ${item.price}，你有 ${bag.flakes}`);
+ if(item.good)giveGood(holding(p),item.good,item.n??1);
  bag.flakes-=item.price;(bag.bought??={})[item.id]=got+1;
  const egg=item.kind?giveEgg(s,p.id,item.kind,now):undefined;
  if(item.coins)appendPetLedger(s,{playerId:p.id,delta:item.coins,kind:'prize',reason:'霜鹿小铺：雪晶换灵兽币',actor:a.id,at:now,requestId:c.requestId});

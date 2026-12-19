@@ -332,5 +332,5 @@ export type PetHolding={items:PetRecord[];
  /** 累计（2026-12-11 起，宗主总览用，宗主重置出征次数也不清）：出征（含匹配约战）、被挑战（含营救）、守家输了几次，从 since 开始记。 */
  tally?:{since:number;sorties:number;challenged:number;beaten:number};
  /** 约战 (lib/domain/pet-duel.ts): the latest duels, either side. */duels?:import('./pet-duel-store').PetDuelLog[];
- /** 羁押: 护主符 held, and when this member threw a 缚灵索 (weekly limit). */wards?:number;ropes?:number[];
+ /** 霜鹿小铺换来的催灵火，和宗门赏赐的一起用（lib/domain/pets.ts quickensHeld）。 */quickensBought?:number;/** 羁押: 护主符 held, and when this member threw a 缚灵索 (weekly limit). */wards?:number;ropes?:number[];
  /** 破境丹 kept for later, from 宗门赏赐 (lib/domain/pets.ts petBreak uses one before buying). */breaks?:number};

@@ -101,12 +101,21 @@ export const thiefAt=(seed:number,round:number)=>Math.floor(seededRandom(seedOf(
  * 每天 2–3 次约 295，隔天打 5 次约 270；强队再多一成左右、弱队少两到三成。四只一套正好 1000，天天多来的能集齐，偶尔来的稳拿一只。
  * 灵蛋每种每人一颗；活动结束以后再开 xmasShopDays 天 */
 export const xmasShopDays=3;
-export type XmasItem={id:string;name:string;price:number;limit:number;kind?:PetKind;coins?:number;balls?:number;note:string};
+/** 道具（2026-12-19 宗主：小铺东西再多一点）：按现价折算，一个雪晶大约抵 6–6.5 灵兽币，比换灵兽币的 5 略划算，所以都限量。
+ * 道具全部换满要 288 雪晶，还是灵蛋优先；剩下的零头也总有东西能换 */
+export type XmasGood='wisdom'|'break'|'quicken'|'peach'|'pill'|'fruit';
+export type XmasItem={id:string;name:string;price:number;limit:number;kind?:PetKind;coins?:number;balls?:number;/** 放进储物戒的道具 */good?:XmasGood;n?:number;note:string};
 export const xmasShop:readonly XmasItem[]=[
  {id:'egg-snowpuff',kind:'snowpuff',name:'滚雪糯团灵蛋',price:140,limit:1,note:'水 · SR · 又厚又稳'},
  {id:'egg-pinehog',kind:'pinehog',name:'缀灯松猬灵蛋',price:140,limit:1,note:'雷 · SR · 会漏电'},
  {id:'egg-giftcoon',kind:'giftcoon',name:'窃礼灵狸灵蛋',price:280,limit:1,note:'风 · SSR · 又快又滑'},
  {id:'egg-polardeer',kind:'polardeer',name:'极夜驯鹿灵蛋',price:440,limit:1,note:'雪 · SP · 会扔雪球、拆礼盒、开雪橇'},
+ {id:'wisdom',good:'wisdom',n:3,name:'悟道丹 ×3',price:14,limit:5,note:'修炼技能、学秘术'},
+ {id:'break',good:'break',n:1,name:'破境丹',price:25,limit:2,note:'灵宠马上长大一阶'},
+ {id:'quicken',good:'quicken',n:1,name:'催灵火',price:8,limit:4,note:'巢里的灵蛋马上孵好'},
+ {id:'peach',good:'peach',n:2,name:'蟠桃 ×2',price:16,limit:5,note:'每个加 60 亲密'},
+ {id:'pill',good:'pill',n:1,name:'化形丹',price:8,limit:2,note:'成年灵宠化形用'},
+ {id:'fruit',good:'fruit',n:10,name:'灵果 ×10',price:8,limit:5,note:'加亲密、回气血'},
  {id:'coins',coins:100,name:'100 灵兽币',price:20,limit:10,note:'用不完的雪晶换这个'},
  {id:'ball',balls:1,name:'一个雪球',price:5,limit:10,note:'砸谁谁顶雪帽'},
 ];

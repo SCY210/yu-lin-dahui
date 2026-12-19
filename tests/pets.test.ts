@@ -257,11 +257,11 @@ test('宗门赏赐 can give 催灵火: the member holds them and burns one free 
  petQuicken(s,b,{petId:egg.id,useHeld:true,requestId},t0+1);petQuicken(s,b,{petId:egg.id,useHeld:true,requestId},t0+2);
  const v=view(s,'B',t0+3);assert.equal(v.quicken.held,1,'one used once');assert.equal(v.eggs[0].canHatch,true);
  assert.equal(petCoinBalance(s,'B'),0,'no coins spent');
- assert.ok(s.audits.some(x=>x.action==='petQuicken'&&x.reason==='使用宗门赏赐的催灵火'));
+ assert.ok(s.audits.some(x=>x.action==='petQuicken'&&x.reason==='使用存着的催灵火'));
  // none left: the free one is refused, buying still works
  const c=acct(s,'C'),e2=petClaim(s,c,{requestId:crypto.randomUUID()},t0,()=>0);
  s.players.find(p=>p.id==='C')!.pets!.quickensUsed=2;assert.equal(s.treasureOrders.length,0,'no shop orders: the database only takes orders for real products');
- assert.throws(()=>petQuicken(s,c,{petId:e2.id,useHeld:true,requestId:crypto.randomUUID()},t0),/没有宗门赏赐的催灵火/);
+ assert.throws(()=>petQuicken(s,c,{petId:e2.id,useHeld:true,requestId:crypto.randomUUID()},t0),/储物戒里没有催灵火/);
  assert.throws(()=>petQuicken(s,c,{petId:e2.id,requestId:crypto.randomUUID()},t0),/请选择/);
 });
 

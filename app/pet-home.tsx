@@ -237,7 +237,7 @@ function PetPanel({pet,pets,open,run,busy,balance,skills}:{pet:Pet;pets:PetsView
   const pct=Math.round(pet.hatch/petHatchGames*100),quicken=pets.quicken;
   const held=quicken?.held??0;
   const useHeld=()=>quicken&&open(`烧${quicken.name}`,'petQuicken',{petId:pet.id,useHeld:true},[],v=>({petId:v.petId,useHeld:true}),
-   `用一把宗门赏赐的${quicken.name}（还有 ${held} 把），不花灵兽币，${title(pet)}不用再等孵化进度，马上破壳。`);
+   `用一把存着的${quicken.name}（还有 ${held} 把），不花灵兽币，${title(pet)}不用再等孵化进度，马上破壳。`);
   const hurry=()=>quicken&&open(`烧${quicken.name}`,'petQuicken',{petId:pet.id,expectedPrice:quicken.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
    `花 ${count(quicken.price)} 灵兽币在孵化巢下烧一把${quicken.name}，${title(pet)}不用再等孵化进度，马上破壳。囊中现有 ${count(balance)} 灵兽币。`);
   return <div className="pet-panel">
@@ -245,8 +245,8 @@ function PetPanel({pet,pets,open,run,busy,balance,skills}:{pet:Pet;pets:PetsView
    <p className="pet-note">{pet.inNest?`放在孵化巢里，每满一天孵化进度加 ${petNestDayGames}，满 ${petHatchGames} 破壳；打球不再影响孵蛋。`:(pet.hatch>0?`在仓库里等着，已有 ${Math.round(pet.hatch*10)/10} 点孵化进度，放回孵化巢接着算。`:'还没放进孵化巢。')}每天第一次在上面长按把蛋捂热，再加 {petWarmGain}{pets.warmedToday?'，今天已经捂过了':''}。</p>
    {!pet.inNest&&<button type="button" className="primary" disabled={busy} onClick={nest}>{nestBusy?'换进孵化巢':'放入孵化巢'}</button>}
    {/* 催灵火 (lib/domain/pets.ts petQuicken): the egg in the nest hatches at once; the stage then plays the hatching */}
-   {pet.inNest&&!pet.canHatch&&held>0&&<button type="button" className="primary" disabled={busy} onClick={useHeld}>{`烧${quicken!.name}（宗门赏赐，还有 ${held} 把），马上破壳`}</button>}
-   {!pet.inNest&&held>0&&<p className="pet-note">你有 {held} 把宗门赏赐的{quicken!.name}，放进孵化巢后可以烧，蛋马上破壳。</p>}
+   {pet.inNest&&!pet.canHatch&&held>0&&<button type="button" className="primary" disabled={busy} onClick={useHeld}>{`烧${quicken!.name}（存着的，还有 ${held} 把），马上破壳`}</button>}
+   {!pet.inNest&&held>0&&<p className="pet-note">你有 {held} 把存着的{quicken!.name}，放进孵化巢后可以烧，蛋马上破壳。</p>}
    {pet.inNest&&!pet.canHatch&&held<1&&quicken&&<button type="button" className="secondary" disabled={busy||balance<quicken.price} onClick={hurry}>{balance<quicken.price?`${quicken.name} · 灵兽币不够`:`烧${quicken.name} · ${count(quicken.price)} 灵兽币，马上破壳`}</button>}
    <div className="pet-actions">{pet.inNest&&<button type="button" className="ghost" disabled={busy} onClick={nestOut}>移出孵化巢</button>}<HideButton pet={pet} pets={pets} open={open} busy={busy}/><EggSellButton pet={pet} open={open} busy={busy}/></div>
   </div>;
@@ -597,7 +597,7 @@ function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Pr
  const gain=n&&s?`攻击 ${s.atk}→${n.atk}、防御 ${s.def}→${n.def}、气血 ${s.hp}→${n.hp}。`:'';
  const held=pets.breaks??0;
  const take=()=>held>0?open(`服下${item.name}`,'petBreak',{petId:pet.id,useHeld:true},[],v=>({petId:v.petId,useHeld:true}),
-  `让「${title(pet)}」服下储物戒里的 1 颗${item.name}（宗门赏赐，还有 ${held} 颗），马上${to}，不看陪伴进度和亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}`)
+  `让「${title(pet)}」服下储物戒里的 1 颗${item.name}（还有 ${held} 颗），马上${to}，不看陪伴进度和亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}`)
   :open(`服下${item.name}`,'petBreak',{petId:pet.id,expectedPrice:item.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
   `花 ${count(item.price)} 灵兽币让「${title(pet)}」服下${item.name}，马上${to}，不看陪伴进度和亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}囊中现有 ${count(balance)} 灵兽币。`);
  // 同种灵蛋当破境丹用 (宗主 2026-12-13): the server checks the same; gift eggs and the one in the nest stay

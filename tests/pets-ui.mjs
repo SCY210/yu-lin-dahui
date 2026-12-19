@@ -216,11 +216,11 @@ try{
  assert.match(page(),/速度 11\.130/);assert.ok(page().includes('先手规则')&&page().includes('等级不加速'));
  // 催灵火 from a 宗门赏赐 are burnt free, before any are bought.
  await mount(data({items:[pet()],nest:'e1',quicken:{name:'催灵火',price:200,held:2}}));
- await act(()=>button('宗门赏赐，还有 2 把').props.onClick());
+ await act(()=>button('存着的，还有 2 把').props.onClick());
  assert.equal(forms.at(-1).action,'petQuicken');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',useHeld:true});
  assert.ok(!button('200 灵兽币'),'no buying while some are held');
  await mount(data({items:[pet({inNest:false})],quicken:{name:'催灵火',price:200,held:2}}));
- assert.ok(page().includes('你有 2 把宗门赏赐的催灵火'));
+ assert.ok(page().includes('你有 2 把存着的催灵火'));
  // 移出孵化巢 (宗主 2026-12-12): even the only egg can come back out of the nest
  await mount(data({items:[pet()],nest:'e1'}));
  await act(()=>button('移出孵化巢').props.onClick());

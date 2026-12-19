@@ -88,10 +88,10 @@ export const raidEggLocked=(pet:Pick<PetRecord,'source'|'kind'>)=>pet.source==='
 export const eggSellPriceOf=(s:Pick<State,'settings'>,pet:PetRecord)=>Math.floor(Math.max(0,pet.price??eggOf(s,eggKindOf(pet.kind)).price)/2);
 /** The 催灵火 price the owner set, or the default. */
 export const quickenPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.quicken??petQuickenItem.price;
-export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花灵兽币');
-/** 催灵火 a member still holds from 宗门赏赐 (lib/domain/gift-packs.ts). */
+export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用存着的催灵火还是花灵兽币');
+/** 催灵火 a member still holds from 宗门赏赐 (lib/domain/gift-packs.ts) and 霜鹿小铺 (lib/domain/pet-raid.ts). */
 export function quickensHeld(p:Pick<Player,'pets'>){
- const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
+ const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0)+(p.pets?.quickensBought??0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
 // takeId 可缺：旧页面的「存入仓库」只发 storeId，给一句看得懂的话，不报 takeId Required（2026-12-13 宗主）。
@@ -395,7 +395,7 @@ export function petQuicken(s:State,a:Account,input:unknown,now:number){
  if(h.nest!==pet.id)fail('先把蛋放进孵化巢，再烧催灵火');
  if(hatchProgress(pet,gamesOf(s,p.id,now),now)>=petHatchGames)fail('它已经孵好了，等它破壳就行');
  if(c.useHeld){
-  if(quickensHeld(p)<1)fail(`你没有宗门赏赐的${petQuickenItem.name}了`);
+  if(quickensHeld(p)<1)fail(`储物戒里没有${petQuickenItem.name}了`);
   h.quickensUsed=(h.quickensUsed??0)+1;
  }else{
   if(c.expectedPrice!==quickenPriceOf(s))fail(`409: ${petQuickenItem.name}价格已更新，请刷新后重新确认`);
@@ -403,7 +403,7 @@ export function petQuicken(s:State,a:Account,input:unknown,now:number){
   appendPetLedger(s,{playerId:p.id,delta:-quickenPriceOf(s),kind:'redeem',reason:petQuickenItem.name,actor:a.id,at:now,requestId:c.requestId});
  }
  pet.quickenedAt=now;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petQuicken',reason:c.useHeld?'使用宗门赏赐的催灵火':'使用催灵火',changes:{playerId:p.id,petId:pet.id,kind:pet.kind,requestId:c.requestId,...(c.useHeld?{held:true}:{price:quickenPriceOf(s)})}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petQuicken',reason:c.useHeld?'使用存着的催灵火':'使用催灵火',changes:{playerId:p.id,petId:pet.id,kind:pet.kind,requestId:c.requestId,...(c.useHeld?{held:true}:{price:quickenPriceOf(s)})}});
  return pet;
 }
 /** 破壳：进度满了由客户端播完演出后确认；服务器按记录核对，破壳后不再退回。 */

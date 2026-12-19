@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor,manualGiftKind,petInfo,xmasPetKinds} from '../lib/domain/pet-catalog';
 import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
-import {petEggSell,petGift,raidEggLocked} from '../lib/domain/pets';
+import {petEggSell,petGift,petQuicken,quickensHeld,raidEggLocked} from '../lib/domain/pets';
 import {advancePetRaid,petRaidEdit,petRaidHit,petRaidLamp,petRaidSearch,petRaidShop,petRaidSnow,petRaidStart,petRaidStop,petRaidView,raidDue,raidOn,xmasShopUntil,type PetRaid} from '../lib/domain/pet-raid';
 import {raidClockAt} from '../lib/domain/pet-raid-events';
-import {coopAt,coopWindows,energyNow,flakeRule,giftPerDay,flakesOf,giftOf,nextEase,thiefAt,thiefRule,thiefSpots,treeNeed,treeRule,xmasDecoy,xmasEndAt,xmasHornCoins,xmasHp,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasStages} from '../lib/domain/pet-raid-xmas';
+import {coopAt,coopWindows,energyNow,flakeRule,giftPerDay,flakesOf,giftOf,nextEase,thiefAt,thiefRule,thiefSpots,treeNeed,treeRule,xmasDecoy,xmasEndAt,xmasHornCoins,xmasHp,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasStages,type XmasBag} from '../lib/domain/pet-raid-xmas';
 import {petDefense} from '../lib/domain/pet-battle-rules';
 import {readFileSync} from 'node:fs';
 import {madridDateTime} from '../lib/time-planning';
@@ -143,6 +143,27 @@ test('小铺定价：四只合计 1000，单关单场上限下谁也不可能两
 test('极夜驯鹿是雪系，图鉴、小铺和模型文件写的一样',()=>{
  assert.equal(petInfo('polardeer')!.element,'雪');assert.match(xmasShop.find(x=>x.kind==='polardeer')!.note!,/^雪/);
  assert.match(readFileSync('public/lingchong/pets/polardeer.js','utf8'),/label: '极夜驯鹿', name: '红豆', element: '雪'/);
+});
+
+test('小铺的道具：进储物戒、每样限量、重复请求不多给；存满了换不了也不扣雪晶；按现价只比换灵兽币略划算',()=>{
+ const s=fixture(),r=start(s),b:XmasBag=r.xmas!.bags.p1={boxes:0,coal:0,balls:0,bells:0,flakes:2000,earned:2000},h=s.players[1].pets!;
+ const buy=(item:string,id=crypto.randomUUID())=>petRaidShop(s,acct(s,1),{item,expectedPrice:xmasShop.find(x=>x.id===item)!.price,requestId:id},now+1);
+ const goods=xmasShop.filter(x=>x.good),same=crypto.randomUUID();buy('wisdom',same);buy('wisdom',same);assert.equal(h.potions!.wisdom,3);assert.equal(b.flakes,2000-14);
+ for(const g of goods)while((b.bought?.[g.id]??0)<g.limit)buy(g.id);
+ assert.deepEqual([h.potions!.wisdom,h.breaks,quickensHeld(s.players[1]),h.peaches,h.pills,h.fruits],[15,2,4,10,2,50]);
+ assert.equal(2000-b.flakes,goods.reduce((n,g)=>n+g.price*g.limit,0));assert.equal(2000-b.flakes,288);for(const g of goods)assert.throws(()=>buy(g.id),/换满/);
+ // 存满：不扣雪晶，也不算换过
+ b.bought={};const left=b.flakes;assert.throws(()=>buy('fruit'),/最多存 50/);h.potions!.wisdom=58;assert.throws(()=>buy('wisdom'),/最多存 60/);h.peaches=49;assert.throws(()=>buy('peach'),/最多存 50/);
+ assert.equal(b.flakes,left);assert.deepEqual(b.bought,{});
+ const worth={wisdom:30,break:150,quicken:50,peach:50,pill:50,fruit:5},coin=xmasShop.find(x=>x.coins)!,rate=coin.coins!/coin.price;
+ for(const g of goods){const each=worth[g.good!]*g.n!/g.price;assert.ok(each>rate&&each<rate*1.3,g.name+' '+each)}
+});
+
+test('换来的催灵火能烧巢里的蛋，用一把少一把',()=>{
+ const s=fixture(),r=start(s);r.xmas!.bags.p1={boxes:0,coal:0,balls:0,bells:0,flakes:200,earned:200};
+ for(const item of ['egg-snowpuff','quicken'])petRaidShop(s,acct(s,1),{item,expectedPrice:xmasShop.find(x=>x.id===item)!.price,requestId:crypto.randomUUID()},now+1);
+ const h=s.players[1].pets!,egg=h.items.find(x=>x.kind==='snowpuff')!;h.nest=egg.id;const coins=petCoinBalance(s,'p1');
+ petQuicken(s,acct(s,1),{petId:egg.id,useHeld:true,requestId:crypto.randomUUID()},now+2);assert.ok(egg.quickenedAt);assert.equal(quickensHeld(s.players[1]),0);assert.equal(petCoinBalance(s,'p1'),coins);
 });
 
 test('小铺：雪晶换灵蛋，每种一颗；价格对不上、雪晶不够、重复请求都不会多换；换来的灵蛋不能卖，宗主也不能单独赠送',()=>{
