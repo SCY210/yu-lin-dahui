@@ -6,13 +6,13 @@ import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {petEggSell,petGift,petQuicken,quickensHeld,raidEggLocked} from '../lib/domain/pets';
 import {advancePetRaid,petRaidEdit,petRaidHit,petRaidLamp,petRaidSearch,petRaidShop,petRaidSnow,petRaidStart,petRaidStop,petRaidView,raidDue,raidOn,xmasShopUntil,type PetRaid} from '../lib/domain/pet-raid';
 import {raidClockAt} from '../lib/domain/pet-raid-events';
-import {coopAt,coopWindows,energyNow,flakeRule,giftPerDay,flakesOf,giftOf,nextEase,thiefAt,thiefRule,thiefSpots,treeNeed,treeRule,xmasDecoy,xmasEndAt,xmasHornCoins,xmasHp,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasStages,type XmasBag} from '../lib/domain/pet-raid-xmas';
+import {coopAt,coopWindows,energyNow,flakeRule,giftPerDay,flakesOf,giftOf,nextEase,thiefAt,thiefRule,thiefSpots,treeNeed,treeRule,xmasDecoy,xmasEndAt,xmasHornCoins,xmasHp,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasStages,xmasTune,type XmasBag} from '../lib/domain/pet-raid-xmas';
 import {petDefense} from '../lib/domain/pet-battle-rules';
 import {readFileSync} from 'node:fs';
 import {madridDateTime} from '../lib/time-planning';
 import {changesOnlyMemberData} from '../lib/club-write-scope';
 
-// 霜鹿劫礼（docs/PET_RAID.md，2026-12-19 宗主）：首领连着出，靠体力、倍数封顶和雪晶上限防刷；名次不发灵蛋，灵蛋在小铺用雪晶换。
+// 霜鹿劫礼（docs/PET_RAID.md，2026-12-19 宗主）：首领连着出，靠体力、倍数封顶防刷；名次不发灵蛋，灵蛋在小铺用雪晶换。
 const minute=60000,hour=3600000,day=86400000,now=Date.parse('2026-12-19T18:00:00Z'); // 马德里 19:00
 const open=now+hour; // 第一场协力 20:00 开
 function fixture(players=8,level=60){
@@ -83,15 +83,15 @@ test('所有倍数合计封顶 3 倍：宗主加成、伏魔丹、慈心、钟�
  const go=hit(s,1,now+minute);assert.ok(go.team.every(x=>x.boost===xmasMaxMult));assert.equal(r.xmas!.bags.p1.bells,1,'已经到顶，铃铛留着');
 });
 
-test('雪晶按伤害的平方根给，单场 2–7、每天前 6 次翻倍、每天封顶；礼盒只有前 10 次有；被取消资格的没有',()=>{
+test('雪晶按伤害的平方根给，单场 2–7、每天前 6 次翻倍、每天不封顶；礼盒只有前 10 次有；被取消资格的没有',()=>{
  assert.equal(flakesOf(0,5000),0);assert.equal(flakesOf(5000,5000),4);assert.equal(flakesOf(1,5000),2);assert.equal(flakesOf(1e9,5000),7);
  assert.equal(flakesOf(20000,5000)/flakesOf(5000,5000)<=2,true);assert.equal(flakesOf(5000,5000,true),2);assert.equal(flakesOf(5000,5000,false,true),8);
  const s=fixture(),r=start(s);r.bosses[0].hp=r.bosses[0].max=1e9;let at=now+minute,sum=0;const got:number[]=[];
  for(let k=0;k<12;k++){r.xmas!.energy.p1={n:5,at};const go=hit(s,1,at);at=go.end+1000;advancePetRaid(s,at);const log=r.logs.p1;got.push(log.flakes!);sum+=log.flakes!;assert.equal(!!log.gift,k<giftPerDay,`第 ${k+1} 次`)}
  assert.ok(got.slice(0,6).every(n=>n>=4&&n<=14)&&got.slice(6).every(n=>n>=2&&n<=7));assert.equal(bag(r,1).flakes,sum);assert.equal(bag(r,1).boxes,giftPerDay);
  assert.equal(petRaidView(s,acct(s,1),at).raid!.xmas!.bag.flakes,sum);
- bag(r,1).day={day:'2026-12-19',n:flakeRule.day-1};const go2=hit(s,1,at);advancePetRaid(s,go2.end+1);assert.equal(r.logs.p1.flakes,1);
- const go3=hit(s,1,go2.end+1000);advancePetRaid(s,go3.end+1);assert.equal(r.logs.p1.flakes,0,'当天满了');
+ // 每天不封顶：已经拿了很多，下一场照样全额
+ bag(r,1).day={day:'2026-12-19',n:500,k:50};const had=bag(r,1).flakes,go2=hit(s,1,at);advancePetRaid(s,go2.end+1);assert.ok(r.logs.p1.flakes!>=flakeRule.min);assert.equal(bag(r,1).flakes,had+r.logs.p1.flakes!);assert.equal(bag(r,1).day!.n,500+r.logs.p1.flakes!);
  hit(s,2,now+hour);petRaidEdit(s,acct(s,0),{exclude:{playerId:'p2',on:true}},now+hour+1);advancePetRaid(s,now+2*hour);assert.equal(r.logs.p2.flakes,0);
 });
 
@@ -134,10 +134,11 @@ test('抓小贼：一场一次，找错的地方大家都看得见；抓到了�
  petRaidSearch(s,acct(s,1),{spot:0},open+2*day);
 });
 
-test('小铺定价：四只合计 1000，单关单场上限下谁也不可能两三天就换齐',()=>{
+test('小铺定价：四只合计 1000；每天不封顶，靠体力拦着，谁也不可能一天就换齐',()=>{
  const total=xmasShop.reduce((n,x)=>n+(x.kind?x.price:0),0);assert.equal(total,1000);
- // 每天出手最多 120，七关打倒各 20：至少打满七天才够
- assert.ok(Math.ceil((total-7*flakeRule.down)/flakeRule.day)>=7);
+ // 体力全清、每场都拿满：第一天 10 点加一天恢复的，前 6 次翻倍
+ const most=xmasOpenEnergy+1440/xmasTune.regrowMinutes!,day=(n:number)=>(n+flakeRule.first)*flakeRule.max;
+ assert.ok(day(most)<total);
 });
 
 test('极夜驯鹿是雪系，图鉴、小铺和模型文件写的一样',()=>{

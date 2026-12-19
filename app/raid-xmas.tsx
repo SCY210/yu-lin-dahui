@@ -84,7 +84,7 @@ export function XmasStamina({raid:r,now}:{raid:Raid;now:number}){
  const today=xm(r).bag.day,same=today?.day===raidDay(now),got=same?today!.n:0,left=flakeRule.first-(same?today!.k??0:0);
  return <div className="xm-energy" aria-label={`体力 ${e.n}，上限 ${e.max}`}><b>体力</b>
   <span aria-hidden="true">{Array.from({length:Math.max(e.max,e.n)},(_,i)=><i key={i} className={i<e.n?'on':''}/>)}</span>
-  <small>{e.next===null?'满了，快去出手':`${clock(e.next)} 恢复一点，${e.minutes} 分钟一点`}<br/>今天出手得雪晶 {got}/{flakeRule.day}{left>0&&got<flakeRule.day&&<em>接下来 {left} 次翻倍</em>}</small></div>;
+  <small>{e.next===null?'满了，快去出手':`${clock(e.next)} 恢复一点，${e.minutes} 分钟一点`}<br/>今天出手已得 {got} 雪晶{left>0&&<em>接下来 {left} 次翻倍</em>}</small></div>;
 }
 
 const span=(w:{from:number;to:number})=>`${new Intl.DateTimeFormat('zh-CN',{timeZone:'Europe/Madrid',month:'numeric',day:'numeric',weekday:'short'}).format(w.from).replace('周',' 周')} ${clock(w.from)}–${clock(w.to)==='00:00'?'24:00':clock(w.to)}`;
@@ -206,7 +206,7 @@ export function XmasStory({raid:r,compact}:{raid:Raid;compact?:boolean}){
   <ol className="raid-story-steps">
    <li><b>七关</b>{x.stages.map(s=>s.title).join(' → ')}。打倒一个，下一个马上出场。七关都打完，剩下的时间追雪橇，雪晶减半。</li>
    <li><b>体力</b>每次出手用 1 点，每 {t.regrowMinutes} 分钟恢复 1 点，最多攒 {t.dailyCap} 点。灵宠每次都满血上阵，打完不掉血、不受伤。</li>
-   <li><b>雪晶</b>伤害越高拿得越多，单场 {flakeRule.min}–{flakeRule.max}，每天前 {flakeRule.first} 次翻倍，一天出手最多得 {flakeRule.day}。每倒一关，这一关出过手的再得 {flakeRule.down}。</li>
+   <li><b>雪晶</b>伤害越高拿得越多，单场 {flakeRule.min}–{flakeRule.max}，每天前 {flakeRule.first} 次翻倍，每天不封顶。每倒一关，这一关出过手的再得 {flakeRule.down}。</li>
    <li><b>协力</b>挂灯和抓小贼分场次开放：{x.coop.map(span).join('、')}。没赶上不影响打首领。</li>
    <li><b>点灯</b>开放时每人隔 {treeRule.cool/60000} 分钟给圣诞树挂一盏，一次最多 {treeRule.perDay} 盏。亮一层首领降防御，亮两层、三层各削一截气血。</li>
    <li><b>抓小贼</b>每次开放找一次，找错的地方大家都看得见。抓到时，这一轮找过的道友都有雪晶。</li>

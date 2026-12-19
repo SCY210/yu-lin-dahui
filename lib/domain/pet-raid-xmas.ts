@@ -5,7 +5,7 @@ import {seedOf,type JiuyingTune,type RaidMechKind,type RaidRole} from './pet-rai
 
 /** 霜鹿劫礼 · 七关（docs/PET_RAID.md，2026-12-19 宗主）：第三场首领战活动，存档带 event:'xmas'。
  * 凶水 · 九婴 21 小时就打完了（出手不限次、倍数叠到百倍）。这一场首领一个接一个，不按天开门，靠这几条防刷：
- * 出手要体力（攒到上限就不再涨，按小时恢复）、所有倍数合计封顶、气血按上一关出手的人数和快慢定、雪晶单场和每天都有上限。
+ * 出手要体力（攒到上限就不再涨，按小时恢复）、所有倍数合计封顶、气血按上一关出手的人数和快慢定、雪晶单场有上限。
  * 名次不发灵蛋：出手按伤害得雪晶，四只新灵宠都在活动小铺用雪晶换。这里只有纯函数和常量，服务器和手机用同一份。 */
 export type XmasStage={id:string;kind:PetKind;name:string;role:RaidRole;mech:RaidMechKind;guard:number;/** 首领伤害倍数 */boost:number;/** 每位出手的道友摊到的气血 */perHead:number;/** 一场出手大约打多少伤害，雪晶按它折算 */ref:number;aoeName:string;/** 这一关的玩法，一句话 */title:string;rule:string};
 export const xmasStages:readonly XmasStage[]=[
@@ -66,9 +66,9 @@ export function energyNow(stored:Energy|undefined,opened:number,max:number,minut
  const at=e.at+gain*step;return {n,at,next:at+step as number|null};
 }
 
-/** 雪晶：一场出手按伤害的平方根折算，伤害差四倍，雪晶只差一倍；单场 2–7，每天（马德里日界线）前 6 次翻倍，一天最多 110。
- * 体力恢复快，能打很多次；翻倍的前几次照顾每天只来一会儿的人，封顶挡住一直刷的人 */
-export const flakeRule={per:4,min:2,max:7,day:110,/** 每天前几次翻倍 */first:6,firstMult:2,/** 追雪橇减半 */sleigh:.5,/** 一关打倒，出过手的人各得 */down:20} as const;
+/** 雪晶：一场出手按伤害的平方根折算，伤害差四倍，雪晶只差一倍；单场 2–7，每天（马德里日界线）前 6 次翻倍。原来一天最多 110，当天取消（宗主）。
+ * 体力恢复快，能打很多次；翻倍的前几次照顾每天只来一会儿的人，一直刷的人由体力拦着 */
+export const flakeRule={per:4,min:2,max:7,/** 每天前几次翻倍 */first:6,firstMult:2,/** 追雪橇减半 */sleigh:.5,/** 一关打倒，出过手的人各得 */down:20} as const;
 export function flakesOf(dealt:number,ref:number,sleigh=false,first=false){
  if(dealt<=0)return 0;
  const n=Math.max(flakeRule.min,Math.min(flakeRule.max,flakeRule.per*Math.sqrt(dealt/ref)));

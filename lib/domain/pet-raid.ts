@@ -235,13 +235,13 @@ function payHorns(s:State,r:PetRaid,stage:number,at:number,actor:string){
   appendPetLedger(s,{playerId,delta:xmasHornCoins,kind:'prize',reason:`首领战：极夜驯鹿断第 ${h.n} 角`,actor,at,requestId:`pet-raid:${r.id}:horn:${h.n}:${playerId}`});
  }
 }
-/** 出手得的雪晶：按伤害折算（flakesOf），每天最多 flakeRule.day；被取消资格的没有 */
+/** 出手得的雪晶：按伤害折算（flakesOf），每天不封顶；被取消资格的没有 */
 function goFlakes(r:PetRaid,log:RaidLog){
  if(r.excluded?.includes(log.playerId))return 0;
  const x=r.xmas??=emptyXmas(),bag=x.bags[log.playerId]??=emptyBag(),sleigh=!!r.bosses[log.stage]?.endless,today=raidDay(log.at);
  if(bag.day?.day!==today)bag.day={day:today,n:0};
  if(log.dealt>0)bag.day.k=(bag.day.k??0)+1;
- const n=Math.min(flakesOf(log.dealt,sleigh?xmasSleigh.ref:xmasStages[log.stage].ref,sleigh,(bag.day.k??0)<=flakeRule.first),Math.max(0,flakeRule.day-bag.day.n));
+ const n=flakesOf(log.dealt,sleigh?xmasSleigh.ref:xmasStages[log.stage].ref,sleigh,(bag.day.k??0)<=flakeRule.first);
  bag.day.n+=n;bag.flakes+=n;bag.earned+=n;return n;
 }
 /** 礼盒落袋：灵兽币记账，灵果进储物戒（满了就算了），雪球、铃铛、煤记在这一场里；煤每攒 coalSwap.need 块换一次灵兽币。出手满 xmasSock.hits 次另发一次圣诞袜 */
