@@ -1124,8 +1124,9 @@ for (const kind of 'qing fire water axolotl dragon phoenix qilin tiger turtle ku
 for (const kind of 'fengxi dafeng xiushe yayu zaochi jiuying jinwu tiangou'.split(' ')) {
   petSources.set(kind, 'pets/' + kind + '.js?v=20261215xiong1' + (kind === 'jinwu' || kind === 'jiuying' ? '&regalia=20261216sun1' : ''));
 }
+for (const kind of 'snowpuff pinehog giftcoon polardeer'.split(' ')) petSources.set(kind, 'pets/' + kind + '.js?v=20261213plush1');
 const sculpturePets = new Set('wolf panda leopard qilin fuzhu bifang dijiang zaochi tiangou jiuying jinwu'.split(' '));
-const glbPets = new Set('arceus fairy psyduck pikachu puni feiyue starDeer feifei chaoling fengxi dafeng xiushe yayu jiuying jinwu emberhorse'.split(' '));
+const glbPets = new Set('arceus fairy psyduck pikachu puni feiyue starDeer feifei chaoling fengxi dafeng xiushe yayu jiuying jinwu emberhorse snowpuff pinehog giftcoon polardeer'.split(' '));
 const assetTasks = new Map(), retryAfter = new Map();
 function petScript(src, ready) {
   if (assetTasks.has(src)) return assetTasks.get(src);

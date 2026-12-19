@@ -88,6 +88,11 @@ export const petCatalog=[
  {id:'mink',label:'紫电灵貂',name:'小闪',element:'雷',pool:'draw'},
  {id:'pangolin',label:'岩甲灵鲮',name:'石团',element:'土',pool:'draw'},
  ...designBeasts,
+ // 圣诞四宠（2026-12-19 宗主）：首领战「霜鹿劫礼」的新灵宠，Blender 建模；只在活动小铺用雪晶换（pet-raid-xmas.ts xmasShop），宗主不能单独赠送。
+ {id:'snowpuff',label:'滚雪糯团',name:'糯糯',element:'水',pool:'gift'},
+ {id:'pinehog',label:'缀灯松猬',name:'闪闪',element:'雷',pool:'gift'},
+ {id:'giftcoon',label:'窃礼灵狸',name:'顺顺',element:'风',pool:'gift'},
+ {id:'polardeer',label:'极夜驯鹿',name:'红豆',element:'火',pool:'gift'},
  ...zodiacPets,
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
@@ -107,6 +112,7 @@ export const petGrade:Record<PetKind,PetGrade>={
  fengxi:'红',dafeng:'红',xiushe:'红',yayu:'红',zaochi:'红',jiuying:'金',jinwu:'金',tiangou:'红',
  qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
  huodou:'红',wenyao:'红',feilian:'金',dangkang:'金',kui:'金',
+ snowpuff:'红',pinehog:'红',giftcoon:'金',polardeer:'金',
  ...Object.fromEntries(zodiacPets.map(p=>[p.id,'红'])) as Record<ZodiacKind,'红'>,
 };
 /** 稀有度（2026-12-14 宗主：按稀有度分四级，只代表获取难度，不代表强度）：只用于显示，不进斗法、蛋池和亲密曲线。
@@ -122,6 +128,8 @@ export const petRarity:Record<PetKind,PetRarity>={
  fengxi:'SR',dafeng:'SR',xiushe:'SR',yayu:'SR',zaochi:'SR',tiangou:'SR',jiuying:'SP',jinwu:'SP',
  // 五只新灵宠（2026-12-15）：异兽灵蛋里祸斗、文鳐各 41%（SR），飞廉、当康各 8%（SSR），夔牛 2%（SP）。
  huodou:'SR',wenyao:'SR',feilian:'SSR',dangkang:'SSR',kui:'SP',
+ // 圣诞四宠（2026-12-19）：照活动小铺的雪晶价分级，越贵越稀有。
+ snowpuff:'SR',pinehog:'SR',giftcoon:'SSR',polardeer:'SP',
  ...Object.fromEntries(zodiacPets.map(p=>[p.id,p.tier])) as Record<ZodiacKind,'SR'|'SSR'>,
 };
 // 返魂使用图鉴稀有度，不用旧斗法品级。最高固定返 150 灵兽币。
@@ -153,8 +161,11 @@ export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
 /** 凶水八宠（2026-12-15）：和昆仑四灵一样只从首领战「凶水 · 九婴」得到，宗主不能单独赠送，也不进任何灵蛋。 */
 export const xiongshuiPetKinds:PetKind[]=['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou'];
 export const isXiongshuiPet=(kind:string)=>(xiongshuiPetKinds as string[]).includes(kind);
+/** 圣诞四宠（2026-12-19）：只在首领战「霜鹿劫礼」的活动小铺用雪晶换，宗主不能单独赠送，也不进任何灵蛋。 */
+export const xmasPetKinds:PetKind[]=['snowpuff','pinehog','giftcoon','polardeer'];
+export const isXmasPet=(kind:string)=>(xmasPetKinds as string[]).includes(kind);
 /** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
-export const manualGiftKind=(kind:PetKind)=>!isLegacySpiritEgg(kind)&&!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind)&&!isZodiacKind(kind);
+export const manualGiftKind=(kind:PetKind)=>!isLegacySpiritEgg(kind)&&!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isXmasPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind)&&!isZodiacKind(kind);
 /** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 灵兽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));

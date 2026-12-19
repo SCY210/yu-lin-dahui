@@ -12,7 +12,7 @@ import type {TarnExchange} from '../lib/domain/tarn-exchange';
 import {rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
 import './pet-tarn.css';
 
-type Props={actor:string;balance:number;selected?:string;exit:()=>void;legacy?:()=>void;rewards?:TarnRewards;exchange?:TarnExchange};
+type Props={actor:string;balance:number;selected?:string;exit:()=>void;legacy?:()=>void;/** 现在有首领战开着：入口不再写「旧」 */raidOn?:boolean;rewards?:TarnRewards;exchange?:TarnExchange};
 type Scene='home'|'prepare'|'team'|'prizes'|'stamps'|'shop'|'confirm'|'guide'|'log';
 const titles:Record<Scene,string>={home:'落羽潭',prepare:'整装入潭',team:'出战阵容',prizes:'奖励一览',stamps:'羽印与光环',shop:'月羽小筑',confirm:'确认入潭',guide:'引路灵灯',log:'最近战果'};
 function remaining(left:number){
@@ -39,7 +39,7 @@ function Guide({done,lead}:{done:()=>void;lead?:T.Companion}){
   {step<3&&<button className="ty-link" onClick={done}>跳过教程</button>}
  </div>;
 }
-export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exchange}:Props){
+export default function TarnPage({actor,balance,exit,legacy,raidOn,selected,rewards,exchange}:Props){
  const g=useTarn(actor,rewards,exchange),p=g.progress;
  const key='tarn-guide:1:'+actor;
  const [scene,setScene]=useState<Scene>(()=>localGet(key)?'home':'guide');
@@ -117,7 +117,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
         <button onClick={go('stamps')}><i>❖</i>羽印</button>
         <button onClick={go('shop')}><i>⌂</i>月羽小筑</button>
        </div>
-       <div className="ty-links"><button onClick={go('guide')}>重温教程</button><button onClick={go('log')}>战果</button>{legacy&&<button onClick={legacy}>旧首领战</button>}</div>
+       <div className="ty-links"><button onClick={go('guide')}>重温教程</button><button onClick={go('log')}>战果</button>{legacy&&<button onClick={legacy}>{raidOn?'首领战（开着）':'旧首领战'}</button>}</div>
       </div>
      </section>:
      <section className="ty-pane" key={scene}>

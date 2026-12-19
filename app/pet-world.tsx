@@ -285,7 +285,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
  const label=labelOf(near);
  const ripe=st.plots.filter(p=>p&&p.ready<=now()).length;
  return <dialog ref={screen} className={'pw'+(portrait&&forced?' pw-forced':'')} aria-label="灵兽世界" onCancel={e=>{e.preventDefault();if(panel)close();else onExit()}}>
-  {!flat&&<iframe ref={frame} className="pw-scene" src="/lingchong/world.html?v=20261217world4" title="灵兽世界 3D 场景"/>}
+  {!flat&&<iframe ref={frame} className="pw-scene" src="/lingchong/world.html?v=20261219world5" title="灵兽世界 3D 场景"/>}
   {flat&&<FlatWorld st={st} now={now()} act={act} labelOf={labelOf}/>}
 
   <header className="pw-top">

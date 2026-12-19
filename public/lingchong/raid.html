@@ -35,12 +35,18 @@ canvas{display:block;width:100%;height:100%}
 /* 凶水 · 九婴（2026-12-15，ev=jiuying）：凶水的天色，射日是金色的天；顶上标出潮汐、凿齿的姿态、逆势加成和羿弓。昆仑不带 ev，照旧 */
 body.jy{background:radial-gradient(ellipse at 50% 16%,#dff1f4 0%,#93bccb 34%,#3f6a84 68%,#1b3349 100%)}
 body.jy.sun{background:radial-gradient(ellipse at 50% 12%,#fff6d2 0%,#ffcf73 30%,#e4843c 62%,#6e3426 100%)}
-body.jy .stages{flex-wrap:wrap}
+/* 霜鹿劫礼（2026-12-19，ev=xmas）：雪夜、极光、彩灯和圣诞树 */
+body.xm{background:radial-gradient(ellipse 90% 26% at 30% 20%,rgba(104,255,196,.34),transparent 70%),radial-gradient(ellipse 80% 22% at 74% 13%,rgba(176,128,255,.32),transparent 70%),linear-gradient(180deg,#0b1738 0%,#1c3468 36%,#47699f 66%,#8fa9cf 100%)}
+body.xm .boss{background:rgba(18,28,58,.8);box-shadow:0 2px 12px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,220,150,.35)}
+body.jy .stages,body.xm .stages,body.xm .boss .row{flex-wrap:wrap}
+body.xm .boss .row>*{white-space:nowrap}
+body.xm .stages{padding-right:58px}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.tags[hidden]{display:none}
 .tags span{font-size:11px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.18)}
 .tags .bow{background:#ffd36b;color:#4a3300;font-weight:700}.tags .edge{background:#7fe0a0;color:#06310f}.tags .frenzy{background:#d9361e}
 .tags .shield{background:#9fd3ff;color:#06314f}.tags .spear{background:#ffb36b;color:#4a2300}
 .boss.endless .bar{display:none}
+.tags .lamp{background:#ffe08a;color:#4a3300;font-weight:700}.tags .dark{background:#2c3c66;color:#cfe0ff}.tags .tree{background:#2f8a4f;color:#eaffea}
 .float.cut{font-size:22px;color:#fff3c8;text-shadow:0 1px 3px #7a3a00,0 0 10px #ffb84d,0 0 18px #ff7a3c}
 .float.tide{font-size:12px;color:#e8fbff;text-shadow:0 1px 3px #0c3a5a,0 0 6px #4fd0ff}
 /* 打在首领身上的伤害（2026-12-15 用户：攻击到 boss 身上可以看到造成了多少伤害）：金色大字弹出再升起，停 1.5 秒；暴击更大 */
@@ -82,19 +88,24 @@ const q = new URLSearchParams(location.search), bossKind = q.get('boss') || '';
 /* 白泽带三护法 (app/pet-raid.tsx): `esc` is their kinds, standing in front of the boss */
 const esc = (q.get('esc') || '').split(',').filter(Boolean);
 /* 凶水 · 九婴 (app/pet-raid.tsx)：`ev=jiuying` 换成凶水的场景，`mech` 是这一关的机制（sun 是射日）；boss 是新灵宠自己的编号 */
-const ev = q.get('ev') === 'jiuying', mech = /^[a-z]+$/.test(q.get('mech') || '') ? q.get('mech') : '';
+/* 霜鹿劫礼：`ev=xmas` 是雪夜；bs 首领的形态，tier 圣诞树亮到第几层，hat 顶着雪帽上场 */
+const ev = q.get('ev') === 'jiuying', xm = q.get('ev') === 'xmas', tier = Math.max(0, Math.min(3, Number(q.get('tier')) || 0)), mech = /^[a-z]+$/.test(q.get('mech') || '') ? q.get('mech') : '';
 if (ev) { document.body.classList.add('jy'); if (mech === 'sun') document.body.classList.add('sun'); }
+if (xm) document.body.classList.add('xm');
+const bossStage = ['baby', 'adult', 'ascend'].includes(q.get('bs')) ? q.get('bs') : 'ascend';
 const team = (q.get('team') || '').split(',').filter(Boolean).map(x => { const [kind, stage] = x.split(':'); return { kind, stage: stage || 'adult' }; });
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^(?:[a-z]+|starDeer)$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage)) || esc.length > 3 || !esc.every(k => /^[a-z]+$/.test(k))) { toParent({ type: 'raid:error' }); return; }
-const kinds = [...new Set([bossKind, ...esc, ...team.map(t => t.kind)])];
+/* 假驯鹿：打倒以后露出密探灵鸭 */
+const trueKind = xm && mech === 'decoy' ? 'duck' : '';
+const kinds = [...new Set([bossKind, ...(trueKind ? [trueKind] : []), ...esc, ...team.map(t => t.kind)])];
 Promise.all(kinds.map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):new Promise((resolve,reject)=>{
   const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (['fairy','psyduck','pikachu','arceus'].includes(k) ? '&original=1' : k === 'jinwu' || k === 'jiuying' ? '&regalia=20261216sun1' : k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261215pearl4' : k === 'crystallion' ? '&crystallion=20261215lion1' : k === 'roselion' ? '&roselion=20261216rose1' : '');
   node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
 }))).then(start,()=>toParent({type:'raid:error'}));
 
 async function start() {
-  const all = [{ kind: bossKind, stage: 'ascend' }, ...team, ...esc.map(kind => ({ kind, stage: 'ascend' }))], K = LingPetKit(THREE);
+  const all = [{ kind: bossKind, stage: bossStage }, ...team, ...esc.map(kind => ({ kind, stage: 'ascend' })), ...(trueKind ? [{ kind: trueKind, stage: 'ascend' }] : [])], K = LingPetKit(THREE);
   if (all.some(t => !window.LingPets || !LingPets[t.kind])) { toParent({ type: 'raid:error' }); return; }
   for (const t of all) t.model = window.LingStyle ? LingStyle.resolve(t.kind,LingPets[t.kind]) : LingPets[t.kind];
   try { await Promise.all(all.map(t => t.model.prepare?.(K,t.stage))); } catch (e) { toParent({ type: 'raid:error' }); return; }
@@ -104,11 +115,12 @@ async function start() {
   catch (e) { toParent({ type: 'raid:nowebgl' }); return; }
   renderer.setPixelRatio(window.LingMotion.ratio(team.length > 8 ? 1 : 1.5, team.length > 4 ? 1 : 1.25)); renderer.setClearColor(0, 0);
   /* 凶水：深色的石台浮在水上；射日：晒焦的赤土。昆仑（不带 ev）照旧 */
-  const theme = !ev ? null : mech === 'sun' ? { fog: 0xf0b878, plat: 0x8a6a52, rim: 0xffc75a, rune: 0xffd36b, hills: [0x9a5a3a, 0xb8734a], water: 0 }
+  const theme = xm ? { fog: 0x35528a, plat: 0x93aad2, rim: 0xd23b3b, rune: 0xffdf8a, hills: [0x2b4675, 0x3b5a8e], water: 0 } : !ev ? null : mech === 'sun' ? { fog: 0xf0b878, plat: 0x8a6a52, rim: 0xffc75a, rune: 0xffd36b, hills: [0x9a5a3a, 0xb8734a], water: 0 }
     : { fog: 0x7fa3b6, plat: 0x56697a, rim: 0x5fc3d8, rune: 0x4fd0ff, hills: [0x2f4a5e, 0x3d5b70], water: 0x2c6f8f };
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(theme ? theme.fog : 0xb7cbe0, 14, 30);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f96, 0.65));
+  scene.add(xm ? new THREE.HemisphereLight(0xdfe9ff, 0x6a78a8, 0.66) : new THREE.HemisphereLight(0xffffff, 0x6f7f96, 0.65));
   const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(3, 8, 6); scene.add(sun);
+  if (xm) sun.color.setHex(0xfff0dc);
   /* 昆仑山巅: a wide snowy platform, an ice-blue rune ring under the boss, mountains far off */
   const plat = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 8, 0.4, 56), K.toon(theme ? theme.plat : 0xdfe6ee)); plat.position.y = -0.2; scene.add(plat);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.08, 6, 64), K.toon(theme ? theme.rim : 0xa9c8e8)); rim.rotation.x = Math.PI / 2; scene.add(rim);
@@ -127,8 +139,11 @@ async function start() {
   try {
     boss = mk(all[0], 4.25); boss.home.set(0, 0, -4.2); boss.root.position.copy(boss.home);
     P = team.map(t => mk(t, 1.15));
-    E = all.slice(1+team.length).map(t => mk(t, 1.9));
+    E = all.slice(1+team.length, 1+team.length+esc.length).map(t => mk(t, 1.9));
   } catch (e) { renderer.dispose(); toParent({ type: 'raid:error' }); return; }
+  /* 假驯鹿的真身先藏着 */
+  let truth = null;
+  if (trueKind) { try { truth = mk(all[all.length - 1], 3.1); truth.home.copy(boss.home); truth.root.position.copy(boss.home); truth.root.visible = false; } catch (e) { truth = null; } }
   const n = P.length, camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
   /* my pets in rows, the nearest first, each turned toward the boss */
   function place() {
@@ -147,6 +162,47 @@ async function start() {
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
+  /* —— 霜鹿劫礼（2026-12-19）的雪夜：圣诞树（亮到第几层看全宗挂了多少灯）、小树、礼物、路灯和飘雪。一整片雪花是一个 Points，灯泡共用材质 */
+  function snowScene() {
+    const still = !!window.LingMotion?.reduced, lit = [], G = new THREE.Group(); scene.add(G);
+    const green = K.toon(0x2f6b4a), green2 = K.toon(0x3f8259), snow = K.toon(0xf6fbff), wood = K.toon(0x6b4a34), cone = new THREE.ConeGeometry(1, 1, 12), ball = new THREE.SphereGeometry(1, 10, 8), box = new THREE.BoxGeometry(1, 1, 1);
+    const put = (geo, mat, x, y, z, sx, sy = sx, sz = sx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); G.add(m); return m; };
+    const bulbs = [0xff5a4a, 0xffd35a, 0x58b8ff, 0x7dff9a].map(c => new THREE.MeshBasicMaterial({ color: c })), off = new THREE.MeshBasicMaterial({ color: 0x53627e });
+    function tree(x, z, h, main) {
+      put(new THREE.CylinderGeometry(1, 1.2, 1, 8), wood, x, h * 0.06, z, h * 0.05, h * 0.14);
+      [0, 1, 2].forEach(i => { const r = h * (0.36 - i * 0.09), y = h * (0.28 + i * 0.24), hh = h * 0.36;
+        put(cone, i % 2 ? green2 : green, x, y, z, r, hh); put(cone, snow, x, y + hh * 0.3, z, r * 0.46, hh * 0.42);
+        if (!main) return;
+        const on = tier > i, count = 9 - i * 2;
+        for (let k = 0; k < count; k++) { const a = k / count * Math.PI * 2 + i, b = put(ball, on ? bulbs[k % 4] : off, x + Math.cos(a) * r * 0.86, y - hh * 0.36 + Math.sin(k * 2.1) * 0.05, z + Math.sin(a) * r * 0.86, h * 0.026);
+          if (on) lit.push({ b, s: h * 0.026, p: k * 1.7 + i }); }
+        if (on) { const g = glow(0xffd98a, h * 0.8, 0.22); g.position.set(x, y, z + 0.6); lit.push({ g, p: i * 2 }); } });
+      if (main) { const star = put(new THREE.OctahedronGeometry(1), tier >= 3 ? bulbs[1] : off, x, h * 1.02, z, h * 0.06, h * 0.09, h * 0.04); if (tier >= 3) { const g = glow(0xffe9a0, h * 0.7, 0.7); g.position.copy(star.position); lit.push({ g, p: 0 }); } }
+    }
+    tree(-3.5, -8, 6.2, true);
+    [[4.6, -8.2, 3.6], [6.4, -6.2, 2.6], [-7, -5.6, 2.4], [2.4, -10, 3], [-1.6, -10.4, 2.8]].forEach(([x, z, h]) => tree(x, z, h, false));
+    [[-3.1, -5.9, 0.62, 0xd2433f, 0xffe08a], [-4.6, -5.7, 0.5, 0x3f7fd0, 0xffffff], [-3.8, -5.3, 0.42, 0x3f9a62, 0xff6a5a], [3.9, -5.9, 0.55, 0xe0b040, 0xc8372f]].forEach(([x, z, s, c, r], i) => {
+      const b = put(box, K.toon(c), x, s / 2, z, s), rb = K.toon(r); b.rotation.y = i * 0.5; [[1.03, 1.03, 0.2], [0.2, 1.03, 1.03]].forEach(v => { const m = put(box, rb, x, s / 2, z, s * v[0], s * v[1], s * v[2]); m.rotation.y = i * 0.5; }); put(ball, rb, x, s * 1.08, z, s * 0.17); });
+    /* 台边一圈彩灯 */
+    for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, b = put(ball, bulbs[i % 4], Math.cos(a) * 7.5, 0.1, Math.sin(a) * 7.5, 0.11); lit.push({ b, s: 0.11, p: i * 0.9 }); }
+    const N = window.LingMotion?.mobile ? 150 : 300, at = new Float32Array(N * 3), v = [];
+    for (let i = 0; i < N; i++) { at[i * 3] = (Math.random() - 0.5) * 18; at[i * 3 + 1] = Math.random() * 10; at[i * 3 + 2] = Math.random() * 18 - 11; v.push([0.5 + Math.random() * 0.7, Math.random() * 6.28]); }
+    const geo = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(at, 3); geo.setAttribute('position', attr);
+    const storm = mech === 'dafeng' ? 4.2 : mech === 'fengxi' ? 1.2 : 0.35, flakes = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTex0(), color: 0xffffff, size: 0.17, transparent: true, opacity: 0.9, depthWrite: false })); flakes.frustumCulled = false; scene.add(flakes);
+    return { tick(now, dt) { if (still) return;
+      for (let i = 0; i < N; i++) { at[i * 3 + 1] -= v[i][0] * dt * (storm > 4 ? 1.8 : 1); at[i * 3] += (Math.sin(now * 0.8 + v[i][1]) * 0.25 + storm) * dt; if (at[i * 3 + 1] < 0) at[i * 3 + 1] += 10; if (at[i * 3] > 9) at[i * 3] -= 18; }
+      attr.needsUpdate = true;
+      for (const l of lit) { const k = 0.5 + 0.5 * Math.sin(now * 2.6 + l.p); if (l.b) l.b.scale.setScalar(l.s * (0.8 + 0.45 * k)); else l.g.material.opacity = l.g.userData.o0 ??= l.g.material.opacity, l.g.material.opacity = l.g.userData.o0 * (0.7 + 0.45 * k); } } };
+  }
+  function glowTex0() { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.45, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); }
+  /* 雪帽：被雪球砸过，这一场每只灵宠头顶一小堆雪 */
+  function snowHat(p) {
+    p.root.updateMatrixWorld(true);
+    const box = K.bounds(p.B.g), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), r = Math.min(size.x, size.z) * 0.24, hat = new THREE.Group(), white = K.toon(0xffffff), ball = new THREE.SphereGeometry(1, 14, 10);
+    [[0, 0, 0, 1, 0.55], [-0.5, 0.02, 0.15, 0.55, 0.4], [0.5, 0, -0.1, 0.6, 0.42], [0.05, 0.5, 0, 0.5, 0.45]].forEach(([x, y, z, s, h]) => { const m = new THREE.Mesh(ball, white); m.position.set(x * r, y * r, z * r); m.scale.set(s * r, h * r, s * r); hat.add(m); });
+    const top = p.root.worldToLocal(new THREE.Vector3(mid.x, box.max.y - size.y * 0.05, mid.z)); hat.position.copy(top); hat.scale.setScalar(1 / p.root.scale.y); p.turn.add(hat); p.hat = hat;
+  }
+
   /* the HUD */
   const $ = id => document.getElementById(id), teamEl = $('team'), bossBar = $('bossBar'), bossNum = $('bossNum');
   P.forEach(p => { const d = document.createElement('div'); d.className = 'pet'; d.innerHTML = '<span></span><div class="bar"><i style="width:100%"></i></div>'; teamEl.appendChild(d); p.el = d; });
@@ -159,6 +215,7 @@ async function start() {
   /* 九婴活动：`jy` 是这一关的机制（raid:init 的 boss.mech）；射日没有血条，只显示这一场的累计伤害；九婴的头跟着全宗的气血断、长 */
   const jy = { mech: '', endless: false, start: 0, heads: null };
   const setBoss = hp => {
+    if (jy.horns) setHorns(hp);
     if (jy.endless) { bossNum.textContent = `本场伤害 ${fmt(jy.start - hp)}`; return; }
     bossNum.textContent = `气血 ${fmt(hp)} / ${fmt(bossMax)}` + (jy.heads ? ` · ${headsOf(hp)} 首` : ''); bossBar.style.width = Math.max(0, Math.min(100, hp / bossMax * 100)) + '%';
     if (jy.heads) setHeads(hp, false);
@@ -316,7 +373,8 @@ async function start() {
   }
   /* —— 凶水 · 九婴（2026-12-15）—— */
   /* 群攻的颜色：九婴吐息带「（水）」「（火）」，大风是青白的狂风，金乌是金色的火；昆仑照旧冰蓝 */
-  const aoeLook = name => !jy.mech ? null : /（水）/.test(name || '') ? { ring: 0x4fa8ff, sky: 0x9fd8ff, el: '水' } : /（火）/.test(name || '') ? { ring: 0xff6a3a, sky: 0xffb08a, el: '火' }
+  const xmLook = { fengxi: { ring: 0xffffff, sky: 0xdff2ff }, zaochi: { ring: 0xffe05a, sky: 0xff9a8a }, dafeng: { ring: 0xd8f0ff, sky: 0xffffff }, xiushe: { ring: 0xff6a5a, sky: 0xffe08a }, sun: { ring: 0xffffff, sky: 0xcfe8ff } };
+  const aoeLook = name => xm ? xmLook[jy.mech] || { ring: 0x7affc8, sky: 0xb894ff } : !jy.mech ? null : /（水）/.test(name || '') ? { ring: 0x4fa8ff, sky: 0x9fd8ff, el: '水' } : /（火）/.test(name || '') ? { ring: 0xff6a3a, sky: 0xffb08a, el: '火' }
     : jy.mech === 'dafeng' ? { ring: 0xc8ffe0, sky: 0xe8fff0, el: '风' } : jy.mech === 'sun' ? { ring: 0xffc04a, sky: 0xffe7a0, el: '火' } : null;
   /* 九首：还剩几个头和 lib/domain/pet-raid-events.ts 的 headsOf 一样算 */
   const headsOf = hp => { const n = jy.heads.els.length; return hp <= 0 ? 0 : Math.min(n, Math.ceil(hp * n / bossMax - 1e-9)); };
@@ -336,9 +394,26 @@ async function start() {
     }
     kick();
   }
+  /* 断角：气血过半断左角，打倒断右角 */
+  let hornKey = '';
+  function setHorns(hp) {
+    const l = hp > bossMax / 2, r = hp > 0, key = (l ? 'L' : '') + (r ? 'R' : ''); if (key === hornKey) return; const was = hornKey; hornKey = key;
+    boss.B.setHorns(l, r); if (!was) return;
+    const at = new THREE.Vector3(!l && was.includes('L') ? 0.9 : -0.9, 4.1, -3.6); float(at, '断角！', 'cut'); flash(at, 0xbfa0ff, 3.4); sparks(at, 0x9fe8ff, 18, 0.18, 3.8); kick();
+  }
+  /* 假驯鹿倒下：一团烟，原来是只鸭子 */
+  function reveal() {
+    if (!truth || truth.out) return; truth.out = true;
+    setTimeout(() => { const at = chestOfBoss(); flash(at, 0xffffff, 7); sparks(at, 0xffffff, 22, 0.3, 3.2); boss.root.visible = false; truth.root.visible = true; play(truth, 'cheer', 1.6); $('bossName').textContent = '密探灵鸭'; float(new THREE.Vector3(0, 4.6, -3.4), '嘎？！', 'skill big'); kick(); }, 650);
+  }
   /* 修蛇缠绕：被缠的灵宠身上套几圈青黑的蛇身，救出来或倒下就散掉 */
   function bind(p) {
-    if (!p || p.coil) return; const G = group(), rings = [0, 1, 2].map(i => { const m = G.add(new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.05, 0.07, 6, 28), K.toon(i % 2 ? 0x2c5a52 : 0x1f3f44)));
+    if (!p || p.coil) return;
+    /* 窃礼灵狸：整只装进红口袋，只露个头 */
+    if (xm) { const S = group(), red = K.toon(0xc8342f), m = S.add(new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), red)), w = S.add(new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.11, 8, 22), K.toon(0xffffff)));
+      m.position.set(p.home.x, 0.3, p.home.z); w.position.set(p.home.x, 0.68, p.home.z); w.rotation.x = Math.PI / 2; p.coil = S; m.scale.setScalar(0.01);
+      fx(0.4, t => { const k = ease(t / 0.4); m.scale.set(0.6 * k, 0.5 * k, 0.6 * k); w.scale.setScalar(Math.max(0.01, k)); }, () => m.scale.set(0.6, 0.5, 0.6)); float(overPet(p), '被装进口袋', 'miss'); return; }
+    const G = group(), rings = [0, 1, 2].map(i => { const m = G.add(new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.05, 0.07, 6, 28), K.toon(i % 2 ? 0x2c5a52 : 0x1f3f44)));
       m.rotation.x = Math.PI / 2 + (i - 1) * 0.25; m.position.set(p.home.x, 0.25 + i * 0.28, p.home.z); m.scale.setScalar(0.01); return m; });
     p.coil = G; fx(0.4, t => rings.forEach((m, i) => m.scale.setScalar(Math.max(0.01, ease(t / 0.4 - i * 0.15) * (1.4 - t)))), () => rings.forEach(m => m.scale.setScalar(1)));
     float(overPet(p), '被缠住', 'miss');
@@ -358,14 +433,15 @@ async function start() {
   /* 首领方的机制：缠绕、吸血、噬人、挺矛反击；我方挣脱缠绕。认得就画，返回 true */
   function mechStep(s) {
     if (!jy.mech || s.kind !== 'passive') return false;
-    if (s.by === 0) { if (s.name !== '挣脱缠绕' && s.name !== '醒珠') return false; const p = P[s.pet]; if (p) { unbind(p); float(overPet(p), s.name, 'heal'); play(p, 'cheer', 0.8); } return true; }
+    const word = xm ? ({ 挣脱缠绕: '抢回来了', 缠绕: '装进口袋', 挺矛反击: '漏电反击' })[s.name] || s.name : s.name;
+    if (s.by === 0) { if (s.name !== '挣脱缠绕' && s.name !== '醒珠') return false; const p = P[s.pet]; if (p) { unbind(p); float(overPet(p), word, 'heal'); play(p, 'cheer', 0.8); } return true; }
     const top = new THREE.Vector3(0, 5.6, -3.6), k = (s.targets || [])[0], p = P[k];
-    if (s.name === '缠绕') { play(boss, 'cast', 0.7); float(top, '缠绕', 'skill big'); bind(p); return true; }
+    if (s.name === '缠绕') { play(boss, 'cast', 0.7); float(top, word, 'skill big'); bind(p); return true; }
     if (s.name === '吸血') { play(boss, 'cast', 0.6); drainFx(); setTimeout(() => { healFx(chestOfBoss(), 2.4); float(overBoss(), '吸血 +' + fmt(s.heal || 0), 'heal'); }, 600); return true; }
     if (s.name === '噬人') { play(boss, 'cast', 1); float(top, '噬人', 'skill big'); flash(chestOfBoss(), 0xff3a2a, 7);
       if (!jy.rage) { jy.rage = glow(0xff3a2a, 7, 0.32); jy.rage.position.copy(chestOfBoss()); addTag('噬人', 'frenzy'); } return true; }
-    if (s.name === '挺矛反击') { play(boss, 'lunge', 0.6); float(top, '挺矛反击', 'skill big');
-      if (p) { const land = spearFx(chestOfBoss(), chestOfPet(p)); (s.hits || []).forEach((h, i) => setTimeout(() => showHit(boss, p, h), land * 1000 + i * 120)); } return true; }
+    if (s.name === '挺矛反击') { play(boss, 'lunge', 0.6); float(top, word, 'skill big');
+      if (p) { const land = (xm ? thunderFx : spearFx)(chestOfBoss(), chestOfPet(p)); (s.hits || []).forEach((h, i) => setTimeout(() => showHit(boss, p, h), land * 1000 + i * 120)); } return true; }
     return false;
   }
   const tagsEl = $('tags');
@@ -478,9 +554,11 @@ async function start() {
         jy.mech = String(d.boss.mech); jy.endless = !!d.boss.endless; jy.start = d.boss.start ?? d.boss.hp; $('bossBox').classList.toggle('endless', jy.endless);
         tagsEl.innerHTML = ''; tagsEl.hidden = true;
         (d.boss.tags || []).forEach(x => { const t = String(x), el = t.startsWith('潮汐 ') ? t.slice(3, 4) : '';
-          addTag(t, t.startsWith('羿弓') ? 'bow' : t.startsWith('逆势') ? 'edge' : t === '举盾' ? 'shield' : t === '挺矛' ? 'spear' : '', tideColor[el]); });
+          addTag(t, t.startsWith('羿弓') ? 'bow' : t.startsWith('逆势') ? 'edge' : t === '灯亮着' ? 'lamp' : t === '灯灭了' ? 'dark' : t.startsWith('圣诞树') ? 'tree' : t.startsWith('钟声') ? 'bow' : t === '举盾' ? 'shield' : t === '挺矛' ? 'spear' : '', tideColor[el]); });
         const B = boss.B, list = Array.isArray(d.boss.heads) ? d.boss.heads.map(String) : null;
         if (list && typeof B.setHeads === 'function' && (B.headElements || []).length) jy.heads = { els: list, model: B.headElements.slice(), alive: -1, keep: B.headElements.map(() => true) };
+        jy.horns = jy.mech === 'horns' && typeof B.setHorns === 'function'; hornKey = '';
+        if (typeof B.setLamp === 'function' && d.boss.lamp !== undefined) B.setLamp(d.boss.lamp ? 1 : 0.06);
       }
       const def = $('bossDef'); def.hidden = !(d.boss.guard && d.boss.guard !== 1); def.textContent = '防御 ×' + d.boss.guard;
       if (jy.heads) setHeads(d.boss.hp, true); setBoss(d.boss.hp); setDealt(d.dealt ?? 0);
@@ -495,9 +573,9 @@ async function start() {
     else if (d.type === 'raid:boss') { setBoss(d.hp);
       /* 白泽's escorts: their 气血 is everyone's too, and one brought down by anyone lies down here */
       (d.escorts || []).forEach((h, i) => { const e = E[i]; if (!e) return; setEsc(e, h); if (h <= 0 && !e.down) { e.down = true; play(e, 'hurt', 0.6); } });
-      if (d.hp <= 0 && !boss.down) { play(boss, 'hurt', 1); boss.down = true; if (d.note) float(overBoss(), d.note, 'crit'); } kick(); }
+      if (d.hp <= 0 && !boss.down) { play(boss, 'hurt', 1); boss.down = true; if (d.note) float(overBoss(), d.note, 'crit'); reveal(); } kick(); }
     else if (d.type === 'raid:rage') { const r = $('rage'); r.hidden = !d.rage; r.textContent = '狂暴 +' + d.rage + '%'; }
-    else if (d.type === 'raid:end') { setDealt(d.dealt); if (d.won) { play(boss, 'hurt', 1); boss.down = true; } P.forEach(p => { if (!p.down) play(p, 'cheer', 1.2); }); kick(); }
+    else if (d.type === 'raid:end') { setDealt(d.dealt); if (d.won) { play(boss, 'hurt', 1); boss.down = true; reveal(); } P.forEach(p => { if (!p.down) play(p, 'cheer', 1.2); }); kick(); }
   });
 
   function pose(p, now, dt, toward, big) {
@@ -520,11 +598,14 @@ async function start() {
     if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, skill:p.skill, phase:p.act?(now-p.t0)/p.dur:0, mood: null });
     return busy;
   }
+  const snowy = xm ? snowScene() : null;
   let idle = 0;
   const forward = new THREE.Vector3(0, 0, 1);
   const kick = window.LingMotion.loop(canvas, (now, elapsed) => {
     const dt = Math.min(0.05, elapsed); rune.rotation.z += dt * 0.3;
     let busy = pose(boss, now, dt, forward, true);
+    if (truth?.out) busy = pose(truth, now, dt, forward, true) || busy;
+    if (snowy) snowy.tick(now, dt);
     E.forEach(e => { busy = pose(e, now, dt, forward) || busy; });
     P.forEach(p => { busy = pose(p, now, dt, boss.home.clone().sub(p.home).setY(0).normalize()) || busy; });
     for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i], t = now - f.t0; if (t >= f.dur) { f.end && f.end(); FX.splice(i, 1); } else f.step(t); }
@@ -532,6 +613,7 @@ async function start() {
     if (idle > 30) return window.LingMotion.mobile ? 10 : 15;
     return n > 8 ? 24 : 30;
   });
+  if (xm && q.get('hat')) P.forEach(p => { try { snowHat(p); } catch (e) {} });
   kick();
   toParent({ type: 'raid:ready' });
 }

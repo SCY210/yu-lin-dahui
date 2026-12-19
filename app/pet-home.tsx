@@ -8,7 +8,7 @@ import {PetPlayNotice} from './pet-play-notice';
 import {useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType,type CSSProperties} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {legacySpiritEggName,isLegacySpiritEgg,petWarmGain,petBagLimit,petStorageLimit,petSoulCoins,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,isXiongshuiPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {legacySpiritEggName,isLegacySpiritEgg,petWarmGain,petBagLimit,petStorageLimit,petSoulCoins,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,isXiongshuiPet,isXmasPet,xmasPetKinds,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petTalents} from '../lib/domain/pet-buffs';
 import {petCarryDayGames,petNestDayGames} from '../lib/domain/pet-activity-shared';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
@@ -536,12 +536,14 @@ export function PetBook({data}:{data:ClubData}){
  for(const o of pets.beastEgg?.odds??[])odds.set(o.kind,`异兽灵蛋 ${pct(o.chance)}`);
  for(const o of pets.zodiacEgg?.odds??[])odds.set(o.kind,`生肖灵蛋 ${pct(o.chance)}`);
  for(const o of pets.shanhaiEgg?.odds??[]){const old=odds.get(o.kind);odds.set(o.kind,[old,`山海灵蛋 ${pct(o.chance)}`].filter(Boolean).join(' · '))}
- const how=(kind:string,pool:string)=>isLegacySpiritEgg(kind)?legacySpiritEggName+' · 已停止发放':[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)&&!isXiongshuiPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
+ // 圣诞四宠（2026-12-19）只在霜鹿小铺用雪晶换
+ for(const kind of xmasPetKinds)odds.set(kind,'圣诞首领战 · 霜鹿小铺雪晶兑换');
+ const how=(kind:string,pool:string)=>isLegacySpiritEgg(kind)?legacySpiritEggName+' · 已停止发放':[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isXmasPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
  const listed=petCatalog.filter(c=>odds.has(c.id)||isLegacySpiritEgg(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)||isLegacySpiritEgg(k)));
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴">
   {!PetBookForms?<p role="status" className="pet-note">正在展开图鉴…</p>:
-   <PetBookForms shanhaiOn={!!pets.shanhaiEgg} listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>odds.has(c.id)&&(!isRaidPet(c.id)||pets.shanhaiEgg?.odds.some(o=>o.kind===c.id)||pets.kunlunEgg?.odds.some(o=>o.kind===c.id))).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
+   <PetBookForms shanhaiOn={!!pets.shanhaiEgg} listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>odds.has(c.id)&&!isXmasPet(c.id)&&(!isRaidPet(c.id)||pets.shanhaiEgg?.odds.some(o=>o.kind===c.id)||pets.kunlunEgg?.odds.some(o=>o.kind===c.id))).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
     const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
     return <><b>{c.label}<RarityBadge kind={c.id}/>{mine>0&&<em>已有 {mine} 只</em>}</b><small>{battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
    }} owned={owned}/>

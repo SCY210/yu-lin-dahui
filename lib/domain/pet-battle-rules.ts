@@ -208,7 +208,7 @@ export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number,dungeon=false)=>
 };
 /** 防守阵容最多几只（lib/domain/pet-battle.ts petGuards，2026-12-12 宗主）。 */
 export const guardLineupMax=3;
-export const petBattleActionNames=['petCupJoin','petCupLeave','petCupRealm','petCupRealmOrder','petCupLineup','petCupReady','petCupBan','petCupOrder','petPracticeStart','petBattle','petBotBattle','petBotRefresh','petGuards','petHeal','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit','petRaidSkip'] as const;
+export const petBattleActionNames=['petCupJoin','petCupLeave','petCupRealm','petCupRealmOrder','petCupLineup','petCupReady','petCupBan','petCupOrder','petPracticeStart','petBattle','petBotBattle','petBotRefresh','petGuards','petHeal','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit','petRaidSkip','petRaidSnow','petRaidLamp','petRaidSearch','petRaidShop'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
@@ -497,6 +497,9 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  feilian:{atk:1.02,def:0.96,spd:1.12,hp:0.97},
  dangkang:{atk:0.96,def:1.08,spd:0.9,hp:1.08},
  kui:{atk:1.08,def:1,spd:0.95,hp:1.02},
+ // 圣诞四宠（2026-12-19）：糯团厚而慢，松猬均衡，灵狸快而薄，驯鹿攻高
+ snowpuff:{atk:.95,def:1.1,spd:.9,hp:1.08},pinehog:{atk:1.02,def:1.05,spd:.96,hp:1},
+ giftcoon:{atk:1.02,def:.95,spd:1.12,hp:.97},polardeer:{atk:1.06,def:1,spd:1.03,hp:1.01},
  puni:{atk:6,def:6,spd:3,hp:6},
  darkfox:{atk:1,def:1,spd:1.03,hp:1},
  crystallion:lionStatLean,roselion:lionStatLean,
@@ -549,6 +552,7 @@ export const power:Record<PetKind,[number,number,number]>={
  xiezhi:[1,1,1],
  pixiu:[1,1,1],
  huodou:[1,1,1],wenyao:[1,1,1],feilian:[1,1,1],dangkang:[1,1,1],kui:[1,1,1],
+ snowpuff:[1,1,1],pinehog:[1,1,1],giftcoon:[1,1,1],polardeer:[1,1,1],
  fuzhu:[0.993,1.029,0.891],bifang:[0.904,0.986,0.904],dijiang:[0.71,0.721,0.758],
  darkfox:[.90,.94,.98],
  crystallion:lionAttackStages,roselion:lionAttackStages,
@@ -585,6 +589,8 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  // 凶水八宠（v70）：九婴对标白泽（略强）；猰貐、金乌对标绯月九尾；其余五只走机制特攻，对红档约五成（天狗略低）。
  // 本命 Lv.1 自动单挑按 scripts/pet-xiongshui-sim.ts 调。
  fengxi:[{since:xiongshuiSince,p:[1.126,1.081,1.033]}],dafeng:[{since:xiongshuiSince,p:[0.907,0.922,1]}],xiushe:[{since:xiongshuiSince,p:[0.977,1.011,1.23]}],yayu:[{since:xiongshuiSince,p:[0.777,0.922,1.118]}],zaochi:[{since:xiongshuiSince,p:[1.43,1.111,1.09]}],jiuying:[{since:xiongshuiSince,p:[0.899,1.048,1.33]}],jinwu:[{since:xiongshuiSince,p:[0.93,1.204,1.497]}],tiangou:[{since:xiongshuiSince,p:[0.818,0.803,0.91]}],
+ // 圣诞四宠（2026-12-19）：糯团、松猬对红档约五成，灵狸、驯鹿对金档约五成（scripts/pet-xiongshui-sim.ts 调）。
+ snowpuff:[{since:0,p:[1.196,1.356,1.449]}],pinehog:[{since:0,p:[0.988,0.966,1.137]}],giftcoon:[{since:0,p:[1.207,1.326,1.5]}],polardeer:[{since:0,p:[0.87,1.092,1.174]}],
  // 星穗灵鹿在 v56 加入，沿用同系珍稀的基础模板；独立存入当期强度，不改变任何旧宠系数。
  starDeer:[{since:56,p:[1.08,1.14,1.221]}],
  chaoling:[{since:chaolingSince,p:[0.93,1.12,1.3]}],
@@ -752,6 +758,10 @@ export const petSkills:Record<Exclude<PetKind,ShanhaiKind|DesignKind|ZodiacKind>
  phoenix:[sk('basic','啄击','普通攻击',0),sk('plume','焰羽','伤害 ×1.4'),sk('cry','凤鸣','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','涅槃','本场第一次倒下时以 40% 气血复活（自动）',99)],
  feifei:feifeiSkills,
  ...xiongshuiSkills,
+ snowpuff:[sk('basic','雪球啪','普通攻击',0),sk('veil','缩进雪堆','到下一招前受伤减半，第一回合抢先'),sk('surge','越滚越大','伤害 ×1.5，被克制也不减'),sk('mountain','糯团压顶','伤害 ×1.5，防御 +40% 三回合',4)],
+ pinehog:[sk('butt','滚刺','普通攻击',0),sk('scale','松针甲','防御 +40% 三回合，回复 12% 气血'),sk('zap','彩灯漏电','伤害 ×1.5，30% 麻痹对方一回合'),sk('storm','全树亮灯','连击 3 次，每次 ×0.6',4)],
+ giftcoon:[sk('claw','顺手一挠','普通攻击',0),sk('lurk','躲进口袋','60% 机会躲开对方下一次攻击，第一回合抢先'),sk('swallow','顺走','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','满载而归','伤害 ×1.7，第一回合抢先出手',4)],
+ polardeer:[sk('butt','鹿角顶','普通攻击',0),sk('spark','红鼻引路','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','踏极光','伤害 ×1.6'),sk('bliss','极夜铃响','两回合受伤减半，回复 15% 气血',4)],
  starDeer:[sk('butt','角触','普通攻击',0),sk('jade','苔衣','防御 +40% 三回合'),sk('quake','踏星','伤害 ×1.5'),sk('bliss','穗光','两回合受伤减半，回复 15% 气血',4)],
  chaoling:[
   sk('basic','蹭蹭','普通攻击',0),
@@ -934,7 +944,7 @@ export const artTierSince=24;
  * 同稀有度互打）：耐打或会复活的灵宠能多放几次秘术，靠特色技能的灵宠带秘术要让出技能，不调的话强弱会大洗牌。宗主选了折中：
  * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。赤霞灵凰另外削到 0.6（宗主：会复活，带满秘术
  * 仍太强）：同稀有度平均胜率约 73%→57%，和白虎、鲲鹏相当。没列的是 1。 */
-export const artKindFactor:Partial<Record<PetKind,number>>={huodou:1.25,wenyao:1.1,feilian:.8,dangkang:.8,kui:1.05,fengxi:.94,dafeng:1.25,xiushe:1.25,yayu:1.25,zaochi:.8,jiuying:.8,jinwu:1.25,tiangou:1.19,pearlcat:.78,darkfox:1.17,pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,feifei:.97,starDeer:0.9,chaoling:0.875,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
+export const artKindFactor:Partial<Record<PetKind,number>>={snowpuff:.89,pinehog:.96,giftcoon:.8,polardeer:1.25,huodou:1.25,wenyao:1.1,feilian:.8,dangkang:.8,kui:1.05,fengxi:.94,dafeng:1.25,xiushe:1.25,yayu:1.25,zaochi:.8,jiuying:.8,jinwu:1.25,tiangou:1.19,pearlcat:.78,darkfox:1.17,pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,feifei:.97,starDeer:0.9,chaoling:0.875,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
 /** 玄武不动明王（v30，2026-12-12 宗主：玄武有点强）：成年只有一个秘术位，玄甲和不动明王轮着放，几乎每招都受伤减半，再加不动明王
  * 回的四成气血，成年玄武（和照它做的竹灵熊猫）带上它，模拟里对同档最优携带约 73%，只输阿尔宙斯。从 v30 起这两种成年时的不动明王
  * 回血另按这里的系数（化形以后不带玄甲，原来就不强，不改）。 */

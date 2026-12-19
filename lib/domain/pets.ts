@@ -10,7 +10,7 @@ import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {isZodiacKind,petZodiacEggOdds,petZodiacEggPrice,isDesignKind,petBeastEggOdds,petBeastEggPrice,isExclusivePet,isShanhaiKind,manualGiftKind,sameElement,petBagLimit,petStorageLimit,petSoulCoins,petRarity,affinityFor,affinityRemaining,gainPetAffinity,petTrainingCapMessage,petTrainingMaxLevel,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,legacySpiritEggName,isRaidPet,isXiongshuiPet,petKunlunEggOdds,petKunlunEggPrice,petXiongshuiEggOdds,petXiongshuiEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,petShanhaiEggOdds,petShanhaiEggPrice,type PetEggKind,petFruitItem,petPeachItem,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {isXmasPet,isZodiacKind,petZodiacEggOdds,petZodiacEggPrice,isDesignKind,petBeastEggOdds,petBeastEggPrice,isExclusivePet,isShanhaiKind,manualGiftKind,sameElement,petBagLimit,petStorageLimit,petSoulCoins,petRarity,affinityFor,affinityRemaining,gainPetAffinity,petTrainingCapMessage,petTrainingMaxLevel,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,legacySpiritEggName,isRaidPet,isXiongshuiPet,petKunlunEggOdds,petKunlunEggPrice,petXiongshuiEggOdds,petXiongshuiEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,petShanhaiEggOdds,petShanhaiEggPrice,type PetEggKind,petFruitItem,petPeachItem,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {battleRecovery,petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
@@ -68,12 +68,13 @@ export const pokeEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPric
 export const kunlunEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.kunlunEgg??petKunlunEggPrice;
 /** 昆仑灵蛋在宝阁上架了没有：有过一场首领战，而且已经结束（打赢、宗主结束或时间到）。和 lib/domain/pet-raid.ts 的 raidOver 一样，
  * 不从那里引入，因为 pet-raid.ts 引入了这个文件。之后开的别的活动（凶水 · 九婴，2026-12-15）在昆仑那场之后，昆仑灵蛋照常上架。 */
-export const kunlunEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.settings.petRaid;return !!r&&(r.event==='jiuying'||!!r.wonAt||!!r.stoppedAt||now>=r.endAt)};
+export const kunlunEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.settings.petRaid;return !!r&&(!!r.event||!!r.wonAt||!!r.stoppedAt||now>=r.endAt)};
 /** The 凶水灵蛋 price the owner set, or the default. */
 export const xiongshuiEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.xiongshuiEgg??petXiongshuiEggPrice;
 /** 凶水灵蛋在宝阁上架了没有（2026-12-15 宗主「什么时候打完什么时候上线」）：最新一场首领战是「凶水 · 九婴」，而且已经结束
- * （打赢、宗主结束或到了结束时间）。活动进行中不卖；之后宗主再开一场首领战，打完以前也不卖。 */
-export const xiongshuiEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.settings.petRaid;return !!r&&r.event==='jiuying'&&(!!r.wonAt||!!r.stoppedAt||now>=r.endAt)};
+ * （打赢、宗主结束或到了结束时间）。活动进行中不卖；之后宗主再开一场首领战，打完以前也不卖。
+ * 例外是霜鹿劫礼（2026-12-19）：它接在九婴后面开，凶水灵蛋照常上架（xiongshuiFrom 记着是哪一场九婴开出来的）。 */
+export const xiongshuiEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.settings.petRaid;return !!r&&(r.event==='xmas'?!!r.xiongshuiFrom:r.event==='jiuying'&&(!!r.wonAt||!!r.stoppedAt||now>=r.endAt))};
 /** The 异兽灵蛋 price the owner set, or the default (150). */
 export const beastEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.beastEgg??petBeastEggPrice;
 /** 宝阁灵蛋: name, price and odds. */
@@ -268,7 +269,7 @@ export function petSupportEggs(s:State,a:Account,input:unknown,now:number,random
  * POST /api/club 的请求键和这颗蛋同事务提交，因此重发同一次确认不会多送。 */
 export function petGift(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以赠予灵蛋');
- const c=petGiftInput.parse(input);if(petPokeKinds.includes(c.kind))fail('初灵蛋已下架，不能新增赠送');if(isExclusivePet(c.kind))fail('谱尼为定向发放的专属灵宠');if(isRaidPet(c.kind))fail(`${petInfo(c.kind)?.label}不能手动赠予`);if(isShanhaiKind(c.kind))fail('这只灵兽只能从山海灵蛋获得');if(isZodiacKind(c.kind))fail('这只灵宠只能从生肖灵蛋获得');
+ const c=petGiftInput.parse(input);if(petPokeKinds.includes(c.kind))fail('初灵蛋已下架，不能新增赠送');if(isExclusivePet(c.kind))fail('谱尼为定向发放的专属灵宠');if(isRaidPet(c.kind))fail(`${petInfo(c.kind)?.label}不能手动赠予`);if(isShanhaiKind(c.kind))fail('这只灵兽只能从山海灵蛋获得');if(isZodiacKind(c.kind))fail('这只灵宠只能从生肖灵蛋获得');if(!manualGiftKind(c.kind))fail(`${petInfo(c.kind)?.label}是首领战限定，不能手动赠予`);
  const p=s.players.find(x=>x.id===c.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能赠予已启用的正式球友');
  const h=holding(p);roomFor(h);
@@ -722,7 +723,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  const retiredOffer: {pokeEgg?: {price:number;odds:typeof petPokeEggOdds}}={};
  return {...retiredOffer,weeklyTrial:p?.enabled?weeklyView(s,p,now):undefined,weeklyRewardCoins:weeklyRewardOf(s),
   dungeonRevision:s.settings.petDungeonHours?.revision,dungeonHours:isClubOwner(s,a)?s.settings.petDungeonHours:undefined,
-  tarnExchange:s.settings.tarnExchange,tarnRewards:s.settings.tarnRewards,support:p?.enabled?supportView(s,h,now,day):undefined,items,eggs,storage:stored.map(x=>({...summary(x),releaseBlock:p&&h?releaseBlock(s,p,h,x,now,releaseDuel):undefined})),soulReleaseLeft:soulReleaseLeft(h,releaseWeek),waiting:waiting.map(summary),nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,shanhaiEgg:{price:petShanhaiEggPrice,odds:petShanhaiEggOdds},beastEgg:{price:beastEggPriceOf(s),odds:petBeastEggOdds},zodiacEgg:{price:petZodiacEggPrice,odds:petZodiacEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),...(xiongshuiEggOpen(s,now)?{xiongshuiEgg:{price:xiongshuiEggPriceOf(s),odds:petXiongshuiEggOdds,raidId:s.settings.petRaid!.id}}:{}),xiongshuiEggPrice:xiongshuiEggPriceOf(s),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+  tarnExchange:s.settings.tarnExchange,tarnRewards:s.settings.tarnRewards,support:p?.enabled?supportView(s,h,now,day):undefined,items,eggs,storage:stored.map(x=>({...summary(x),releaseBlock:p&&h?releaseBlock(s,p,h,x,now,releaseDuel):undefined})),soulReleaseLeft:soulReleaseLeft(h,releaseWeek),waiting:waiting.map(summary),nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,shanhaiEgg:{price:petShanhaiEggPrice,odds:petShanhaiEggOdds},beastEgg:{price:beastEggPriceOf(s),odds:petBeastEggOdds},zodiacEgg:{price:petZodiacEggPrice,odds:petZodiacEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),...(xiongshuiEggOpen(s,now)?{xiongshuiEgg:{price:xiongshuiEggPriceOf(s),odds:petXiongshuiEggOdds,raidId:s.settings.petRaid!.xiongshuiFrom??s.settings.petRaid!.id}}:{}),xiongshuiEggPrice:xiongshuiEggPriceOf(s),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   ...(isClubOwner(s,a)?{healTargets:petHealTargets(s)}:{}),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?giftablePets():[],canHide:!!p&&canHidePets(s,p.id)};
@@ -736,7 +737,7 @@ export function petEggSell(s:State,a:Account,input:unknown,now:number){
  if(egg.hatchedAt)fail('只能卖还没破壳的灵蛋');
  if(egg.source==='support')fail('绑定灵蛋不能出售');
  if(egg.source==='gift')fail('宗主赠予的灵蛋不能卖');
- if(raidEggLocked(egg))fail('昆仑首领战奖励的灵蛋不能卖');
+ if(raidEggLocked(egg))fail(isXmasPet(egg.kind)?'霜鹿小铺换来的灵蛋不能卖':'昆仑首领战奖励的灵蛋不能卖');
  const price=eggSellPriceOf(s,egg);
  removePet(h,egg,storageClock(s,p,now));if(h.nest===egg.id)h.nest=undefined;
  appendPetLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});

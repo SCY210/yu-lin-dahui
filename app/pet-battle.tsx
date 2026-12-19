@@ -244,8 +244,8 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
  const [view,setViewState]=useState<'card'|'list'>(()=>{try{return localStorage.getItem(foeViewKey)==='list'?'list':'card'}catch{return 'card'}});
  const setView=(x:'card'|'list')=>{setViewState(x);try{localStorage.setItem(foeViewKey,x)}catch{/* private mode */}};
  // 打完的首领战，球友在这台设备上隐藏了就不再显示（宗主要开下一场，照常显示）
- const lastRaid=battle.raid?.raid,raidHide=useRaidHidden(lastRaid?.id),raidOver=!!lastRaid&&!(lastRaid.on&&lastRaid.asOf<lastRaid.endAt);
- const raidShown=!!battle.raid&&(!!battle.raid.canStart||!!battle.raid.canStartJiuying||!!lastRaid&&!(raidOver&&raidHide)),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
+ const lastRaid=battle.raid?.raid,raidHidden=useRaidHidden(lastRaid?.id),/* 霜鹿小铺关门以前不隐藏，免得雪晶没处换 */raidHide=raidHidden&&!(lastRaid?.xmas&&lastRaid.asOf<lastRaid.xmas.shop.until),raidOver=!!lastRaid&&!(lastRaid.on&&lastRaid.asOf<lastRaid.endAt);
+ const raidShown=!!battle.raid&&(!!battle.raid.canStart||!!battle.raid.canStartJiuying||!!battle.raid.canStartXmas||!!lastRaid&&!(raidOver&&raidHide)),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
  const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':'auto');
  const legacy=useCallback(()=>{setPart('raid')},[]);
  useEffect(()=>{if(active&&raidShown&&typeof window!=='undefined')return onRaidAsked(legacy)},[active,raidShown,legacy]);

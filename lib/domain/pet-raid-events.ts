@@ -6,14 +6,18 @@ import {madridDateTime} from '../time-planning';
 /** 首领战的活动（docs/PET_RAID.md，2026-12-15 宗主）：原来只有昆仑一场（白泽降临），现在宗主开启时选活动。
  * 昆仑照旧（lib/domain/pet-raid.ts 的 raidCast、raidDefaults，存档没有 event）；凶水 · 九婴是第二场，存档带 event:'jiuying'。
  * 这里只放纯函数和常量：服务器（pet-raid.ts）、战斗（pet-raid-rules.ts）和手机页面用同一份，算出一样的结果。 */
-export const raidEventIds=['kunlun','jiuying'] as const;
+export const raidEventIds=['kunlun','jiuying','xmas'] as const;
 export type RaidEventId=typeof raidEventIds[number];
-export type RaidRole='护法'|'首领'|'五害'|'射日';
-export type RaidMechKind='fengxi'|'dafeng'|'xiushe'|'yayu'|'zaochi'|'jiuying'|'sun';
+export type RaidRole='护法'|'首领'|'五害'|'射日'|'守关'|'雪橇';
+/** decoy 是假霜鹿（吃控制，露馅的破绽），horns 是极夜驯鹿断角（不吃控制）；战斗里没有别的特殊招（pet-raid-xmas.ts） */
+export type RaidMechKind='fengxi'|'dafeng'|'xiushe'|'yayu'|'zaochi'|'jiuying'|'sun'|'decoy'|'horns';
 export const raidEvents:Record<RaidEventId,{name:string;title:string}>={
  kunlun:{name:'昆仑',title:'白泽降临 · 昆仑首领战'},
  jiuying:{name:'凶水 · 九婴',title:'凶水 · 九婴'},
+ xmas:{name:'霜鹿劫礼',title:'霜鹿劫礼 · 圣诞首领战'},
 };
+/** 按功勋排名、有机制和大招的活动：凶水 · 九婴和霜鹿劫礼（昆仑按伤害排名） */
+export const meritEvent=(r:{event?:string})=>r.event==='jiuying'||r.event==='xmas';
 
 /** 占位灵宠（2026-12-15）：八只凶水灵宠进图鉴以前，首领和奖励的灵蛋用现有灵宠代替。现在八只都在 pet-catalog.ts 里，
  * 不再占位；以后的活动要占位时照样写在这里，别处都经过 jiuyingKind。已经开打的一场照开打时存下的首领打完。 */
@@ -164,8 +168,10 @@ export const stageStartOf=(r:{at:number;bosses:readonly {downAt?:number}[]},i:nu
 /** 九婴活动按时间变的（实时条件读取的边界，lib/club-read-cache.ts）：结束时间、潮汐换属性、羿弓窗口结束、凿齿换姿态（九婴不再长头，2026-12-15） */
 export function raidClockAt(r:{at:number;endAt:number;stage:number;event?:string;seed?:number;wonAt?:number;stoppedAt?:number;tune?:Partial<JiuyingTune>;
  bosses:readonly {mech?:string;downAt?:number;hp:number;max:number}[];bow?:{fired:readonly {until:number}[]};jy?:{mark:number}},now:number):number[]{
- if(r.event!=='jiuying'||r.wonAt||r.stoppedAt!==undefined)return [];
- const t=tuneOf(r),b=r.bosses[r.stage],out=[r.endAt,tideAt(r.seed??0,r.at,now).next];
+ if(!meritEvent(r)||r.wonAt||r.stoppedAt!==undefined)return [];
+ const t=tuneOf(r),b=r.bosses[r.stage],out=[r.endAt];
+ // 霜鹿劫礼没有潮汐；体力、挂灯的冷却页面自己按时刻算，不经过服务器
+ if(r.event!=='xmas')out.push(tideAt(r.seed??0,r.at,now).next);
  const bow=r.bow?.fired[r.bow.fired.length-1];if(bow)out.push(bow.until);
  if(b?.mech==='zaochi')out.push(zaochiPhase(stageStartOf(r,r.stage),now,t.shieldMinutes).next);
  return out;

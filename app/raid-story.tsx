@@ -3,6 +3,7 @@ import type {ClubData} from '../lib/contracts/club';
 import {PetMark} from './pet-mark';
 import {rewardShort} from './raid-reward';
 import {BossFace} from './raid-jiuying';
+import {XmasStory} from './raid-xmas';
 import './raid-intro.css';
 
 /** 白泽降临 (docs/PET_RAID.md): the 首领战 told to everyone, as a story and in three steps: the card at the top of the
@@ -11,6 +12,7 @@ export type RaidStoryRaid=NonNullable<NonNullable<ClubData['treasureShop']['pets
 const when=(at:number)=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Europe/Madrid',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(at);
 
 export function RaidStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}){
+ if(r.xmas)return <XmasStory raid={r} compact={compact}/>;
  if(r.jiuying)return <JiuyingStory raid={r} compact={compact}/>;
  const guards=r.bosses.filter(b=>b.role==='护法'),lead=r.bosses.find(b=>b.role==='首领');
  return <div className={'raid-story'+(compact?' compact':'')}>

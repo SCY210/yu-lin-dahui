@@ -19,6 +19,8 @@ const kits:Partial<Record<PetKind,SkillId[]>>={
  fengxi:['fxQuake','fxRush','budong','pojun'],dafeng:['dfLift','dfStorm','wanjian','pojun'],xiushe:['xsCoil','xsSwallow','xuanbing','pojun'],
  yayu:['yyBurn','yyDevour','sanmei','pojun'],zaochi:['zcShield','zcBolt','shenlei','pojun'],jiuying:['jyBlaze','jyNine','xuanbing','pojun'],
  jinwu:['jwRise','jwFall','sanmei','pojun'],tiangou:['tgHowl','tgEclipse','wanjian','pojun'],
+ // 圣诞四宠（2026-12-19）：同一套办法调，编号写在命令行里
+ snowpuff:['surge','mountain','xuanbing','pojun'],pinehog:['zap','storm','shenlei','pojun'],giftcoon:['swallow','nine','wanjian','pojun'],polardeer:['foxfire','bliss','sanmei','pojun'],
 };
 function build(kind:PetKind,stage:FightStage,full:boolean):DuelFighter{
  const level=stage==='baby'?5:20,max=petMaxHp(kind,stage,level);

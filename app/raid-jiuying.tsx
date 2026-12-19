@@ -132,7 +132,7 @@ export function JiuyingMerit({raid:r}:{raid:Raid}){
 /** 出手前：这一队的逆势加成预估（按全宗其他参战队伍强度的中位数，服务器开打时照这个算；别人的强度不显示） */
 /** 羿之慈心按功勋名次：第 1 名没有，从第 2 名起越往后越高（2026-12-15） */
 export function EdgeEstimate({raid:r,team}:{raid:Raid;team:readonly unknown[]}){
- const j=r.jiuying as Jiuying;if(!team.length)return null;
+ const j=r.jiuying??r.xmas;if(!team.length||!j)return null;
  const edge=j.mine.edgeNow;
  if(edge<=1)return null;
  return <p className="jy-edge up">这一次出手有大羿加持 <strong>×{edge}</strong><small>大羿怜惜势弱的道友，暗中相助</small></p>;

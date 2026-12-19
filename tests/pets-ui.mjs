@@ -767,8 +767,8 @@ try{
   const originals=/pets\/(?:fairy|psyduck|pikachu|arceus)\.js\?v=original1/g;
   assert.equal([...readFileSync('public/lingchong/stage.html','utf8').matchAll(originals)].length,4);
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').replace(xiong,'').replace(originals,'').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
-  // 按以下正则统计小写种类脚本和两项公共依赖；山海仅在对应形态需要时按需加载。
-  assert.equal(versions[0].length,36);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  // 按以下正则统计小写种类脚本和两项公共依赖；四只圣诞灵宠（2026-12-19）加进来以后是 40。山海仅在对应形态需要时按需加载。
+  assert.equal(versions[0].length,40);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

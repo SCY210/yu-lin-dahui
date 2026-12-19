@@ -64,7 +64,7 @@ export default function PetDungeonHub({data,busy,run,selected,exit,legacy}:Props
   {immersive?<Deferred key={scene}>
    {scene==='weekly'?<WeeklyTrial pets={pets} busy={busy} run={run} exit={back}/>:
     <TarnPage actor={actor} balance={data.treasureShop.petBalance} rewards={pets.tarnRewards} exchange={pets.tarnExchange}
-     selected={selected} exit={back} legacy={toRaid}/>}
+     selected={selected} exit={back} legacy={toRaid} raidOn={!!pets.battle?.raid?.raid?.on}/>}
   </Deferred>:
   <div className="pet-hub-page" data-scene={scene??'list'}>
    <header className="pet-hub-bar">

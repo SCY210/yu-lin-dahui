@@ -4,6 +4,7 @@ import {Swords,X} from 'lucide-react';
 import type {ClubData} from '../lib/contracts/club';
 import {raidProject,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {headsOf} from '../lib/domain/pet-raid-events';
+import {coopAt} from '../lib/domain/pet-raid-xmas';
 import {hideRaid,useRaidHidden} from '../lib/client/raid-hidden';
 import './raid-banner.css';
 
@@ -20,12 +21,15 @@ function useTick(asOf:number,on:boolean){
  return Math.max(now,asOf);
 }
 export default function RaidBanner({raid:view,name,onOpen}:{raid:RaidView|undefined;name:(id:string)=>string;onOpen:()=>void}){
- const r=view?.raid,hidden=useRaidHidden(r?.id),tick=useTick(r?.asOf??0,!!r?.jiuying&&!!r.on);
+ const r=view?.raid,hidden=useRaidHidden(r?.id),tick=useTick(r?.asOf??0,!!(r?.jiuying||r?.xmas)&&!!r.on);
  if(!r)return null;
  // as of when the data was made: the page refreshes it every few seconds while goes are on, every 15 otherwise
- const now=r.jiuying?tick:r.asOf;
+ const now=r.jiuying||r.xmas?tick:r.asOf;
  let text:string,bow=false;
- if(r.jiuying){
+ if(r.xmas){
+  const x=xmasText(r,now,name);if(!x||x.over&&hidden)return null;
+  text=x.text;bow=x.bow;
+ }else if(r.jiuying){
   const j=jiuyingText(r,now,name);if(!j||j.over&&hidden)return null;
   text=j.text;bow=j.bow;
  }else{
@@ -38,13 +42,25 @@ export default function RaidBanner({raid:view,name,onOpen}:{raid:RaidView|undefi
   text=`昆仑捷报：${lead}已被打倒！${top?`伤害第一 ${name(top.playerId)} 得${lead}灵蛋，`:''}共 ${r.players} 人参战 · 点此看排行榜`;
  }else return null;
  }
- const strip=<button type="button" className={'raid-banner'+(r.jiuying?' raid-banner-jy':'')+(bow?' raid-banner-bow':'')} aria-label={text} onClick={onOpen}>
+ const strip=<button type="button" className={'raid-banner'+(r.jiuying?' raid-banner-jy':r.xmas?' raid-banner-jy raid-banner-xm':'')+(bow?' raid-banner-bow':'')} aria-label={text} onClick={onOpen}>
   <span className="raid-banner-seal" aria-hidden="true"><Swords size={15}/></span>
   <span className="raid-banner-window"><span className="raid-banner-track"><span>{text}</span><span aria-hidden="true">{text}</span></span></span>
  </button>;
  // 打完以后的捷报可以关掉（2026-12-13 群主），「斗法」里的首领战也一起隐藏
  if(r.on&&now<r.endAt)return strip;
  return <div className="raid-banner-row">{strip}<button type="button" className="raid-banner-hide" aria-label="隐藏这场首领战" title="隐藏这场首领战" onClick={()=>hideRaid(r.id)}><X size={15} aria-hidden="true"/></button></div>;
+}
+/** 霜鹿劫礼（2026-12-19）：现在打到第几关、剩多少、协力开没开；钟声响了换成醒目的；结束以后提醒小铺还开着 */
+function xmasText(r:Raid,now:number,name:(id:string)=>string):{text:string;bow:boolean;over?:boolean}|null{
+ const x=r.xmas!;
+ if(r.on&&now<r.endAt){
+  const b=r.bosses[r.stage],{open}=coopAt(x.coop,now);if(!b)return null;
+  const hp=raidProject(b.hp,b.max,r.live.filter(g=>g.stage===r.stage) as RaidGo[],now,undefined,{endless:!!b.endless}).hp,on=x.bow.until!==null&&x.bow.until>now;
+  const parts=[b.down?'七关全破，正在追雪橇':`第 ${r.stage+1} 关 ${b.name} 剩 ${Math.max(1,Math.ceil(hp/b.max*100))}%`,...(open?[`挂灯、抓小贼开着，还剩 ${span(open.to-now)}`]:[]),`还剩 ${span(r.endAt-now)}`,'点此参战'];
+  return {text:on?`圣诞钟声响了！全员伤害 ×${x.bow.mult}，还剩 ${span(x.bow.until!-now)}，快来出手 · ${parts.join(' · ')}`:`礼物被偷了，雪夜追鹿！${parts.join(' · ')}`,bow:on};
+ }
+ if(now<x.shop.until){const top=r.prizes?.[0];return {text:`礼物追回来了！${top?`功勋第一 ${name(top.playerId)}，`:''}共 ${r.players} 人参战 · 霜鹿小铺还开 ${span(x.shop.until-now)}，雪晶记得换`,bow:false,over:true}}
+ return null;
 }
 /** 凶水 · 九婴（2026-12-15）：现在打到哪一位（不是最后一位金乌）、剩多少气血或几个头、潮汐弱点、羿弓进度；羿弓开弦时整条换成醒目的广播 */
 function jiuyingText(r:Raid,now:number,name:(id:string)=>string):{text:string;bow:boolean;over?:boolean}|null{

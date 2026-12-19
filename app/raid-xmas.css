@@ -1,0 +1,118 @@
+/* 霜鹿劫礼的首领战卡片（app/raid-xmas.tsx）：雪地底、松绿和圣诞红，手机竖屏为主。关卡路线、首领卡沿用 raid-jiuying.css 的骨架 */
+.raid.raid-xm{--fir:#22684a;--berry:#b8322d;--night:#1d3263;--candle:#f2b73c;--ink:#22304c;--soft:#53627e;
+ position:relative;padding-top:22px;background:linear-gradient(180deg,#dfe9fa,#eef4fc 220px,#e6eefa);color:var(--ink)}
+/* 顶上一串彩灯 */
+.raid.raid-xm::before{content:'';position:absolute;left:12px;right:12px;top:6px;height:9px;pointer-events:none;
+ background:radial-gradient(circle at 10px 5px,#d8443c 3.4px,transparent 4px),radial-gradient(circle at 34px 5px,#f2b73c 3.4px,transparent 4px),radial-gradient(circle at 58px 5px,#3f8fd8 3.4px,transparent 4px),radial-gradient(circle at 82px 5px,#3f9a62 3.4px,transparent 4px),linear-gradient(#5d7191,#5d7191) 0 4px/100% 1px no-repeat;background-size:96px 9px,96px 9px,96px 9px,96px 9px,100% 1px}
+.raid-xm .primary{background:var(--berry);border-color:var(--berry);color:#fff}
+.raid-xm .primary:disabled{background:#c9d2e0;border-color:#c9d2e0;color:#4a5872;opacity:1}
+.raid-xm .jy-boss{box-shadow:none;border:1px solid #c5d3ea;background:#fff}
+.raid-xm .jy-mech{background:#eef3fb}
+.raid-xm .jy-track li.now .pet-mark{box-shadow:0 0 0 2px var(--berry);background:#fff}
+.raid-xm .jy-track li.now small{color:var(--berry)}
+.raid-xm .jy-track li.down::before{background:var(--fir)}
+.xm-hp>i{background:linear-gradient(90deg,var(--berry),#e8734f)}
+.xm-hp.half::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--night)}
+.xm-lamp strong{color:var(--soft)}.xm-lamp.on strong{color:#a86400}
+
+/* 体力和钟声 */
+.xm-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.xm-energy{display:grid;align-content:start;gap:4px;padding:9px 11px;border-radius:12px;background:var(--night);color:#eef3ff}
+.xm-energy b{font-size:13px}
+.xm-energy span{display:grid;grid-template-columns:repeat(5,16px);gap:4px 6px}
+.xm-energy span i{width:16px;height:16px;border-radius:50%;background:rgb(255 255 255/.16)}
+.xm-energy span i.on{background:repeating-conic-gradient(#fff 0 30deg,#d8443c 30deg 60deg);box-shadow:0 0 0 1px #fff}
+.xm-energy small em{display:block;font-style:normal;font-weight:700;color:var(--candle)}
+.xm-energy small{font-size:11.5px;line-height:1.45;color:#c9d6f2}
+.xm-bell{background:#fff;border:1px solid #c5d3ea;box-shadow:none}
+@media (max-width:340px){.xm-top{grid-template-columns:1fr}}
+
+.raid-xm .raid-podium small{color:#dfe9fa}
+
+/* 活动结束以后只有两个页签 */
+.xm-tabs:has(>:nth-child(2):last-child){grid-template-columns:1fr 1fr}
+
+/* 出手：一排头像、一个大按钮 */
+.xm-go{display:grid;gap:8px}
+.xm-go ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.xm-go li{display:grid;justify-items:center;gap:3px;min-width:0}
+.xm-go li .pet-mark{width:100%;max-width:56px;height:auto;aspect-ratio:1;border-radius:12px;background:#fff}
+.xm-go li small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--soft)}
+.xm-go .primary{width:100%;min-height:52px;font-size:17px}
+.xm-go>small{font-size:12px;color:var(--soft)}
+
+/* 页签 */
+.xm-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:#cbd8ee}
+.xm-tabs button{all:unset;box-sizing:border-box;position:relative;min-height:40px;display:grid;place-items:center;border-radius:9px;font-size:14.5px;font-weight:600;color:#3d4d6c;cursor:pointer}
+.xm-tabs button[aria-selected=true]{background:#fff;color:var(--berry)}
+.xm-tabs button:focus-visible{outline:2px solid var(--night);outline-offset:1px}
+.xm-tabs button i{position:absolute;top:7px;right:calc(50% - 24px);width:8px;height:8px;border-radius:50%;background:var(--berry)}
+.xm-hint{display:flex;align-items:center;gap:10px;margin:0;padding:9px 11px;border-radius:12px;background:#fff6dd;font-size:13px;line-height:1.5;color:#54400f}
+.xm-hint span{flex:1}
+.xm-hint button{flex:none;min-height:34px;padding:0 10px;border:1px solid #d9b65c;border-radius:9px;background:transparent;color:inherit;font-size:13px;font-weight:600}
+
+.xm-card{display:grid;gap:8px;padding:12px;border-radius:14px;background:#fff;border:1px solid #c5d3ea}
+.xm-card h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:0;font-size:16px}
+.xm-card h3 small{margin-left:auto;font-weight:400;font-size:12.5px;color:var(--soft);opacity:1}
+.xm-card small{font-size:12px;line-height:1.5;color:var(--soft)}
+.xm-card p{margin:0}
+.xm-times{display:grid;gap:6px;padding:10px 12px;border-radius:14px;background:var(--night);color:#eef3ff}
+.xm-times.on{background:var(--fir)}
+.xm-times b{font-size:15px}
+.xm-times ol{list-style:none;display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:0;font-size:12.5px;font-variant-numeric:tabular-nums}
+.xm-times li.past{opacity:.5;text-decoration:line-through}.xm-times li.now{font-weight:700;color:#ffe39a}
+.xm-times small{font-size:12px;color:#dfe9fa}
+
+/* 圣诞树 */
+.xm-treebox{grid-template-columns:112px minmax(0,1fr);align-items:center;gap:12px}
+.xm-treebox>div{display:grid;gap:7px;min-width:0}
+.xm-treebox ol{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:12.5px;line-height:1.4;color:var(--soft)}
+.xm-treebox ol b{display:inline-block;min-width:44px;color:var(--ink);font-variant-numeric:tabular-nums}
+.xm-treebox li.on{color:var(--fir);font-weight:600}.xm-treebox li.on b{color:var(--fir)}.xm-treebox li.next{color:var(--ink)}
+.xm-tree{width:112px;height:auto;overflow:visible}
+.xm-tree-glow{opacity:0;transition:opacity .6s}.xm-tree.t1 .xm-tree-glow{opacity:.45}.xm-tree.t2 .xm-tree-glow{opacity:.7}.xm-tree.t3 .xm-tree-glow{opacity:1}
+.xm-tree .off{fill:#9fb3c8}.xm-tree .on{animation:xm-twinkle 1.9s ease-in-out infinite}
+.xm-tree .c0{fill:#ff6a55}.xm-tree .c1{fill:#ffd65a}.xm-tree .c2{fill:#7cc8ff}.xm-tree .c3{fill:#ffffff}
+.xm-tree .star{fill:#a9b8cc}.xm-tree .star.on{fill:var(--candle)}
+@keyframes xm-twinkle{50%{opacity:.45}}
+
+/* 六个藏身处 */
+.xm-spots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.xm-spots button{all:unset;box-sizing:border-box;width:100%;min-height:78px;display:grid;justify-items:center;align-content:center;gap:2px;border-radius:11px;background:#eef3fb;color:var(--night);cursor:pointer}
+.xm-spots button:hover:not(:disabled){background:#dfe9f8}.xm-spots button:focus-visible{outline:2px solid var(--night)}
+.xm-spots button:disabled{cursor:default;color:#66748f}.xm-spots button.out{opacity:.55;text-decoration:line-through}
+.xm-spots svg{width:30px;height:30px}.xm-spots b{font-size:13px}
+.xm-found{padding:8px 10px;border-radius:10px;background:#eef3fb;font-size:13px;line-height:1.5}
+.xm-found.hit{background:#e2f2e8;color:#1c5239}
+
+/* 礼盒 */
+.xm-last{font-size:13.5px}
+.xm-items{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.xm-items li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:7px 10px;border-radius:10px;background:#eef3fb;font-size:13px}
+.xm-items li b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--night)}
+.xm-items li small{flex-basis:100%;font-size:11.5px}
+.xm-items li.got b{color:var(--fir);font-size:14px}
+.xm-throws{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--soft)}
+
+/* 小铺 */
+.xm-purse{display:flex;align-items:center;gap:6px;font-size:14px}
+.xm-purse b{font-size:26px;line-height:1;font-variant-numeric:tabular-nums;color:var(--night)}
+.xm-purse small{margin-left:auto}
+.xm-flake{width:24px;height:24px;color:#3f8fd8}
+.xm-eggs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.xm-eggs li{display:grid;justify-items:center;gap:3px;padding:10px 8px;border-radius:12px;background:#eef3fb;text-align:center;min-width:0}
+.xm-eggs .pet-mark{width:76px;height:76px}
+.xm-eggs b{font-size:14.5px}.xm-eggs span{font-size:13px;font-weight:600;color:var(--night);font-variant-numeric:tabular-nums}
+.xm-eggs button{width:100%}.xm-eggs li.got{background:#e2f2e8}
+.xm-bar{width:100%;height:5px;border-radius:5px;background:linear-gradient(90deg,var(--fir),#4fa677) 0/var(--p) 100% no-repeat #d3deef}
+.xm-goods{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.xm-goods li{display:flex;align-items:center;gap:10px}.xm-goods li>div{flex:1;min-width:0;display:grid}
+.xm-goods button{flex:none}
+
+.raid-intro-popup:has(.raid-story-xm) .primary{background:#b8322d;border-color:#b8322d}
+.raid-result.late{animation:xm-late .35s ease-out 2.8s both}
+@keyframes xm-late{from{opacity:0;visibility:hidden;transform:translateY(12px)}}
+.raid-loot{display:block;margin-top:2px;font-style:normal;font-size:14px;font-weight:600;color:#1d4f86}
+.raid-story-xm .raid-story-cast .pet-mark{width:60px;height:60px}
+.raid-banner.raid-banner-xm:not(.raid-banner-bow){--raid:#c8423a;color:#fff;background:linear-gradient(90deg,#1d3263,#7c2430)}
+@media (prefers-reduced-motion:reduce){.xm-tree .on{animation:none}.xm-tree-glow{transition:none}}
