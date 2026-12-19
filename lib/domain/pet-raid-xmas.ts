@@ -106,7 +106,7 @@ export const xmasShop:readonly XmasItem[]=[
  {id:'egg-snowpuff',kind:'snowpuff',name:'滚雪糯团灵蛋',price:140,limit:1,note:'水 · SR · 又厚又稳'},
  {id:'egg-pinehog',kind:'pinehog',name:'缀灯松猬灵蛋',price:140,limit:1,note:'雷 · SR · 会漏电'},
  {id:'egg-giftcoon',kind:'giftcoon',name:'窃礼灵狸灵蛋',price:280,limit:1,note:'风 · SSR · 又快又滑'},
- {id:'egg-polardeer',kind:'polardeer',name:'极夜驯鹿灵蛋',price:440,limit:1,note:'火 · SP · 红鼻子会发光'},
+ {id:'egg-polardeer',kind:'polardeer',name:'极夜驯鹿灵蛋',price:440,limit:1,note:'雪 · SP · 会扔雪球、拆礼盒、开雪橇'},
  {id:'coins',coins:100,name:'100 灵兽币',price:20,limit:10,note:'用不完的雪晶换这个'},
  {id:'ball',balls:1,name:'一个雪球',price:5,limit:10,note:'砸谁谁顶雪帽'},
 ];

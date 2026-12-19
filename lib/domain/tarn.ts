@@ -172,7 +172,7 @@ export function action(r:Run,k:string){
   if(pet.kind==='feiyue'&&(fx==='soar'||fx==='lull'))mark=2;
   if(['spark','sanmei','coil'].includes(fx)||['burn','poison'].includes(move.status??''))burn=3;
   if(['jade','mountain','lull','cry'].includes(fx)||move.status==='weak')weak=3;
-  if(['breeze','shell','veil','bliss','budong','soar','xuanbing','crouch','lurk','scale'].includes(fx)
+  if(['breeze','shell','veil','bliss','budong','soar','xuanbing','xdSleigh','crouch','lurk','scale'].includes(fx)
    ||['guard','dodge','armor','ice','stun','charm'].includes(move.status??''))guard=fx==='bliss'?2:1;
   const share=min(.4,move.heal);
   heal=round(r.max*share/(1+3*share));

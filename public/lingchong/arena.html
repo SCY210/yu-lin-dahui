@@ -276,7 +276,7 @@ async function start() {
   })();
   const ballGeo = new THREE.SphereGeometry(1, 20, 14), tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true), ringGeo = new THREE.RingGeometry(0.8, 1, 40);
   const spawn = (dur, list, step) => { FX.push({ t0: clock(), dur, list, step }); };
-  const endFx = f => f.list.forEach(o => { scene.remove(o); if (o.userData.recycle) return o.userData.recycle(); if (o.material) o.material.dispose(); if (o.userData.ownGeo) o.geometry.dispose(); });
+  const endFx = f => f.list.forEach(o => { scene.remove(o); if (o.userData.recycle) return o.userData.recycle(); if (o.isGroup) o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); c.material.dispose(); } }); if (o.material) o.material.dispose(); if (o.userData.ownGeo) o.geometry.dispose(); });
   const mouthOf = p => { const v = new THREE.Vector3(); (p.B.mouth || p.B.head || p.B.body).getWorldPosition(v); v.x += p.dir * 0.12; return v; };
   const chestOf = p => new THREE.Vector3(p.root.position.x, 0.72, p.root.position.z);
   const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
@@ -423,7 +423,54 @@ async function start() {
     });
     return 0.5;
   }
-  const moveFx = { bubbleshot: bubbleFx, heart: heartFx, zap: zapFx, laser: laserFx };
+  /* —— 极夜驯鹿的圣诞招式（2026-12-19）—— 雪球三连、圣诞礼盒、平安夜雪橇 */
+  const snowPuff = (at, n, speed) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd(0.5), u = Math.random();
+    INK.emit(at.x, at.y, at.z, Math.cos(a) * speed * (0.5 + u * 0.5), (0.3 + u) * speed * 0.7, Math.sin(a) * speed * 0.5, i % 3 ? 0xffffff : 0xcfeaff, { size: 0.14 + u * 0.1, end: 0.04, life: 0.55 + u * 0.3, grav: 4.5, drag: 1 });
+    if (i % 2) LIT.emit(at.x, at.y, at.z, Math.cos(a) * speed * 0.6, speed * 0.7 * u, rnd(0.6), 0xbfe6ff, { tile: 1, size: 0.13, end: 0.02, life: 0.6, grav: 1.5, spin: rnd(8) }); } };
+  function snowballFx(me, foe) {
+    const from = mouthOf(me), to = chestOf(foe), list = [], mat = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x9fc4e6, emissiveIntensity: 0.35, shininess: 20 }), fly = 0.34, v = new THREE.Vector3();
+    const balls = [0, 1, 2].map(i => { const m = add(new THREE.Mesh(ballGeo, i ? mat.clone() : mat), list); m.visible = false; return { m, lag: i * 0.16, side: (i - 1) * 0.3, hit: false }; });
+    spawn(fly + 0.36, list, t => balls.forEach(b => { const k = (t - b.lag) / fly; b.m.visible = k > 0 && k < 1; if (k >= 1 && !b.hit) { b.hit = true; snowPuff(to, 12, 2.4); } if (!b.m.visible) return;
+      arcAt(from, to, k, 0.75, v); v.z += 0.25 + Math.sin(k * Math.PI) * b.side; b.m.position.copy(v); b.m.scale.setScalar(0.15); b.m.rotation.set(t * 9, t * 5, 0);
+      INK.emit(v.x, v.y, v.z, rnd(0.2), 0.2, rnd(0.2), 0xeaf6ff, { size: 0.12, end: 0.02, life: 0.3, alpha: 0.85 }); }));
+    return fly;
+  }
+  /* 一个扎着丝带的礼盒；雪橇上堆的也是它 */
+  function giftBox(size, color, list) {
+    const g = add(new THREE.Group(), list), box = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 1), K.toon(color)), gold = K.toon(0xffd36b), lid = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.24, 1.12), K.toon(color)); top.add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.27, 1.15), gold), new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.27, 0.24), gold));
+    for (const s of [-1, 1]) { const loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 6, 14), gold); loop.position.set(s * 0.19, 0.26, 0); loop.rotation.z = s * 0.5; top.add(loop); }
+    lid.add(top); lid.position.y = 0.5; box.add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.79, 1.03), gold), new THREE.Mesh(new THREE.BoxGeometry(1.03, 0.79, 0.24), gold)); const inside = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.03, 0.86), K.toon(0x5a1018)); inside.position.y = 0.41; g.add(box, inside, lid); g.scale.setScalar(size); g.userData.lid = lid; return g;
+  }
+  function giftFx(me, foe) {
+    const to = chestOf(foe), list = [], g = giftBox(0.48, 0xd8323f, list), land = 0.42; let open = false;
+    const rays = sprite(raysTex, 0xffe7a0, 0.1, 0, list); rays.position.copy(to).setZ(0.55);
+    spawn(1.15, list, t => { const k = Math.min(1, t / land), y = to.y + 0.25 + (1 - k * k) * 3.2, up = Math.max(0, (t - land) / 0.5);
+      g.position.set(to.x - me.dir * 0.12, y - (up ? 0.12 * Math.min(1, up * 3) : 0), 0.45); g.rotation.set(0.25, (1 - k) * 5 + 0.5, (1 - k) * 0.4); g.scale.set(0.48 * (1 + (up && up < 0.3 ? 0.18 : 0)), 0.48 * (up && up < 0.3 ? 0.8 : 1), 0.48);
+      g.userData.lid.position.y = 0.5 + up * 2.4; g.userData.lid.rotation.z = up * 2.2; if (t > 0.95) g.scale.multiplyScalar(Math.max(0.01, (1.15 - t) / 0.2));
+      rays.material.opacity = up ? Math.max(0, 1 - up) : 0; rays.scale.setScalar(0.4 + up * 1.6);
+      if (up && !open) { open = true; shake(0.16); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; INK.emit(to.x, to.y + 0.6, 0.45, Math.cos(a) * 1.7, 1.6 + Math.random() * 1.6, Math.sin(a) * 0.8, [0xd8323f, 0x3fb56a, 0xffd36b, 0xffffff, 0x4fa8ff][i % 5], { size: 0.11, end: 0.07, life: 0.8, grav: 5, drag: 0.8, spin: rnd(12) }); } } });
+    return land;
+  }
+  function sleighFx(me, foe) {
+    const to = chestOf(foe), list = [], g = add(new THREE.Group(), list), red = K.toon(0xc22434), gold = K.toon(0xffd36b), land = 0.62, dir = me.dir;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.34, 0.6), red), back = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.6), red), nose = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 14, 1, false, 0, Math.PI), red);
+    back.position.set(-0.55, 0.24, 0); back.rotation.z = 0.18; nose.rotation.set(Math.PI / 2, 0, 0); nose.position.set(0.58, 0.02, 0); g.add(body, back, nose);
+    for (const z of [-0.26, 0.26]) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.06), gold), c = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 6, 14, Math.PI), gold); r.position.set(0, -0.36, z); c.position.set(0.75, -0.17, z); c.rotation.z = -Math.PI / 2; g.add(r, c);
+      for (const x of [-0.4, 0.4]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.05), gold); p.position.set(x, -0.25, z); g.add(p); } }
+    [[-0.28, 0.36, 0.34, 0x3fb56a], [0.1, 0.32, 0.28, 0x4fa8ff], [-0.08, 0.58, 0.22, 0xffd36b]].forEach(([x, y, s, c]) => { const b = giftBox(s, c, []); scene.remove(b); b.position.set(x, y, 0); g.add(b); });
+    const lamp = glow(0xff4a50, 0.5, 0.95, list), from = new THREE.Vector3(to.x - dir * 4.6, 4.2, -0.6), hitAt = new THREE.Vector3(to.x, to.y + 0.1, 0.35), out = new THREE.Vector3(to.x + dir * 4.2, 3.4, 0.6), v = new THREE.Vector3(); let hit = false, last = 0;
+    g.scale.set(dir * 0.74, 0.74, 0.74);
+    spawn(1.35, list, t => { const a = t < land; if (a) v.lerpVectors(from, hitAt, Math.pow(t / land, 1.35)); else v.lerpVectors(hitAt, out, ease((t - land) / 0.7));
+      g.position.copy(v); g.rotation.z = dir * (a ? -0.52 : 0.42); lamp.position.set(v.x + dir * 0.75, v.y + 0.05, v.z + 0.3); lamp.scale.setScalar(0.5 + Math.sin(t * 30) * 0.1);
+      const m = Math.max(1, Math.round((t - last) * 110)); last = t;
+      for (let i = 0; i < m; i++) { LIT.emit(v.x - dir * 0.7 + rnd(0.3), v.y - 0.25 + rnd(0.3), v.z, -dir * 0.8 + rnd(0.5), rnd(0.5), rnd(0.4), [0x5fffc8, 0x7af0ff, 0xb57bff, 0xffe7a0][i % 4], { tile: 1, size: 0.2, end: 0.03, life: 0.7, spin: rnd(8) });
+        INK.emit(v.x - dir * 0.5 + rnd(0.5), v.y - 0.3, v.z + rnd(0.4), rnd(0.4), -0.3, rnd(0.3), 0xffffff, { size: 0.13, end: 0.04, life: 0.7, grav: 2 }); }
+      if (!a && !hit) { hit = true; snowPuff(hitAt, 30, 3.8); ground(foe, 0xbfe6ff, 1.2); } });
+    for (let i = 0; i < 36; i++) LIT.emit(to.x + rnd(3), 3 + Math.random(), rnd(1.4), -dir * 0.3, -1.6 - Math.random(), 0, 0xffffff, { tile: 1, size: 0.11, end: 0.05, life: 1.3, delay: Math.random() * 0.8, spin: rnd(4) });
+    return land;
+  }
+  const moveFx = { bubbleshot: bubbleFx, heart: heartFx, zap: zapFx, laser: laserFx, xdBall: snowballFx, xdGift: giftFx, xdSleigh: sleighFx };
   /* 变透明 (rules v9): 樱冠六角 turns see-through for a while, sparkles of water light round it and a ripple at its feet.
      Its materials are copied the first time, so the other pet (or the same kind on the other side) is not touched. */
   const setClear = (p, op) => (p.mats || []).forEach(m => {
@@ -458,13 +505,13 @@ async function start() {
      their own effect above (泡泡弹, 爱心光波, 霹雷, 樱花激光) keep it. 2026-12-13 (宗主「技能特效好看一点」): a cut is a
      tapering crescent, a hit has rays and a soft shock wave, orbs shed flames, droplets or sparkles, 护体 is a bubble with a
      bright rim, and heavy hits and 会心 hold the scene for two or three frames; sparks and the like come from the pools. */
-  const EL = { f: [0xff7a2a, 0xffd36b], w: [0x3fb8ff, 0xc9f1ff], t: [0xffd43a, 0xfff6c2], a: [0x4fd9b0, 0xe2fff4], e: [0xd59a4e, 0xffe2a8], h: [0xffe48a, 0xffffff] };
+  const EL = { f: [0xff7a2a, 0xffd36b], w: [0x3fb8ff, 0xc9f1ff], t: [0xffd43a, 0xfff6c2], a: [0x4fd9b0, 0xe2fff4], e: [0xd59a4e, 0xffe2a8], h: [0xffe48a, 0xffffff], /* 雪：极夜驯鹿 */ s: [0x8fcdf5, 0xffffff] };
   const elOf = [q.get('ea'), q.get('eb')].map(e => EL[e] ? e : 'h');
-  const MELEE = new Set(['basic', 'butt', 'claw', 'flap', 'pat', 'peck', 'slam', 'swipe', 'ambush', 'rend', 'storm', 'spin']);
-  const BIG = new Set(['edict', 'plume', 'foxfire', 'surge', 'tide', 'thunder', 'roar', 'nine', 'quake', 'mountain', 'laser', 'fullmoon', 'seal_element', 'ambush', 'zap', 'howl']);
+  const MELEE = new Set(['basic', 'butt', 'claw', 'flap', 'pat', 'peck', 'slam', 'swipe', 'ambush', 'rend', 'storm', 'spin', 'xdHorn']);
+  const BIG = new Set(['edict', 'plume', 'foxfire', 'surge', 'tide', 'thunder', 'roar', 'nine', 'quake', 'mountain', 'laser', 'fullmoon', 'seal_element', 'ambush', 'zap', 'howl', 'xdSleigh']);
   const GUARD = new Set(['jade', 'scale', 'shell', 'veil', 'lurk', 'seal_void', 'bliss', 'breeze', 'mend', 'seal_purity', 'crouch', 'seal_energy']);
   const ROCK = new Set(['quake', 'mountain']), SKYBOLT = new Set(['thunder', 'roar', 'flash', 'zap', 'howl']);
-  const flyOf = { f: 0.42, w: 0.42, t: 0.3, e: 0.26, h: 0.22, a: 0.36 };
+  const flyOf = { f: 0.42, w: 0.42, t: 0.3, e: 0.26, h: 0.22, a: 0.36, s: 0.42 };
   const bladeGeo = new THREE.TorusGeometry(0.5, 0.075, 4, 24, Math.PI * 0.75), rockGeo = new THREE.DodecahedronGeometry(0.2, 0), planeGeo = new THREE.PlaneGeometry(1, 1);
   const additive = (color, opacity, extra) => new THREE.MeshBasicMaterial(Object.assign({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, extra || {}));
   const shake = a => { cam.shake = Math.max(cam.shake, a); kick(); };

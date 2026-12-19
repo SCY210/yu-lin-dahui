@@ -92,7 +92,7 @@ export const petCatalog=[
  {id:'snowpuff',label:'滚雪糯团',name:'糯糯',element:'水',pool:'gift'},
  {id:'pinehog',label:'缀灯松猬',name:'闪闪',element:'雷',pool:'gift'},
  {id:'giftcoon',label:'窃礼灵狸',name:'顺顺',element:'风',pool:'gift'},
- {id:'polardeer',label:'极夜驯鹿',name:'红豆',element:'火',pool:'gift'},
+ {id:'polardeer',label:'极夜驯鹿',name:'红豆',element:'雪',pool:'gift'},
  ...zodiacPets,
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
@@ -251,8 +251,8 @@ export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(aff
 /** 喂同种灵宠固定增加 300 亲密，与照顾一样沿用递增曲线，不再保底升一级。 */
 export const petFeedAffinity=300;
 /** 喂同一种的灵蛋亲密翻倍（2026-12-13 宗主）：没破壳的同种灵蛋加 600，其余（别种灵蛋、重复的已破壳灵宠）仍加 300。 */
-/** 一只灵宠的属性：双属性（樱冠六角水雷、绯月九尾风火）各算一个，谱尼是圣灵。 */
-export const petElementsOf=(kind:string)=>{const e=petInfo(kind)?.element??'';return e==='圣灵'?['圣灵']:[...e]};
+/** 一只灵宠的属性：双属性（樱冠六角水雷、绯月九尾风火）各算一个，谱尼是圣灵；极夜驯鹿的雪养成按水算，能喂水系灵蛋。 */
+export const petElementsOf=(kind:string)=>{const e=petInfo(kind)?.element??'';return e==='圣灵'?['圣灵']:e==='雪'?['雪','水']:[...e]};
 /** 灵蛋只能喂给同属性的灵宠（2026-12-13 宗主）：两边有一个属性相同就算，双属性的两边都能喂。 */
 export const sameElement=(a:string,b:string)=>{const x=petElementsOf(b);return petElementsOf(a).some(e=>x.includes(e))};
 export const feedGainOf=(food:{kind:string;hatched:boolean},pet:{kind:string})=>!food.hatched&&food.kind===pet.kind?petFeedAffinity*2:petFeedAffinity;

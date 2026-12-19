@@ -37,11 +37,11 @@ export const seedKey=(c:CropId)=>('s:'+c) as BagKey;
 export const isSeed=(k:string):k is `s:${CropId}`=>k.startsWith('s:')&&k.slice(2) in crops;
 export const itemName=(k:string)=>isSeed(k)?crops[k.slice(2) as CropId].name+'种子':k in crops?crops[k as CropId].name:k in materials?materials[k as MaterialId].name:k==='pass'?'雾谷路引':k;
 export const gainsText=(g:Record<string,number>|undefined)=>Object.entries(g??{}).filter(([,n])=>n>0).map(([k,n])=>`${itemName(k)} ×${n}`).join('、');
-/** 喂灵宠：自己五行的果子 ×1.5（双系看任一系，圣灵和全系都算），同心果不分五行，都是 ×1 */
+/** 喂灵宠：自己五行的果子 ×1.5（双系看任一系，雪按水算，圣灵和全系都算），同心果不分五行，都是 ×1 */
 export const favourite=1.5;
 export const fruitAffinity=(crop:CropId,elements:readonly string[])=>{
  const c=crops[crop];if(!c.affinity)return 0;
- return Math.round(c.affinity*(c.element&&(elements.includes(c.element)||elements.includes('圣灵')||elements.includes('全'))?favourite:1));
+ return Math.round(c.affinity*(c.element&&(elements.includes(c.element)||c.element==='水'&&elements.includes('雪')||elements.includes('圣灵')||elements.includes('全'))?favourite:1));
 };
 
 /* ---------- 灵田 ---------- */

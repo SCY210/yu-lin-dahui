@@ -465,7 +465,7 @@ function projectedDealt(go:Live|Log,t:number,p:ReturnType<typeof projected>){
 function moveLook(s:RaidStep,go:Live|Log){
  if(s.move==='pearlCounter')return {el:'通用',big:false};
  const kind=s.by===0?go.team[s.pet]?.kind:s.foe?go.escorts?.[s.foe-1]?.kind:go.boss.kind,art=s.move&&Object.hasOwn(petArts,s.move)?petArts[s.move as ArtId]:s.by===0&&s.move?go.team[s.pet]?.sheet?.[s.move as ArtId]:undefined;
- return {el:(art&&'element' in art?art.element:undefined)??s.plate??(kind?battleElementAt(kind,go.bv):undefined)??'通用',big:!!art};
+ return {el:(art&&'element' in art?art.element:undefined)??s.plate??(kind?battleElementAt(kind,go.bv):undefined)??'通用',big:!!art||s.move==='xdSleigh'};
 }
 function raidCaption(s:RaidStep,log:Live|Log){
  const pearlNote=s.note&&/逆潮珠|醒珠/.test(s.note)?`（${s.note}）`:'';

@@ -89,6 +89,7 @@ html[data-pet-landscape] .pk-skills{--pk-clear:5px;scroll-margin-block-start:0}
 .pk-element[data-element=风],.pk-title .pk-on{background:#deeee5;color:#23604a}
 .pk-element[data-element=火]{background:#fbe8de;color:#983f27}
 .pk-element[data-element=土]{background:#f3e7d2;color:#785124}
+.pk-element[data-element=雪]{background:#e8f3fb;color:#2f6486}
 .pk-element[data-element=全],.pk-element[data-element=圣灵]{background:#f5e9d1;color:#775019}
 .pk-title .pk-on,.pk-title .pk-state{margin-left:auto;font-weight:600}
 .pk-on::before{display:inline-block;content:"";width:5px;height:5px;border-radius:50%;background:currentColor;margin:0 4px 2px 0}

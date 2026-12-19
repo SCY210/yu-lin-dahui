@@ -19,7 +19,7 @@ export function dur(ms:number){
  return d?`${d} 天${h?` ${h} 小时`:''}`:h?`${h} 小时${mm?` ${mm} 分`:''}`:`${mm} 分钟`;
 }
 /** 五行的颜色：潮汐、吐息、九首都用 */
-export const elementColor:Record<string,string>={水:'#2f7fd6',火:'#e0532f',风:'#2fa87a',土:'#b07a2e',雷:'#c99a00'};
+export const elementColor:Record<string,string>={水:'#2f7fd6',火:'#e0532f',风:'#2fa87a',土:'#b07a2e',雷:'#c99a00',雪:'#5b9fc4'};
 const elStyle=(el:string)=>({'--el':elementColor[el]??'#6a7690'}) as CSSProperties;
 /** 首领的图：九婴活动按新灵宠的编号（public/lingchong/icons 已有图），占位灵宠只管数值；昆仑照旧 */
 export function BossFace({boss,size='ring'}:{boss:Pick<Boss,'kind'|'name'>&{id?:string};size?:'ring'|'entry'|'big'}){

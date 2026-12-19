@@ -6,10 +6,10 @@ import {z} from 'zod';
 
 export const elements=['风','水','土','火','雷'] as const;
 export type El=typeof elements[number];
-/** 灵宠的五行落到这五种：双属性取第一个，圣灵算雷 */
+/** 灵宠的五行落到这五种：双属性取第一个，雪算水，圣灵算雷 */
 export function elementOf(petElement:string|undefined):El{
  for(const c of petElement??'')if((elements as readonly string[]).includes(c))return c as El;
- return '雷';
+ return petElement==='雪'?'水':'雷';
 }
 export type TileKind='start'|'plot'|'chance'|'tax'|'vein'|'jail'|'spring'|'doom';
 export type Tile={kind:TileKind;name:string;el?:El;price?:number};

@@ -8,6 +8,7 @@ import {advancePetRaid,petRaidEdit,petRaidHit,petRaidLamp,petRaidSearch,petRaidS
 import {raidClockAt} from '../lib/domain/pet-raid-events';
 import {coopAt,coopWindows,energyNow,flakeRule,giftPerDay,flakesOf,giftOf,nextEase,thiefAt,thiefRule,thiefSpots,treeNeed,treeRule,xmasDecoy,xmasEndAt,xmasHornCoins,xmasHp,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasStages} from '../lib/domain/pet-raid-xmas';
 import {petDefense} from '../lib/domain/pet-battle-rules';
+import {readFileSync} from 'node:fs';
 import {madridDateTime} from '../lib/time-planning';
 import {changesOnlyMemberData} from '../lib/club-write-scope';
 
@@ -137,6 +138,11 @@ test('小铺定价：四只合计 1000，单关单场上限下谁也不可能两
  const total=xmasShop.reduce((n,x)=>n+(x.kind?x.price:0),0);assert.equal(total,1000);
  // 每天出手最多 120，七关打倒各 20：至少打满七天才够
  assert.ok(Math.ceil((total-7*flakeRule.down)/flakeRule.day)>=7);
+});
+
+test('极夜驯鹿是雪系，图鉴、小铺和模型文件写的一样',()=>{
+ assert.equal(petInfo('polardeer')!.element,'雪');assert.match(xmasShop.find(x=>x.kind==='polardeer')!.note!,/^雪/);
+ assert.match(readFileSync('public/lingchong/pets/polardeer.js','utf8'),/label: '极夜驯鹿', name: '红豆', element: '雪'/);
 });
 
 test('小铺：雪晶换灵蛋，每种一颗；价格对不上、雪晶不够、重复请求都不会多换；换来的灵蛋不能卖，宗主也不能单独赠送',()=>{

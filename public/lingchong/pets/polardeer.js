@@ -1,4 +1,4 @@
-/* 极夜驯鹿 · 圣诞首领战的最终首领（2026-12-19 宗主定）。属火：夜空色的毛、奶白颈毛、会发光的红鼻子，大角上挂着星星、铃铛和彩球。
+/* 极夜驯鹿 · 圣诞首领战的最终首领（2026-12-19 宗主定）。雪系：夜空色的毛、奶白颈毛、会发光的红鼻子，大角上挂着星星、铃铛和彩球。
    幼崽角还是两根小杈，身上有白点；成年大角分叉、胸前一圈铃铛；化形角更大，两角之间牵着灯串，颈后和尾上拖着极光。
    模型由 scripts/blender/xmas_pets.py 在 Blender 里建，放在 models/polardeer-<形态>.glb，由 window.LingPetGLB 读取；骨骼动作都在本文件里现算。 */
 (function () {
@@ -253,7 +253,7 @@
   }
 
   LP.polardeer = {
-    label: '极夜驯鹿', name: '红豆', element: '火',
+    label: '极夜驯鹿', name: '红豆', element: '雪',
     voice: { pitch: 420, type: 'sine' },
     egg: { shell: 0x3d3b66, spot: 0xff4a50, glow: 0xff9a8a },
     hatchLine: '叮铃——蛋壳里先亮起一点红光，然后伸出两根小角。',

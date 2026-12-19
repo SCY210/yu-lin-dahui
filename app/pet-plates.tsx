@@ -8,7 +8,7 @@ export function PlateGuide({stage,moves,studio}:{stage:FightStage;moves?:readonl
  const strike=stage==='baby'?'butt':'quake',name=stage==='baby'?'撞击':'制裁光砾';
  const active=(id:string)=>(!moves||moves.includes(id))&&!studio?.edits['arceus/'+id]?.replace;
  return <div aria-label="五方创世碑"><h4>五方创世碑</h4>
-  <p className="pet-note"><b>先机</b>　对火唤水滴，对水唤雷电，对雷唤大地，对土唤蓝天，对风唤火球。遇到可克制的对手时，在任何一方出手前定系。不占出招、不改变速度顺序，也不要求携带万象石板。每场定系一次，圣灵、全系镜像及无五行对手不会触发。</p>
+  <p className="pet-note"><b>先机</b>　对火唤水滴，对水唤雷电，对雷唤大地，对土唤蓝天，对风唤火球。遇到可克制的对手时，在任何一方出手前定系。不占出招、不改变速度顺序，也不要求携带万象石板。每场定系一次，圣灵、雪系、全系镜像及无五行对手不会触发。</p>
   {active('jade')&&<p className="pet-note"><b>万象石板</b>　召唤石碑攻击一次{!studio?.edits['arceus/jade']&&<>（伤害 ×{arceusStonePower}）</>}，防御 +40% 三回合。</p>}
   <>
    <p className="pet-note"><b>破障</b>　{active(strike)?<>唤醒后「{name}」首次命中伤害 ×{plateBurst[stageRank[stage]]}，穿过护体和白泽图减伤。失手、闪避或免伤时保留。</>:<>带上原招「{name}」才可触发。</>}</p>

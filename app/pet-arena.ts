@@ -3,7 +3,7 @@ import {arceusOpeningSince,ruleFor,type BattleHit,type Fighter,type SkillId} fro
 import {hitOutcome} from '../lib/client/pet-hit';
 
 /** 五行 → the letter the arena page (public/lingchong/arena.html) reads for a pet's move effects. */
-const elementCode:Record<string,string>={'火':'f','水':'w','雷':'t','风':'a','土':'e','圣':'h'};
+const elementCode:Record<string,string>={'火':'f','水':'w','雷':'t','风':'a','土':'e','圣':'h','雪':'s'};
 const codeOf=(pet:ArenaPet,v?:number)=>elementCode[battleElementAt(pet.kind,v,pet.practiceMyth)?.[0]??'']??'h';
 
 /** The 3D arena for two pets, each with its stage and 五行 (2026-12-13: the move effects are drawn in its colour). */

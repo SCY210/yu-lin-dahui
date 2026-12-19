@@ -2,6 +2,7 @@ import {lionStatLean,lionAttackStages,lionPowerCurve,lionLearnScale,lion,lionSki
 import {pearlEquipped,type TwinPearls,wakePearl,catchPearl,releasePearl,wakeBlocked,pearlLog,canReply,pearl,pearlAt,pearlBefore,pearlChain,pearlLow,pearlProtection,pearlSkills,type PearlMove} from './pet-pearlcat';
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon,moonEquipped,moonPhase,type MoonPhase} from './pet-moon-phase';
 import {castFeifei,feifeiEffect,feifeiPower,feifeiSince,feifeiSkills,finishWorry,isFeifeiMove,storeWorry,worryChoice,type FeifeiMove,type Worry} from './pet-feifei';
+import {castSnow,isSnowMove,snowballs,snowChoice,snowEffect,snowPower,snowSkills,type SnowMove} from './pet-snowdeer';
 import {castXiongshui,isXiongshuiMove,xiongshuiAfter,xiongshuiAttack,xiongshuiChoice,xiongshuiDefend,xiongshuiDefense,xiongshuiDodged,xiongshuiEffect,xiongshuiElementPicks,xiongshuiHealTax,xiongshuiInit,xiongshuiPin,xiongshuiPower,xiongshuiShot,xiongshuiSince,xiongshuiSkills,xiongshuiStart,xiongshuiStrike,xiongshuiTaken,xiongshuiUnload,type XiongshuiHit,type XiongshuiMove,type XiongshuiState} from './pet-xiongshui';
 import {battleRecovery,woundShare} from './pet-activity-shared';
 import {stanceSince,stanceBegin,stanceOpen,stanceStrike,stanceClose,stanceTaken,stanceBurn,leaveStanceField,stanceCounter} from './pet-stances';
@@ -349,8 +350,8 @@ export const restingUntil=(pet:{fought?:number;lastActiveFight?:number|null;raid
 /** 守家不用喘口气（2026-12-13 宗主）：出征或守家打完马上能再守，只有正在首领战或自己出招的斗法里才守不了。 */
 export const defendBusyUntil=(pet:{raidUntil?:number;battleUntil?:number})=>Math.max(pet.raidUntil??0,pet.battleUntil??0);
 
-export type Element='风'|'火'|'水'|'雷'|'土'|'圣灵';
-/** 水克火、火克风、风克土、土克雷、雷克水. */
+export type Element='风'|'火'|'水'|'雷'|'土'|'圣灵'|'雪';
+/** 水克火、火克风、风克土、土克雷、雷克水；圣灵和雪（极夜驯鹿）不克制谁，也不被谁克制. */
 /** Kept mild on purpose: luck and moves matter more than who counters whom. */
 export const elementEdge={strong:1.1,weak:0.91} as const;
 export const beats:Partial<Record<Element,Element>>={水:'火',火:'风',风:'土',土:'雷',雷:'水'};
@@ -377,7 +378,7 @@ function elementMatchup(xs:readonly Element[],ys:readonly Element[],v:number){
 export function elementSteps(a:PetKind,b:PetKind,v:number=battleRulesVersion){
  return elementMatchup(battleElementsOf(a,v),battleElementsOf(b,v),v);
 }
-type ArceusPlate=Exclude<Element,'圣灵'>;
+type ArceusPlate=Exclude<Element,'圣灵'|'雪'>;
 const arceusPlates:readonly ArceusPlate[]=['土','风','火','水','雷'];
 export const plateName:Record<ArceusPlate,string>={土:'大地石板',风:'蓝天石板',火:'火球石板',水:'水滴石板',雷:'雷电石板'};
 type Combatant=Pick<Side,'f'|'plate'|'xs'>;
@@ -411,7 +412,7 @@ export function strikeSteps(me:Combatant,foe:Combatant,id:SkillId|undefined,v:nu
  const xs=id===undefined?[]:strikeElements(me,id,v);
  return xs.length?elementMatchup(xs,combatElements(foe,v),v):0;
 }
-const canAttune=(foe:Combatant)=>!('noElement' in foe.f&&foe.f.noElement)&&elementOf(foe.f.kind)!=='圣灵';
+const canAttune=(foe:Combatant)=>!('noElement' in foe.f&&foe.f.noElement)&&!['圣灵','雪'].includes(elementOf(foe.f.kind));
 /** 出招前预览和两种结算共用；双系取双方攻防克制净值最高的石板，平手按五行顺序。 */
 export function plateFor(foe:Combatant,v:number):ArceusPlate|undefined{
  if(v<arceusPlateSince||!canAttune(foe))return;
@@ -590,7 +591,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  // 本命 Lv.1 自动单挑按 scripts/pet-xiongshui-sim.ts 调。
  fengxi:[{since:xiongshuiSince,p:[1.126,1.081,1.033]}],dafeng:[{since:xiongshuiSince,p:[0.907,0.922,1]}],xiushe:[{since:xiongshuiSince,p:[0.977,1.011,1.23]}],yayu:[{since:xiongshuiSince,p:[0.777,0.922,1.118]}],zaochi:[{since:xiongshuiSince,p:[1.43,1.111,1.09]}],jiuying:[{since:xiongshuiSince,p:[0.899,1.048,1.33]}],jinwu:[{since:xiongshuiSince,p:[0.93,1.204,1.497]}],tiangou:[{since:xiongshuiSince,p:[0.818,0.803,0.91]}],
  // 圣诞四宠（2026-12-19）：糯团、松猬对红档约五成，灵狸、驯鹿对金档约五成（scripts/pet-xiongshui-sim.ts 调）。
- snowpuff:[{since:0,p:[1.196,1.356,1.449]}],pinehog:[{since:0,p:[0.988,0.966,1.137]}],giftcoon:[{since:0,p:[1.207,1.326,1.5]}],polardeer:[{since:0,p:[0.87,1.092,1.174]}],
+ snowpuff:[{since:0,p:[1.196,1.356,1.449]}],pinehog:[{since:0,p:[0.988,0.966,1.137]}],giftcoon:[{since:0,p:[1.207,1.326,1.5]}],polardeer:[{since:0,p:[0.78,0.965,1.07]}],
  // 星穗灵鹿在 v56 加入，沿用同系珍稀的基础模板；独立存入当期强度，不改变任何旧宠系数。
  starDeer:[{since:56,p:[1.08,1.14,1.221]}],
  chaoling:[{since:chaolingSince,p:[0.93,1.12,1.3]}],
@@ -702,7 +703,7 @@ export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats
 export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number,nature?:NatureId)=>{const s=side({kind,stage,level,hp:0,max:0,defense,nature},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type PuniSealId='seal_void'|'seal_element'|'seal_energy'|'seal_life'|'seal_cycle'|'seal_eternal'|'seal_purity';
-export type SkillId=ZodiacMove|LionMove|XiongshuiMove|PearlMove|FeifeiMove|ScrollId|MythMove|'tideShake'|'reveal'|DarkMove|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
+export type SkillId=SnowMove|ZodiacMove|LionMove|XiongshuiMove|PearlMove|FeifeiMove|ScrollId|MythMove|'tideShake'|'reveal'|DarkMove|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** 玄武和熊猫共用 shell。只调整玄武，旧战报和进行中的约战仍按开战版本结算。 */
@@ -761,7 +762,7 @@ export const petSkills:Record<Exclude<PetKind,ShanhaiKind|DesignKind|ZodiacKind>
  snowpuff:[sk('basic','雪球啪','普通攻击',0),sk('veil','缩进雪堆','到下一招前受伤减半，第一回合抢先'),sk('surge','越滚越大','伤害 ×1.5，被克制也不减'),sk('mountain','糯团压顶','伤害 ×1.5，防御 +40% 三回合',4)],
  pinehog:[sk('butt','滚刺','普通攻击',0),sk('scale','松针甲','防御 +40% 三回合，回复 12% 气血'),sk('zap','彩灯漏电','伤害 ×1.5，30% 麻痹对方一回合'),sk('storm','全树亮灯','连击 3 次，每次 ×0.6',4)],
  giftcoon:[sk('claw','顺手一挠','普通攻击',0),sk('lurk','躲进口袋','60% 机会躲开对方下一次攻击，第一回合抢先'),sk('swallow','顺走','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','满载而归','伤害 ×1.7，第一回合抢先出手',4)],
- polardeer:[sk('butt','鹿角顶','普通攻击',0),sk('spark','红鼻引路','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','踏极光','伤害 ×1.6'),sk('bliss','极夜铃响','两回合受伤减半，回复 15% 气血',4)],
+ polardeer:snowSkills,
  starDeer:[sk('butt','角触','普通攻击',0),sk('jade','苔衣','防御 +40% 三回合'),sk('quake','踏星','伤害 ×1.5'),sk('bliss','穗光','两回合受伤减半，回复 15% 气血',4)],
  chaoling:[
   sk('basic','蹭蹭','普通攻击',0),
@@ -905,7 +906,7 @@ export const isArt=(id:string):id is ArtId=>Object.hasOwn(petArts,id)||crafted(i
 export const artsFor=(kind:PetKind,studio?:Studio,{v=battleRulesVersion,practiceMyth,learned}:{v?:number;practiceMyth?:boolean;learned?:readonly ArtId[]}={})=>{
  const elements=elementsOf(kind,v,practiceMyth);
  // 学习时不传 learned。仅正式烛龙可继续使用本身已学的火系秘术，仍受启用状态与携带上限限制。
- const accepts=(id:ArtId,el:Element|'通用')=>el==='通用'||elements.includes(el)||
+ const accepts=(id:ArtId,el:Element|'通用')=>el==='通用'||elements.includes(el)||el==='水'&&elements.includes('雪')||
   (kind==='zhulong'&&!practiceMyth&&v>=shanhaiWaterSince&&el==='火'&&!isScroll(id)&&learned?.includes(id));
  const base=artIds.filter(id=>(!isScroll(id)||v>=scrollSince(id))&&accepts(id,petArts[id].element));
  if(!studio)return base;
@@ -1016,7 +1017,7 @@ export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:
 /** Per-kind factor on skillGrowth.step (v22), tuned by simulation (化形 Lv.20, every kind against every other): all moves
  * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
  * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
-export const skillGrowthKind:Partial<Record<PetKind,number>>={crystallion:lionLearnScale,roselion:lionLearnScale,pearlcat:.8,darkfox:.87,fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,chaoling:1.1,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
+export const skillGrowthKind:Partial<Record<PetKind,number>>={polardeer:1.7,crystallion:lionLearnScale,roselion:lionLearnScale,pearlcat:.8,darkfox:.87,fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,chaoling:1.1,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
 export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>kind==='baize'&&v>=baizeAtlas.since?{dmg:baizeAtlas.growth,heal:0}:v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
 export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
 export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);
@@ -1189,6 +1190,7 @@ export const rebirthFor=(f:Fighter,v:number)=>healAt(ruleFor(f,'rebirth',v),1)??
 function retainedEffect(s:Skill,rule:Design,f:Pick<Fighter,'kind'|'stage'>|undefined,v:number,art?:ReturnType<typeof artPower>){
  if(isFeifeiMove(s.id))return feifeiEffect(s.id,rule.heal!==undefined);
  if(isXiongshuiMove(s.id))return xiongshuiEffect(s.id);
+ if(isSnowMove(s.id))return snowEffect(s.id);
  if(isZodiacMove(s.id))return zodiacEffect(s.id,f?.stage??'ascend');
  const fox=f&&isFeiyue(f,v);
  switch(s.id){
@@ -1284,7 +1286,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
-export type Side={zodiac?:ZodiacState;crystal?:Crystal;/** 凶水八宠（v70）：自己的状态；被封豨叠的裂甲、被修蛇上的缠身；一招之内挨打的临时记录 */xs?:XiongshuiState;xsRend?:number;xsBound?:number;xsHit?:XiongshuiHit;pearls?:TwinPearls;pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+export type Side={/** 极夜驯鹿盖在它身上的积雪（pet-snowdeer.ts） */snow?:number;zodiac?:ZodiacState;crystal?:Crystal;/** 凶水八宠（v70）：自己的状态；被封豨叠的裂甲、被修蛇上的缠身；一招之内挨打的临时记录 */xs?:XiongshuiState;xsRend?:number;xsBound?:number;xsHit?:XiongshuiHit;pearls?:TwinPearls;pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  /** 仅新版原生虎踞写入。护体结束后可等待实际出招；换宠或该招结束就清空。 */
  tiger?:'guard'|'ready';
  shookWater?:true;
@@ -1373,9 +1375,9 @@ export function side(f:Fighter,v:number,options?:{raid?:true;raidScrolls?:true;s
 }
 /** 性格 counts from this version of the rules on. */
 export const natureSince=18;
-export const damaging:Partial<Record<SkillId,number>>={...zodiacPower,...xiongshuiPower,...feifeiPower,...mythPower,...darkPower,lionClaw:1,lionWing:lion.strike,lionPounce:lion.pounce,lionBreak:lion.power,pearlTwins:pearl.twins,pearlTide:pearl.tide,tideShake:1.25,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
+export const damaging:Partial<Record<SkillId,number>>={...snowPower,...zodiacPower,...xiongshuiPower,...feifeiPower,...mythPower,...darkPower,lionClaw:1,lionWing:lion.strike,lionPounce:lion.pounce,lionBreak:lion.power,pearlTwins:pearl.twins,pearlTide:pearl.tide,tideShake:1.25,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
 /** Moves that hit more than once, and how often. */
-export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3,pearlTwins:2};
+export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3,pearlTwins:2,xdBall:snowballs};
 /** 涅槃: the share of 气血 it rises with; more from v10, where fights with the new heal-or-guard moves last longer. */
 export const rebirthShare=(v:number=battleRulesVersion)=>v>=10?0.4:0.3;
 /** Who gets back up once, ascended, and what the replay says: 赤霞灵凰 and, from 2026-12-11, 昆仑白泽. */
@@ -1406,6 +1408,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number,raid=false):Ski
  }
  if(me.mirror){const preferred=darkChoice(me,foe,ready);if(preferred)return preferred}
  if(me.xs){const preferred=xiongshuiChoice(me,foe,ready,rand);if(preferred)return preferred}
+ if(me.f.kind==='polardeer'){const preferred=snowChoice(me,foe,ready);if(preferred)return preferred}
  if(me.worry){
   const preferred=worryChoice(me,foe,ready);if(preferred)return preferred;
  }
@@ -1655,6 +1658,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    const base=(lit&&effect==='lionBreak'&&rule?.power===undefined?crystalBase(me,step):undefined)??(effect==='fullmoon'?spendMoon(me,step):undefined)??(v>=pearl.since&&effect==='pearlTide'&&pearlLow(me)?pearlAt(v).low:moveBase(effect,me.f,v)),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
    if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1)&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
    else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
+   else if(isSnowMove(effect))castSnow(me,foe,effect,mult!,step,hits,strike,rand,bodyOf(me.f),chain?.more);
    else if(me.xs&&isXiongshuiMove(effect))castXiongshui(me,foe,effect,mult,step,hits,strike);
    else if(zodiac&&isZodiacMove(effect))castZodiac(me,foe,effect,mult!,step,hits,strike,chain?.more,rule?.heal!==undefined);
    else if(v>=shanhaiCollectionSince&&isTrialKind(me.f.kind)&&me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f),chain?.more);

@@ -585,7 +585,7 @@ function Rules({rules,rare}:{rules:WorldRules;rare?:WorldStatus['rare']}){
   <table><thead><tr><th>作物</th><th>种子</th><th>成熟</th><th>用处</th></tr></thead><tbody>
    {cropIds.map(c=><tr key={c}><td>{crops[c].name}{crops[c].element?`（${crops[c].element}）`:''}</td><td>{rules.seeds[c]!==undefined?`${rules.seeds[c]} 灵兽币`:'不卖'}</td><td>{dur(crops[c].grow)}</td><td>{crops[c].affinity?`喂灵宠 亲密 +${crops[c].affinity}`:'炼丹'}</td></tr>)}</tbody></table>
   <h3>喂灵宠</h3>
-  <ul><li>走到跟着你的灵宠身边按「互动」。自己五行的果子亲密 ×{favourite}（双系看任一系，圣灵和全系都算），同心果不分五行。</li>
+  <ul><li>走到跟着你的灵宠身边按「互动」。自己五行的果子亲密 ×{favourite}（双系看任一系，雪按水算，圣灵和全系都算），同心果不分五行。</li>
    <li>每只灵宠每天最多吃 {rules.fedPerDay} 个灵田果（同心果也算），和摸摸、喂灵果、蟠桃分开计；照样受 Lv.25 的普通培养上限。</li></ul>
   <h3>炼丹房</h3>
   <ul>{pillIds.map(k=><li key={k}><b>{pills[k].name}</b>：{(Object.entries(pills[k].recipe) as [string,number][]).map(([i,n])=>`${itemName(i)} ×${n}`).join(' + ')}；每周最多 {rules.brew[k]} 颗。{pills[k].use}。</li>)}

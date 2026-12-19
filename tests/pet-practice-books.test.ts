@@ -33,7 +33,7 @@ test('九卷：正式学习、演武和战斗许可同源，改系前旧火系�
    const el=scrollElement(id);
    // 回放和当前学习各用本版属性，避免把后来新增的属性带回旧战斗。
    for(const version of [v,battleRulesVersion]){
-    assert.equal(artsFor(kind,undefined,{v:version}).includes(id),el==='通用'||elementsOf(kind,version).some(e=>e===el),kind+' '+id+' v'+version);
+    assert.equal(artsFor(kind,undefined,{v:version}).includes(id),el==='通用'||elementsOf(kind,version).some(e=>e===el||e==='雪'&&el==='水'),kind+' '+id+' v'+version);
    }
    assert.ok(!artsFor(kind,undefined,{v:nineArtsSince-1}).includes(id));
   }

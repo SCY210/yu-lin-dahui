@@ -234,7 +234,7 @@ function SkillBook({pet,learning,open,busy,balance}:Props){
      <details className="pk-guide">
       <summary><span className="pk-count">{slots?<><span>本组已学 {list.filter(id=>known.includes(id)).length}/{list.length}</span><span>共带 {heldArts}/{slots}</span></>:'成年以后才能学'}</span>{tab==='stance'?'三势说明':tab==='scroll'?'九卷说明':'配招规则'}</summary>
       <p className="pk-stance-help">{stanceHelp}</p>
-      <p>{elementOf(kind)}系和通用的可以学，成年最多带 {artSlots.adult} 个，化形最多带 {artSlots.ascend} 个，算在四个携带技能里。</p>
+      <p>{elementOf(kind)==='雪'?'水':elementOf(kind)}系和通用的可以学，成年最多带 {artSlots.adult} 个，化形最多带 {artSlots.ascend} 个，算在四个携带技能里。</p>
       <p>从学习到满级共 {fullCost} 颗{pill}。学会后在「换技能」里携带，下一场斗法或约战生效，也可先去演武免费试招。</p>
       <p>{scrollConflict}。</p>
       {tab!=='art'&&<><p>{scrollGuardHelp}</p>{tab==='scroll'&&<p>{scrollMarkHelp}</p>}</>}

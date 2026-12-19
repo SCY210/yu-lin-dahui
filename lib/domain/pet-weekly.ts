@@ -34,7 +34,7 @@ export function weeklyDates(week:number){
 const traits={
  水:{ward:'水幕',block:5,force:2,purge:2},土:{ward:'石壁',block:6,force:2,purge:1},
  风:{ward:'风障',block:3,force:3,purge:3},火:{ward:'焰盾',block:4,force:4,purge:1},
- 雷:{ward:'雷障',block:3,force:5,purge:1},圣:{ward:'灵障',block:4,force:3,purge:2},
+ 雷:{ward:'雷障',block:3,force:5,purge:1},圣:{ward:'灵障',block:4,force:3,purge:2},雪:{ward:'雪幕',block:5,force:2,purge:2},
 };
 export function trialTrait(kind:PetKind){
  const element=petInfo(kind)!.element[0] as keyof typeof traits;
