@@ -29,7 +29,7 @@ if (!unitOnly) {
     'club-presentation-ui',
     'eye-care-ui',
     'image-loading-ui', 'photo-read-api', 'photo-auth-api', 'photo-variants-runtime', 'app-select-ui', 'booking-claims-api', 'booking-claims-ui', 'audit-log-api', 'audit-log-ui',
-    'xunling-api', 'incremental-club-read', 'history-key-read', 'live-history-read', 'club-reader', 'club-writer', 'audit-archive', 'club-activity-api', 'club-entry-ui', 'deferred-render-ui',
+    'incremental-club-read', 'history-key-read', 'live-history-read', 'club-reader', 'club-writer', 'audit-archive', 'club-activity-api', 'club-entry-ui', 'deferred-render-ui',
     'winning-streak-api-ui', 'ranking-breakdown-ui', 'avatar-fire-ui',
     'score-conflict-api', 'score-conflict-ui',
     'compact-match-ui', 'points-participation-api', 'points-participation-ui', 'points-auto-start-api',

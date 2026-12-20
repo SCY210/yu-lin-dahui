@@ -183,13 +183,6 @@
       "when": 1797494400000,
       "tag": "0025_pet_world",
       "breakpoints": true
-    },
-    {
-      "idx": 26,
-      "version": "6",
-      "when": 1798243200000,
-      "tag": "0026_xunling",
-      "breakpoints": true
     }
   ]
 }
