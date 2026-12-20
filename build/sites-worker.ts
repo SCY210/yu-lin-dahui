@@ -14,6 +14,7 @@ import {runBountyReminderSweep} from '../lib/bounty-reminder-sweep';
 import {loadClubState} from '../lib/club-maintenance';
 import {hasDueRewardSchedule,executeRewardSchedules,sweepViaClubReader} from '../lib/reward-schedule-sweep';
 import {petDuelSocket} from '../lib/pet-duel-socket';
+import {xunlingApi} from '../lib/xunling/entry';
 export {PetDuelRoom} from '../lib/pet-duel-room';
 export {PetDuelLobby} from '../lib/pet-duel-lobby';
 export {LingyuanRoom} from '../lib/lingyuan-room';
@@ -56,6 +57,10 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     if (duel) return duel;
     const lingyuan = lingyuanSocket(request, env);
     if (lingyuan) return lingyuan;
+    // 《寻灵》的入口。没有设名单时一律回「还没开放」，不碰网页版的任何东西。
+    stage.name = 'xunling';
+    const xunling = await xunlingApi(request, env);
+    if (xunling) return secureResponse(xunling, request);
     stage.name = 'export';
     const exported = await operatorExport(request, env);
     if (exported) return exported;

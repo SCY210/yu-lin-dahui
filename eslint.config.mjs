@@ -18,6 +18,12 @@ const eslintConfig = defineConfig([
     ".sites-runtime/**",
     // 3D pet stage (docs/PETS.md): static page, vendored three.js r128 and plain-script models served as-is.
     "public/lingchong/**",
+    // 《寻灵》网关由灵宠仓库导出、在那边检查（lib/xunling/README.md）；这里自己写的入口 lib/xunling/entry.ts 照常检查。
+    "lib/xunling/gateway/**",
+    "lib/xunling/contracts/**",
+    "lib/xunling/live/**",
+    "lib/xunling/battle-events/**",
+    "lib/xunling/world-sync.ts",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],
