@@ -1,5 +1,5 @@
 import {petGrade,petGrades,type PetKind} from './pet-catalog';
-import {beats,edgeFactor,elementsOf,seededRandom,type Element,type FightStage} from './pet-battle-rules';
+import {counters,edgeFactor,elementsOf,seededRandom,type Element,type FightStage} from './pet-battle-rules';
 import {duelElementEdge} from './pet-duel-rules';
 import {madridDateTime} from '../time-planning';
 
@@ -108,7 +108,7 @@ export function breathOf(heads:readonly HeadElement[],alive:number):HeadElement{
 }
 /** 吐息打一只灵宠的五行倍数（和约战的克制倍数一样，按灵宠自己的属性） */
 export function breathEdge(el:Element,kind:PetKind,bv:number){
- const ys=elementsOf(kind,bv);let n=ys.reduce((n,y)=>n+(beats[el]===y?1:beats[y]===el?-1:0),0);if(ys.includes(el))n=Math.min(n,0);
+ const ys=elementsOf(kind,bv);let n=ys.reduce((n,y)=>n+(counters(el,y,bv)?1:counters(y,el,bv)?-1:0),0);if(ys.includes(el))n=Math.min(n,0);
  return edgeFactor(n,duelElementEdge);
 }
 /** 九婴长头（2026-12-15）：从 mark（最近一次斩头、长头或九婴出场）起每 every 分钟查一次，气血不满就长回一段；返回推进到 until 的结果 */

@@ -212,7 +212,7 @@ export function XmasStory({raid:r,compact}:{raid:Raid;compact?:boolean}){
    <li><b>抓小贼</b>每次开放找一次，找错的地方大家都看得见。抓到时，这一轮找过的道友都有雪晶。</li>
    <li><b>钟声</b>{t.bowNeed} 位道友各出手一次就敲响，{t.bowMinutes} 分钟内全员伤害 ×{t.bowMult}。</li>
    <li><b>礼盒</b>每天前 {giftPerDay} 次出手，打完各开一个：灵兽币、灵果、雪球、铃铛，也可能是一块煤。出手满 {xmasSock.hits} 次，圣诞袜送 {xmasSock.coins} 灵兽币。</li>
-   <li><b>小铺</b>{eggs.map(i=>`${petInfo(i.kind!)?.label} ${i.price}`).join('、')} 雪晶，每种每人一颗；还能换悟道丹、破境丹、催灵火、蟠桃这些，每样限量。极夜驯鹿是独有的雪系，和谁都不相克，会叠积雪、扔雪球、拆礼盒、开雪橇。活动结束后再开 {xmasShopDays} 天，没用完的雪晶到时作废。</li>
+   <li><b>小铺</b>{eggs.map(i=>`${petInfo(i.kind!)?.label} ${i.price}`).join('、')} 雪晶，每种每人一颗；还能换悟道丹、破境丹、催灵火、蟠桃这些，每样限量。极夜驯鹿是独有的雪系，克火也克水，怕雷，会叠积雪、扔雪球、拆礼盒、开雪橇。活动结束后再开 {xmasShopDays} 天，没用完的雪晶到时作废。</li>
   </ol>
   <p className="raid-story-note">首领的气血按上一关出手的人数定，打得太快下一关会更硬，太慢会变软。加成全部叠起来最多 ×{xmasMaxMult}。{date(r.endAt)} 结束，按功勋名次另发灵兽币，名次不发灵蛋。</p>
  </div>;

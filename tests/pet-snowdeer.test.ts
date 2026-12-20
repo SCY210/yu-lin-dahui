@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {practiceFighter,practicePet} from '../lib/client/pet-practice';
 import {petInfo,petKinds,sameElement,type PetKind} from '../lib/domain/pet-catalog';
-import {artsFor,elementFactor,fight,moveElement,movePower,movesOf,petArts,side,skillsAt,type BattleHit,type FightStage,type Side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {artsFor,elementsOf,elementSteps,fight,moveElement,plateFor,snowElementSince,strikeSteps,movePower,movesOf,petArts,side,skillsAt,type BattleHit,type FightStage,type Side,type SkillId} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {battleRulesVersion as v} from '../lib/domain/pet-battle-rules';
 import {castSnow,isSnowMove,snow,snowChoice,snowHint,snowStatus,type SnowMove} from '../lib/domain/pet-snowdeer';
@@ -15,11 +15,28 @@ function cast(id:SnowMove,me:Side,foe:Side,roll=0,hit:(m:number)=>BattleHit=m=>o
  const step:{note?:string;heal?:number}={},hits:BattleHit[]=[];castSnow(me,foe,id,1,step,hits,hit,()=>roll,1000);return {step,hits};
 }
 
-test('雪系只有极夜驯鹿：和谁都不相克，能学水系和通用秘术，灵蛋按水系喂',()=>{
+test('雪系只有极夜驯鹿：能学水系和通用秘术，灵蛋按水系喂',()=>{
  assert.equal(petInfo('polardeer')!.element,'雪');assert.deepEqual(petKinds.filter(k=>petInfo(k)!.element.includes('雪')),['polardeer']);
- for(const k of petKinds){assert.equal(elementFactor('polardeer',k,v),1,k);assert.equal(elementFactor(k,'polardeer',v),1,k)}
  const arts=artsFor('polardeer').map(id=>petArts[id as 'xuanbing'].element);assert.ok(arts.includes('水')&&arts.includes('通用'));assert.ok(arts.every(e=>e==='水'||e==='通用'));
  assert.ok(sameElement('snowpuff','polardeer'));assert.ok(!sameElement('fire','polardeer'));
+});
+
+test('雪系克制跟水走，还克水：克火、克水，被雷克；第 77 版和谁都不相克（2026-12-20 宗主）',()=>{
+ const both=(k:PetKind,bv:number)=>[elementSteps('polardeer',k,bv),elementSteps(k,'polardeer',bv)];
+ for(const k of petKinds){
+  const els=elementsOf(k,v),n=both(k,v);
+  assert.deepEqual(both(k,snowElementSince-1),k==='arceus'?both(k,77):[0,0],k);
+  if(els.length===1&&k!=='arceus')assert.deepEqual(n,els[0]==='火'||els[0]==='水'?[1,-1]:els[0]==='雷'?[-1,1]:[0,0],k);
+ }
+ assert.deepEqual(both('axolotl',v),[0,1],'水雷：打它抵消，它用雷打过来算克制');
+ const me=side(deer(),v),at=(k:PetKind)=>side(other(k),v);
+ for(const id of ['xdBall','xdGift','xdSleigh'] as const){assert.equal(strikeSteps(me,at('fire'),id,v),1);assert.equal(strikeSteps(me,at('water'),id,v),1);assert.equal(strikeSteps(me,at('dragon'),id,v),-1);assert.equal(strikeSteps(me,at('qilin'),id,v),0);assert.equal(strikeSteps(me,at('water'),id,77),0)}
+ assert.equal(strikeSteps(me,at('water'),'xdHorn',v),0,'普通攻击没有属性');
+ assert.equal(strikeSteps(me,at('water'),'xuanbing',v),0,'水系秘术按水算，不克水');
+});
+
+test('阿尔宙斯遇到雪系唤雷电石板；第 77 版不定石板',()=>{
+ const me=side(deer(),v);assert.equal(plateFor(me,v),'雷');assert.equal(plateFor(me,77),undefined);
 });
 
 test('四招逐阶解锁，都是雪系的圣诞招式，没有火系',()=>{

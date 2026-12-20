@@ -1,6 +1,7 @@
 import type {BattleHit,Side,Skill,SkillId} from './pet-battle-rules';
 
-/** 极夜驯鹿（2026-12-19 宗主：换成雪，特殊属性，来点圣诞特殊技能）。雪系只有它一只：斗法里不克制谁，也不被谁克制；
+/** 极夜驯鹿（2026-12-19 宗主：换成雪，特殊属性，来点圣诞特殊技能）。雪系只有它一只：克制跟水走（克火、被雷克），另外还克水
+ * （v78，2026-12-20 宗主，pet-battle-rules.ts counters；之前和谁都不相克）；
  * 养成按水系算（灵蛋、灵果、秘术，见 pet-catalog.ts petElementsOf、pet-battle-rules.ts artsFor）。
  * 它的招式给对手叠积雪，积雪越厚它打得越疼，叠满以后用「平安夜雪橇」引爆。积雪记在挨打的灵宠身上，只管这一场，换宠不清。 */
 export const snow={max:3,/** 每层积雪让它的本命招式多打几成 */per:.1,/** 雪橇引爆时每层多打几成（不再另算上面那一份） */blast:.2,/** 叠满时雪橇冰封一回合的机会 */freeze:.5,/** 礼盒里的热可可回多少气血 */cocoa:.15} as const;

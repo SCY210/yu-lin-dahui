@@ -41,7 +41,9 @@ export const bossShare={since:76,ratio:.25} as const;
 /** 首领破防上限（v77，2026-12-16 宗主）：无视防御的招（神雷、雷击、激光、调校的无视防御、白泽图、大风掀天）打首领，最多无视一半防御，
  * 首领至少留着 keep 的防御（裂甲、加防这些照算）。pet-duel-rules.ts bossDefenseFloor。 */
 export const bossPierce={since:77,keep:.5} as const;
-export const battleRulesVersion=Math.max(bossPierce.since,bossShare.since,zodiacSince,fieldSince,lion.since,lionDualSince,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
+/** 雪系入环（v78，2026-12-20 宗主）：雪的克制跟水走（克火、被雷克），另外还克水。第 77 版及以前雪和谁都不相克。 */
+export const snowElementSince=78;
+export const battleRulesVersion=Math.max(snowElementSince,bossPierce.since,bossShare.since,zodiacSince,fieldSince,lion.since,lionDualSince,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -64,7 +66,8 @@ v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响�
  * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。
  * v46 宗主调整的技能与自制秘术以开战快照结算。
  * v47 基础失手率从 7% 降至 4%。v48 阿尔宙斯唤醒五方石板，旧战报保留旧属性和技能。v49 玩家白泽重新受五行克制减伤。
- * v50 阿尔宙斯开场采用全系，自我再生基础回气 30% 并暂时提高攻击。v51 统一普通 PvP 先手，雷纹白虎的基础速度由 10.8 调到 10.3。 */
+ * v50 阿尔宙斯开场采用全系，自我再生基础回气 30% 并暂时提高攻击。v51 统一普通 PvP 先手，雷纹白虎的基础速度由 10.8 调到 10.3。
+ * v78 雪系入环：克火、克水，被雷克（snowElementSince）。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -351,10 +354,12 @@ export const restingUntil=(pet:{fought?:number;lastActiveFight?:number|null;raid
 export const defendBusyUntil=(pet:{raidUntil?:number;battleUntil?:number})=>Math.max(pet.raidUntil??0,pet.battleUntil??0);
 
 export type Element='风'|'火'|'水'|'雷'|'土'|'圣灵'|'雪';
-/** 水克火、火克风、风克土、土克雷、雷克水；圣灵和雪（极夜驯鹿）不克制谁，也不被谁克制. */
 /** Kept mild on purpose: luck and moves matter more than who counters whom. */
 export const elementEdge={strong:1.1,weak:0.91} as const;
-export const beats:Partial<Record<Element,Element>>={水:'火',火:'风',风:'土',土:'雷',雷:'水'};
+/** 水克火、火克风、风克土、土克雷、雷克水；圣灵不克制谁，也不被谁克制。雪（极夜驯鹿）不在这条环里，见 counters。 */
+const beats:Partial<Record<Element,Element>>={水:'火',火:'风',风:'土',土:'雷',雷:'水'};
+/** a 克不克 b。雪从 v78 起克火、克水，被雷克。 */
+export const counters=(a:Element,b:Element,v:number)=>beats[a]===b||v>=snowElementSince&&(a==='雪'?b==='火'||b==='水':a==='雷'&&b==='雪');
 /** A kind's element as shown: one character, or two for a 双系 kind (樱冠六角 is 水雷). */
 export const elementOf=(kind:PetKind,v:number=battleRulesVersion,practiceMyth=false)=>(battleElementAt(kind,v,practiceMyth)??'土') as Element;
 /** 双系 (v11, 2026-12-11 宗主: 六角是水雷系): the elements a kind fights with under rules `v`; before v11 only the first. */
@@ -373,7 +378,7 @@ export function battleElementLabel(kind:PetKind,v:number=battleRulesVersion,prac
 }
 const battleElementsOf=(kind:PetKind,v:number,practiceMyth=false):readonly Element[]=>kind==='arceus'&&v>=arceusAllElementsSince?arceusPlates:elementsOf(kind,v,practiceMyth);
 function elementMatchup(xs:readonly Element[],ys:readonly Element[],v:number){
- return Math.max(...xs.map(x=>{const n=ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0);return v>=sameElementSince&&ys.includes(x)?Math.min(n,0):n}));
+ return Math.max(...xs.map(x=>{const n=ys.reduce((n,y)=>n+(counters(x,y,v)?1:counters(y,x,v)?-1:0),0);return v>=sameElementSince&&ys.includes(x)?Math.min(n,0):n}));
 }
 export function elementSteps(a:PetKind,b:PetKind,v:number=battleRulesVersion){
  return elementMatchup(battleElementsOf(a,v),battleElementsOf(b,v),v);
@@ -412,13 +417,13 @@ export function strikeSteps(me:Combatant,foe:Combatant,id:SkillId|undefined,v:nu
  const xs=id===undefined?[]:strikeElements(me,id,v);
  return xs.length?elementMatchup(xs,combatElements(foe,v),v):0;
 }
-const canAttune=(foe:Combatant)=>!('noElement' in foe.f&&foe.f.noElement)&&!['圣灵','雪'].includes(elementOf(foe.f.kind));
+const canAttune=(foe:Combatant,v:number)=>!('noElement' in foe.f&&foe.f.noElement)&&!(v>=snowElementSince?['圣灵']:['圣灵','雪']).includes(elementOf(foe.f.kind));
 /** 出招前预览和两种结算共用；双系取双方攻防克制净值最高的石板，平手按五行顺序。 */
 export function plateFor(foe:Combatant,v:number):ArceusPlate|undefined{
- if(v<arceusPlateSince||!canAttune(foe))return;
+ if(v<arceusPlateSince||!canAttune(foe,v))return;
  const against=combatElements(foe,v);
  if(against.length===arceusPlates.length)return; // 全系镜像没有可克制的单一石板
- if(against.length===1)return arceusPlates.find(e=>beats[e]===against[0]);
+ if(against.length===1)return arceusPlates.find(e=>counters(e,against[0],v));
  let best=-Infinity,plate:ArceusPlate='土';
  for(const e of arceusPlates){
   const score=elementMatchup([e],against,v)-elementMatchup(against,[e],v);
@@ -455,7 +460,7 @@ export const plateWard={threshold:1.8,factor:[.87,.82,.75]} as const;
 /** 仅对当前石板克制的对手生效；逐击判定，不叠层。看原始相克关系，不因白泽无视五行减伤而失效。 */
 export function guardWithPlate(defender:Side,attacker:Side,mult:number,opts:StrikeOptions,v:number){
  return v>=arceusPlateSince&&!!defender.plate&&defender.f.kind==='arceus'&&(!!opts.atlas||mult>=plateWard.threshold)
-  &&canAttune(attacker)&&battleElementSteps(defender,attacker,v)>0;
+  &&canAttune(attacker,v)&&battleElementSteps(defender,attacker,v)>0;
 }
 export function finishJudgment(me:Side,id:SkillId,step:{name?:string;hits?:BattleHit[];plate?:ArceusPlate},v:number){
  if(v<arceusPlateSince||!me.plate||me.f.kind!=='arceus')return;
@@ -1446,7 +1451,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number,raid=false):Ski
   const hit=ready.filter(power).sort((a,b)=>power(b)!-power(a)!)[0];if(hit)return hit;
  }
  if(v>=arceusPlateSince&&me.f.kind==='arceus'){
-  const wanted=v<arceusOpeningSince&&!me.plate&&(v>=arceusAllElementsSince?plateFor(foe,v)!==undefined:canAttune(foe))?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
+  const wanted=v<arceusOpeningSince&&!me.plate&&(v>=arceusAllElementsSince?plateFor(foe,v)!==undefined:canAttune(foe,v))?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
   const move=wanted&&ready.find(s=>s.id===wanted&&!ruleFor(me.f,s.id,v)?.replace);
   if(move)return move;
  }
