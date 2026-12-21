@@ -17,7 +17,7 @@ import { usernameRule } from '../../../lib/username-format';
 import { pushEndpoint } from '../../../lib/push-contract';
 import { removePushSubscription } from '../../../lib/push-subscriptions';
 import { handoffTicketMs, handoffTicket } from '../../../lib/site-handoff';
-import { siteEnv } from '../../../lib/site-mode-server';
+import { siteEnv } from '../../../lib/site-env';
 import { siteInfoFrom } from '../../../lib/site-mode';
 export const dynamic = 'force-dynamic';
 const password = z.string().min(12).max(128);
