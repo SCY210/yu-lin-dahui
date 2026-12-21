@@ -73,3 +73,5 @@ html[data-pet-landscape] .club-garden :is(.pet-guide-entry,.pet-guide-title){pad
  html.xmas .shell.app-compact .home-heading .wuxia-greeting-line{font-size:clamp(20px,7vw,25px)}
  html.xmas .shell.app-compact .xmas-tree{width:168px}
 }
+/* 灵宠园站顶栏的「退出」比切换按钮轻一点。 */
+.club-header .club-switch.site-sign-out{background:transparent;color:#315f51;border-color:#315f5166;box-shadow:none}

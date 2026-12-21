@@ -15,9 +15,14 @@ function client(ns:ReaderBinding){
 
 async function viaReader<T>(call:(reader:ReturnType<typeof client>)=>Promise<T>):Promise<T|null>{
  const ns=(env as Cloudflare.Env).CLUB_READER;
- if(!ns)return null;
+ // 灵宠园站借用羽林大会的读写对象，自己绝不直接写库，免得出现第二个写入方（docs/GARDEN_SITE.md）。
+ const borrowed=(env as {YULIN_APP_MODE?:string}).YULIN_APP_MODE==='garden';
+ if(!ns){if(borrowed)throw new Error('Club reader binding missing on garden site');return null}
  try{return await call(client(ns))}
- catch{console.warn('Club reader unavailable; handling request in Worker');return null}
+ catch(error){
+  if(borrowed)throw error;
+  console.warn('Club reader unavailable; handling request in Worker');return null;
+ }
 }
 
 export function readViaClubReader(kind:ClubReadKind,req:Request,user:AppUser){

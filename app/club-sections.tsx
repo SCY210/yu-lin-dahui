@@ -1,5 +1,6 @@
 'use client';
 import {PawPrint} from 'lucide-react';
+import {useState} from 'react';
 import type {ClubNavigation} from '../lib/client/club-navigation';
 import './club-sections.css';
 
@@ -10,10 +11,12 @@ function Shuttle(){
 }
 
 /** 只显示去向。约场放在顶栏第二行、宗主徽章旁边（2026-12-15 宗主），灵宠园放在顶栏第一行。宝阁属于约场。 */
-export default function ClubSectionButton({navigation,garden,notice}:{navigation:ClubNavigation|null;garden:boolean;notice:boolean}){
+/** away：灵宠园已搬到灵宠园站，点了直接带着登录过去（docs/GARDEN_SITE.md）。 */
+export default function ClubSectionButton({navigation,garden,notice,away}:{navigation:ClubNavigation|null;garden:boolean;notice:boolean;away?:()=>void}){
  const label=garden?'切回约场':'切到灵宠园';
- return <button type="button" className="club-switch" data-to={garden?'court':'pets'} disabled={!navigation}
-  title={label+'，并记住此账号在这台设备上的选择'} onClick={()=>navigation?.switchSection()}>
+ const [going,setGoing]=useState(false);
+ return <button type="button" className="club-switch" data-to={garden?'court':'pets'} disabled={away?going:!navigation}
+  title={away?'前往灵宠园，不用再次登录':label+'，并记住此账号在这台设备上的选择'} onClick={()=>{if(away){setGoing(true);away();return}navigation?.switchSection()}}>
   {garden?<Shuttle/>:<PawPrint size={17} aria-hidden="true"/>}
   {/* 约场按钮在顶栏第二行，字短一点：「灵宠园」；读屏仍念「切到灵宠园」。 */}
   <span aria-hidden={!garden||undefined}>{garden?label:'灵宠园'}</span>{!garden&&<span className="sr-only">{label}</span>}
@@ -22,3 +25,10 @@ export default function ClubSectionButton({navigation,garden,notice}:{navigation
  </button>;
 }
 
+/** 灵宠园站（竖屏《寻灵》）顶栏：回羽林大会（带着登录过去）和退出本站登录。两站的登录各自独立（docs/GARDEN_SITE.md）。 */
+export function SiteSwitchButton({label,onGo,onSignOut}:{label:string;onGo?:()=>void;onSignOut:()=>void}){
+ const [going,setGoing]=useState(false);
+ return <>{onGo&&<button type="button" className="club-switch" data-to="court" disabled={going} title={'前往'+label+'，不用再次登录'}
+  onClick={()=>{setGoing(true);onGo()}}><Shuttle/><span>{label}</span></button>}
+  <button type="button" className="club-switch site-sign-out" title="退出寻灵的登录，不影响羽林大会" onClick={onSignOut}><span>退出</span></button></>;
+}

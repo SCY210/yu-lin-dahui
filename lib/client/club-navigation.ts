@@ -81,6 +81,9 @@ const sectionKey=(owner:string)=>'yulin-start-section:'+owner;
 function deviceSections(){try{return typeof localStorage==='undefined'?null:localStorage}catch{return null}}
 
 /** Only route IDs and opaque dialog IDs enter browser history. Form data stays in components. */
+/** club：普通羽林大会；garden：灵宠园站，没有约场首页，首页一律落到灵宠园；
+ * away：羽林大会，但灵宠园搬到了另一个站——不再按「上次停在灵宠园」把人直接带进灵宠园（docs/GARDEN_SITE.md）。 */
+export type NavigationMode='club'|'garden'|'away';
 export class ClubNavigation {
  private frames:Frame[]=[];
  private index=0;
@@ -94,7 +97,7 @@ export class ClubNavigation {
  private afterMove:(()=>void)|null=null;
  private generation=0;
  private session:string;
- constructor(private port:NavigationPort,private owner:string,private initialSession:string,private sectionStore:SectionStore|null=deviceSections()){
+ constructor(private port:NavigationPort,private owner:string,private initialSession:string,private sectionStore:SectionStore|null=deviceSections(),private mode:NavigationMode='club'){
   this.session=initialSession;
   const previous=markerOf(port.state()),url=new URL(port.href());
   const foreign=!!previous&&previous.owner!==owner;
@@ -102,13 +105,16 @@ export class ClubNavigation {
   // 只在第一次进入无参数根地址时读取；通知、分享、活动、费用和登录回跳始终按原链接。
   // 上一账号的旧历史只可回到本账号自己的起始页，绝不继承之前的活动编号或表单。
   if(owner&&(foreign||url.pathname==='/'&&!url.search&&!url.hash)){
-   try{if(sectionStore?.getItem(sectionKey(owner))==='pets')route=normalizeRoute({page:'pets'})}catch{/* 隐私模式默认约场 */}
+   try{if(mode==='club'&&sectionStore?.getItem(sectionKey(owner))==='pets')route=normalizeRoute({page:'pets'})}catch{/* 隐私模式默认约场 */}
   }
+  route=this.fit(route);
   const own=previous?.owner===owner,source=own&&route.page==='social'&&route.playerId?sourceOf(previous?.profileSource):undefined,ranking=own?rankingOf(previous?.ranking):undefined;
   this.frames=[{route,dialog:null,scrollY:safeScroll(port.scrollY()),...(source?{profileSource:source}:{}),...(ranking?{ranking}:{})}];
   this.write(false);
  }
  get route(){return this.frames[this.index].route}
+ /** 灵宠园站没有约场首页。 */
+ private fit(route:ClubRoute){return this.mode==='garden'&&route.page==='home'?normalizeRoute({page:'pets'}):route}
  /** 只有主动点击切换按钮才改偏好。系统返回、活动、宝阁、重新登录都不写入。宝阁属于约场。 */
  switchSection(){
   if(this.moving||this.frames[this.index].dialog)return;
@@ -165,7 +171,7 @@ export class ClubNavigation {
  }
  navigate(value:Partial<ClubRoute>){
   if(this.moving){this.afterMove=()=>this.navigate(value);return}
-  const route=normalizeRoute({...homeRoute,...value});
+  const route=this.fit(normalizeRoute({...homeRoute,...value}));
   if(sameRoute(route,this.route))return;
   this.closeCurrentDialog();
   this.push({route,dialog:null,scrollY:0});this.port.scrollTo(0);
@@ -178,11 +184,11 @@ export class ClubNavigation {
  }
  replaceRoute(value:Partial<ClubRoute>){
   if(this.moving){this.afterMove=()=>this.replaceRoute(value);return}
-  this.direction='forward';this.closeCurrentDialog();this.frames[this.index]={route:normalizeRoute({...homeRoute,...value}),dialog:null,scrollY:0};this.write(false);this.emit();this.port.scrollTo(0);
+  this.direction='forward';this.closeCurrentDialog();this.frames[this.index]={route:this.fit(normalizeRoute({...homeRoute,...value})),dialog:null,scrollY:0};this.write(false);this.emit();this.port.scrollTo(0);
  }
  backTo(value:Partial<ClubRoute>){
   if(this.moving){this.afterMove=()=>this.backTo(value);return}
-  const route=normalizeRoute({...homeRoute,...value});
+  const route=this.fit(normalizeRoute({...homeRoute,...value}));
   for(let i=this.index-1;i>=0;i--)if(!this.frames[i].dialog&&sameRoute(this.frames[i].route,route)){this.move(i-this.index);return}
   // Directly opened details have no list entry to return to. Replace them with their list.
   this.replaceRoute(route);this.direction='back';

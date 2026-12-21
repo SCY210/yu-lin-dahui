@@ -22,7 +22,8 @@ export {ClubReader} from '../lib/club-reader-object';
 
 export default {
   async scheduled(controller:ScheduledController,env:Cloudflare.Env,ctx:ExecutionContext){
-    if(!env.DB||env.YULIN_HOSTING_PROVIDER!=='cloudflare'||env.YULIN_RELEASE_CHANNEL!=='private')return;
+    // 灵宠园站不跑定时任务：发奖、提醒和灵宠结算只由羽林大会跑一份（docs/GARDEN_SITE.md）。
+    if(!env.DB||env.YULIN_HOSTING_PROVIDER!=='cloudflare'||env.YULIN_RELEASE_CHANNEL!=='private'||(env as {YULIN_APP_MODE?:string}).YULIN_APP_MODE==='garden')return;
     // Each job runs even if another fails; reminders queued here are delivered without waiting for a visit. Coins and
     // fee reminders run on the hourly trigger; bounty notices on every ten-minute tick (wrangler.cloudflare.json).
     const db=env.DB,now=Date.now(),hourly=controller.cron==='0 * * * *';

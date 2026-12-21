@@ -7,7 +7,7 @@ import Disclosure from './disclosure';
 import {listenForSessionChanges,notifySessionChange} from '../lib/client/session-sync';
 import {readActionResponse} from '../lib/client/api-response';
 import {isNewUsername,usernamePattern,usernameRule} from '../lib/username-format';
-export default function AuthPanel({binding=false,onBound}:{binding?:boolean;onBound?:()=>void}){
+export default function AuthPanel({binding=false,onBound,garden=false}:{binding?:boolean;onBound?:()=>void;garden?:boolean}){
  const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[confirmation,setConfirmation]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const sessionInvalidated=useRef(false);
  useEffect(()=>{
@@ -24,8 +24,8 @@ export default function AuthPanel({binding=false,onBound}:{binding?:boolean;onBo
  }catch(e){if(!sessionInvalidated.current)setError((e as Error).message)}finally{if(!sessionInvalidated.current)setBusy(false)}}
  return <div className={binding?'auth-bind':'auth-card'}>
  {!binding&&<div className="auth-decoration" aria-hidden="true"><img src="/shuttlecock.webp" width={512} height={470} alt=""/></div>}
- <h1>{binding?'开通账号登录':'登录羽林大会'}</h1>
- <p className="muted">{binding?'设置自己的账号和密码，保留现有副宗主权限、球友档案和比赛记录。':'使用宗主、副宗主或长老为你创建的账号和密码。'}</p>
+ <h1>{binding?'开通账号登录':garden?'登录寻灵':'登录羽林大会'}</h1>
+ <p className="muted">{binding?'设置自己的账号和密码，保留现有副宗主权限、球友档案和比赛记录。':garden?'使用羽林大会的账号和密码，灵宠、灵兽币和羽林大会互通。':'使用宗主、副宗主或长老为你创建的账号和密码。'}</p>
  <form onSubmit={submit}><div className="form-fields">
  <label>账号<input required minLength={binding?2:1} maxLength={binding?32:254} pattern={binding?usernamePattern:undefined} title={binding?usernameRule:undefined} value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false}/>{binding&&<small>2–32位中文、英文字母或数字；英文不区分大小写，简体和繁体算同一个账号。</small>}</label>
  <label>{binding?'设置密码':'密码'}<input type="password" required minLength={binding?12:1} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={binding?'new-password':'current-password'}/>{binding&&<small>至少12位，可以使用一段容易记住的密码短语。</small>}</label>
