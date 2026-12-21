@@ -35,7 +35,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
  return <>
   <div className="pet-book-pages" role="group" aria-label="图鉴分册">{pages.map((title,i)=>
    <button key={title} type="button" aria-pressed={page===i} onClick={()=>setPage(i)}>{title}</button>)}</div>
-  <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从商店的山海灵蛋获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
+  <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从灵蛋召唤获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
   <RarityNote/>
   <SpeedHelp/>
   <div className="pet-book-list">
@@ -49,7 +49,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}<RarityBadge kind={c.id}/></b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':ownerEgg(c.id)?'宗主赠送灵蛋':isDesignKind(c.id)?'宝阁异兽灵蛋':isXiongshui(c.id)?'凶水首领战奖励':isXmasPet(c.id)?'圣诞首领战 · 雪晶兑换':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}<RarityBadge kind={c.id}/></b><small>{c.element} · {page===2?shanhaiOn?'试用／可从灵蛋召唤获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':ownerEgg(c.id)?'宗主赠送灵蛋':isDesignKind(c.id)?'灵蛋召唤':isXiongshui(c.id)?'凶水首领战奖励':isXmasPet(c.id)?'圣诞首领战 · 雪晶兑换':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>
@@ -58,8 +58,8 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
 }
 
 function sharedModel(kind:BattleKind,stage:Form){
- if(kind==='emberhorse')return '十二辰灵兽 · 可从宝阁的生肖灵蛋获得。';
- if(isZodiacKind(kind))return stage==='adult'?'成年与幼崽同源，身形与四肢比例不同。':'十二辰灵兽 · 可从宝阁的生肖灵蛋获得。';
+ if(kind==='emberhorse')return '十二辰灵兽 · 可从灵蛋召唤获得。';
+ if(isZodiacKind(kind))return stage==='adult'?'成年与幼崽同源，身形与四肢比例不同。':'十二辰灵兽 · 可从灵蛋召唤获得。';
  if(kind==='arceus')return '幼崽是悬空碑心，成年显出石甲与双手，化形时五块符碑环绕。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
  if(kind==='chaoling')return '走路时爱心会变成小挂坠，坐下后再抱回怀里。';
@@ -76,7 +76,7 @@ function sharedModel(kind:BattleKind,stage:Form){
  if(kind==='darkfox')return '仅宗主可赠予灵蛋。可在演武场试用，化形后习得九尾折影。';
  if(kind==='starDeer')return '三个阶段保留同一只鹿的原形，随成长逐步变大。';
  if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
- if(isDesignKind(kind)&&isMyth(kind))return '宝阁异兽灵蛋可开出，宗主也能赠予灵蛋。被动「'+mythTraits[kind].name+'」：'+mythTraits[kind].effect;
+ if(isDesignKind(kind)&&isMyth(kind))return '灵蛋召唤可召出，宗主也能赠予灵蛋。被动「'+mythTraits[kind].name+'」：'+mythTraits[kind].effect;
 }
 
 /** 只接受名录种类和阶段。没有玩家数据、照顾队列、练习次数或升阶入口。 */
@@ -128,7 +128,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':zodiac?'十二辰灵兽 · 生肖灵蛋':isDesignKind(kind)?'异兽灵宠 · 宝阁异兽灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':isXmasPet(kind)?'限定灵宠 · 圣诞首领战雪晶兑换':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 灵蛋召唤可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':zodiac?'十二辰灵兽 · 灵蛋召唤':isDesignKind(kind)?'异兽灵宠 · 灵蛋召唤':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':isXmasPet(kind)?'限定灵宠 · 圣诞首领战雪晶兑换':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" style={isCrystalLion(kind)||kind==='pearlcat'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={kind==='emberhorse'?source+'&horse=20261216fire1':source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}

@@ -10,13 +10,15 @@ import type {FieldView} from '../lib/domain/pet-field-settings';
 import {FieldList} from './pet-field';
 import {botRefreshMs,botTierInfo,defaultBotRewards,type BotRewards} from '../lib/domain/pet-bot-tiers';
 import {petPlayNotice} from './pet-play-notice';
+import {summonRules,type SummonFacts} from '../lib/client/pet-summon-text';
 import './new-feature-tour.css';
 
-/** 新玩法教程 (docs/PET_CUP.md, docs/PET_BOTS.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
+/** 新玩法教程 (docs/PET_SUMMON.md, docs/PET_CUP.md, docs/PET_BOTS.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
  * shown once as the popup while a 大赛 is on), then two on 斗法人机 (2026-12-15), three on 斗法场地 and the older four on 约战 by matching and on 悟道丹,
  * 技能等级 and 秘术, and last one on the five new pets of 2026-12-15 (only when read again from the button),
  * and one on 灵兽世界 (2026-12-16, docs/PET_WORLD.md; the world has its own three-page intro on first entry),
  * and last one on 打球与灵宠分开 (2026-12-18, docs/PETS.md; the 灵宠园 also shows it once as a notice, app/pet-play-notice.tsx).
+ * 灵蛋召唤 (2026-12-21) comes first: the popup now shows only its two pages, and the 灵宠园 button reads it before the rest.
  * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
 
@@ -67,9 +69,18 @@ const cupPages=():Page[]=>[
   '开打后每 5 回合换一块场地（不会是禁掉的）；一招限时 15 秒，离开房间不算认输，会自动出招。',
   '先赢 3 局的晋级，决赛也是 BO5。所有人都能观战。']},
 ];
+/** 灵蛋召唤（2026-12-21，docs/PET_SUMMON.md）：首次弹出只讲这两页。 */
+const summonPages=(s:SummonFacts):Page[]=>[
+ {seal:'召',title:'灵蛋召唤：新灵蛋只从这里来',lead:'商店里的灵蛋全部停售，换成照《寻灵》做的召唤台：所有能召的灵宠在同一个池子里。',items:[
+  '灵宠园 →「商店」→「灵蛋」→「进入召唤台」，所有人都能用。',
+  `召唤一次 ${s.price} 灵兽币，十连 ${s.price*s.ten}，十连至少一颗 SR 以上。连续 ${s.pity-1} 次没出 SSR 或 SP，第 ${s.pity} 次必出。`,
+  '按下召唤以后，灵种升进月环；按住划过镜中的星点连成星宿（轻点一下自动连完），月门的光停在这次最高的稀有度：蓝 R、紫 SR、金 SSR、红 SP。',
+  '召出来的是灵蛋，直接进仓库，孵化规则不变；手里的旧蛋照常孵化、出售。']},
+ {seal:'规',title:'召唤规则',lead:'召唤台右上「规则」和「概率公示」随时能看。',items:summonRules(s).slice(1)},
+];
 /** 五只新灵宠（2026-12-15，docs/PET_NEW_BEASTS.md）：从灵宠园按钮再看时排在最后。 */
 const beastPages=():Page[]=>[
- {seal:'兽',title:'五只新灵宠：异兽灵蛋',lead:'山海经里的五只异兽加入图鉴，五行各一只。宝阁「异兽灵蛋」能开出来，夔牛最稀有；宗主也能赠送灵蛋。每只有自己的被动计数，四招围着它转。',items:
+ {seal:'兽',title:'五只新灵宠：异兽灵蛋',lead:'山海经里的五只异兽加入图鉴，五行各一只。灵蛋召唤里能召出来，夔牛最稀有（SP）；宗主也能赠送灵蛋。每只有自己的被动计数，四招围着它转。',items:
   designBeasts.map(b=>`${b.label}（${b.element}）·「${mythTraits[b.id].name}」：${mythTraits[b.id].effect.split('。')[0]}。`).concat('图鉴「限定预览」能看三阶造型；斗法里出招按钮会提示这一招对计数的影响。')},
 ];
 const pages=(w:TourWisdom):Page[]=>[
@@ -102,9 +113,9 @@ const worldPages=():Page[]=>[
 ];
 // 打球与灵宠分开（2026-12-18，docs/PETS.md）：从按钮再看时排在最后；第一次进灵宠园另有一条通知（app/pet-play-notice.tsx）
 const playPages=():Page[]=>[{seal:'分',title:petPlayNotice.title,lead:petPlayNotice.lead,items:[...petPlayNotice.items]}];
-function Tour({wisdom,fields,bots,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
- // 首次弹出只讲灵宠大赛；从按钮再看时接着场地和以前的约战、技能教程
- const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom),...beastPages(),...worldPages(),...playPages()],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
+function Tour({wisdom,fields,bots,summon,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards;summon?:SummonFacts;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
+ // 首次弹出只讲灵蛋召唤；从按钮再看时接着灵宠大赛、场地和以前的约战、技能教程
+ const mine=summon?summonPages(summon):[],list=notice?mine:[...mine,...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom),...beastPages(),...worldPages(),...playPages()],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>
@@ -119,7 +130,7 @@ function Tour({wisdom,fields,bots,onClose,onOpen,notice}:{wisdom:TourWisdom;fiel
   <div className="nf-actions">
    {at>0&&<button type="button" className="ghost" onClick={()=>setAt(at-1)}>上一步</button>}
    {!last&&<button type="button" className="primary" onClick={()=>setAt(at+1)}>下一步</button>}
-   {last&&onOpen&&<button type="button" className="primary" onClick={()=>{onClose();onOpen()}}>{notice?'去大赛页':'去灵宠园'}</button>}
+   {last&&onOpen&&<button type="button" className="primary" onClick={()=>{onClose();onOpen()}}>{notice?'去召唤':'去灵宠园'}</button>}
    {last&&<button type="button" className={onOpen?'ghost':'primary'} onClick={onClose}>知道了</button>}
    {!last&&<button type="button" className="nf-skip" onClick={onClose}>跳过</button>}
   </div>
@@ -127,17 +138,18 @@ function Tour({wisdom,fields,bots,onClose,onOpen,notice}:{wisdom:TourWisdom;fiel
 }
 
 /** Shown once per account on this device when the member visits the game (waits while another popup is open). */
-export default function TourPopup({accountId,wisdom,fields,blocked,onOpen}:{accountId:string;wisdom:TourWisdom;fields?:FieldView;blocked:boolean;onOpen?:()=>void}){
+export default function TourPopup({accountId,wisdom,fields,summon,blocked,onOpen}:{accountId:string;wisdom:TourWisdom;fields?:FieldView;summon:SummonFacts;blocked:boolean;onOpen?:()=>void}){
  const [closed,setClosed]=useState(()=>tourSeen(accountId));
- if(closed||blocked)return null;
- return <Tour notice wisdom={wisdom} fields={fields} onOpen={onOpen} onClose={()=>{rememberTour(accountId);setClosed(true)}}/>;
+ // 旧版本存下的页面数据里没有召唤：先不弹，也不记成看过
+ if(closed||blocked||!summon)return null;
+ return <Tour notice wisdom={wisdom} fields={fields} summon={summon} onOpen={onOpen} onClose={()=>{rememberTour(accountId);setClosed(true)}}/>;
 }
 
 /** 「新玩法教程」 in the 灵宠园: read the tutorial again any time. */
-export function TourButton({wisdom,fields,bots}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards}){
+export function TourButton({wisdom,fields,bots,summon}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards;summon?:SummonFacts}){
  const [open,setOpen]=useState(false);
  return <>
   <button type="button" className="ghost nf-again" onClick={()=>setOpen(true)}>新玩法教程</button>
-  {open&&<Tour wisdom={wisdom} fields={fields} bots={bots} onClose={()=>setOpen(false)}/>}
+  {open&&<Tour wisdom={wisdom} fields={fields} bots={bots} summon={summon} onClose={()=>setOpen(false)}/>}
  </>;
 }

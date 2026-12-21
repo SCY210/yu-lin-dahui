@@ -33,26 +33,28 @@ test('异兽灵蛋：150 灵兽币，五只新灵宠，祸斗文鳐各 41%、飞
  }
 });
 
-test('商店常驻：人人看得到，买一颗扣 150、开出五只之一',()=>{
+// 2026-12-21 起灵蛋全部停售（只剩灵蛋召唤）：商店不再列出；onSale 摆出停售以前的买法
+test('停售以前：买一颗扣 150、开出五只之一；停售以后商店不列、也买不了',()=>{
  const s=fixture();
- assert.deepEqual(view(s,'B',t0).beastEgg,{price:150,odds:petBeastEggOdds});
+ assert.ok(!('beastEgg' in view(s,'B',t0)));
+ assert.throws(()=>petEggBuy(s,acct(s,'B'),{egg:'beast',expectedPrice:150,requestId:crypto.randomUUID()},t0),/异兽灵蛋已经停售/);
  treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:'B',amount:400,reason:'测试',requestId:crypto.randomUUID()},t0);
  const seen=new Set<string>();
  for(const r of [0,.5,.83,.9,.995]){
-  const egg=petEggBuy(s,acct(s,'B'),{egg:'beast',expectedPrice:150,requestId:crypto.randomUUID()},t0,()=>r);
+  const egg=petEggBuy(s,acct(s,'B'),{egg:'beast',expectedPrice:150,requestId:crypto.randomUUID()},t0,()=>r,{onSale:true});
   seen.add(egg.kind);if(petCoinBalance(s,'B')<150)break;
  }
  assert.equal(petCoinBalance(s,'B'),100,'两颗之后余额 100，第三颗买不起');
  for(const k of seen)assert.ok(designBeasts.some(b=>b.id===k),k);
- assert.throws(()=>petEggBuy(s,acct(s,'B'),{egg:'beast',expectedPrice:150,requestId:crypto.randomUUID()},t0),/灵兽币/);
- assert.throws(()=>petEggBuy(s,acct(s,'B'),{egg:'beast',expectedPrice:120,requestId:crypto.randomUUID()},t0),/价格|刷新/);
+ assert.throws(()=>petEggBuy(s,acct(s,'B'),{egg:'beast',expectedPrice:150,requestId:crypto.randomUUID()},t0,Math.random,{onSale:true}),/灵兽币/);
+ assert.throws(()=>petEggBuy(s,acct(s,'B'),{egg:'beast',expectedPrice:120,requestId:crypto.randomUUID()},t0,Math.random,{onSale:true}),/价格|刷新/);
 });
 
 test('宗主改异兽灵蛋价格；副宗主不能改；旧页面不带这一项时保留',async()=>{
  const s=fixture(),owner=acct(s,'A');s.accounts[2].role='admin';
  await assert.rejects(apply(s,acct(s,'C'),'petPotionPrice',{heal:20,revive:40,beastEgg:1},t0),/只有宗主/);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,beastEgg:120},t0);
- assert.equal(beastEggPriceOf(s),120);assert.equal(view(s,'B',t0).beastEgg?.price,120);
+ assert.equal(beastEggPriceOf(s),120);
  assert.match(s.audits.at(-1)!.reason,/异兽灵蛋 120/);
- await apply(s,owner,'petPotionPrice',{heal:20,revive:40},t0);assert.equal(view(s,'B',t0).beastEgg?.price,120);
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40},t0);assert.equal(beastEggPriceOf(s),120);
 });

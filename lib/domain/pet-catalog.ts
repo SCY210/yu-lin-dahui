@@ -267,7 +267,7 @@ export const petNameMax=8;
 /** One egg or pet a member holds. Stage moments are stored once reached, so a later score correction never un-hatches. */
 export type PetRecord={id:string;kind:PetKind;
  /** 未标记的在背包。待领取只用于满员时的奖励和旧存档溢出。 */storage?:'stored'|'waiting';
- at:number;source:'draw'|'gift'|'shop'|/** 首领战奖励（lib/domain/pet-raid.ts） */'raid'|/** 扶持计划的绑定基础灵蛋，破壳后仍绑定。 */'support';giftedBy?:string;/** 宝阁灵蛋：买的时候付的灵兽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
+ at:number;source:'draw'|'gift'|'shop'|/** 首领战奖励（lib/domain/pet-raid.ts） */'raid'|/** 扶持计划的绑定基础灵蛋，破壳后仍绑定。 */'support';giftedBy?:string;/** 宝阁灵蛋：买的时候付的灵兽币，宗主收回时照数退还。 */price?:number;/** 灵蛋召唤出的蛋（lib/domain/pets.ts petSummon）：source 是 'shop'，price 是一抽的价格。 */summon?:true;requestId?:string;name?:string;
  /** When it went into the hatching nest; games after this count toward hatching. Unset while it waits in the ring. */nestAt?:number;
  /** Earlier stays in the nest before it was swapped out for another egg: games in these count too. */nestSpans?:[number,number][];
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
@@ -324,6 +324,9 @@ export type PetHolding={items:PetRecord[];
   care?:{week:number;days:string[];paidAt?:number};
   pendingWisdom?:number;
  };
+ /** 灵蛋召唤（lib/domain/pet-summon.ts）：misses 是连续多少抽没出 SSR 或 SP（保底计数），total 是一共抽过几次，
+  * log 是最近几次召唤（id 是请求编号；eggs 里 g 标保底），只留最近 summonLogEggs 颗。 */
+ summon?:{misses:number;total:number;log:{id:string;at:number;eggs:{k:PetKind;g?:1}[]}[]};
  /** 练习独立于正式出征。没有记录时次数已满。 */practiceFullAt?:number;
  /** 自己出招的斗法，打完结算前（lib/domain/pet-battle.ts petManualSettle）。 */manual?:PetManualBattle;/** 光顾: who looked round this 灵宠园 and when, once a visitor a day, newest last (lib/domain/pets.ts petVisit). */visits?:{by:string;at:number}[];nest?:string;carry?:PetCarry[];pills?:number;/** 伏魔丹、回元丹服下的时段 (lib/domain/pet-battle.ts petBuff)。 */buffs?:{raid?:import('./pet-battle-rules').BuffWindow[];regen?:import('./pet-battle-rules').BuffWindow[]};/** 回春丹 and 还魂丹 bought ahead and kept (lib/domain/pet-battle.ts petPotionBuy). */potions?:{heal?:number;revive?:number;/** 储物戒里的未服用时效丹，服用后才写入 buffs。 */regen?:number;raid?:number;/** 悟道丹 (lib/domain/pet-skills.ts). */wisdom?:number};/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** 宗主恢复这位球友的灵宠 (lib/domain/pet-battle.ts petRevivePlayer), newest last, for the gift popup. */ownerRevives?:{id:string;at:number;from:string;pets:number}[];/** Of those, how many were burnt. */quickensUsed?:number;/** 灵果 bought and not fed yet. */fruits?:number;/** 蟠桃 kept (lib/domain/pets.ts petPeachBuy). */peaches?:number;claimedAt?:number;
  /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last

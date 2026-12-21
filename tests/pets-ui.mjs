@@ -12,7 +12,11 @@ const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);glo
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 const care={tap:0,stroke:0,fruit:0,catch:0};
 const pet=(fields)=>({id:'e1',kind:'fire',name:'焰团',source:'draw',stage:'egg',affinity:0,level:1,hatch:2.5,inNest:true,carried:false,games:0,canHatch:false,canGrow:false,canAscend:false,care,...fields});
-const data=(pets,balance=600)=>({treasureShop:{balance:0,petBalance:balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:26,storage:[],waiting:[],eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,giftKinds:[],...pets}}});
+// 灵蛋召唤（2026-12-21）：商店里唯一的买蛋入口，形状同 lib/domain/pets.ts summonView
+const summonPool={R:['qing','fire','water','mink','pangolin'],SR:['dragon','phoenix','qilin','tiger','turtle','kun','fairy','psyduck','pikachu','wolf','panda','leopard','huodou','wenyao','lanternmouse','qingliox','dewrabbit','cloudsheep','dawnrooster','nightdog','springpig'],SSR:['fuzhu','bifang','dijiang','feiyue','qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu','feilian','dangkang','wakingtiger','raindragon','incensesnake','emberhorse','thundermonkey'],SP:['arceus','baize','kui']};
+const summonRates={R:62,SR:30,SSR:6.5,SP:1.5};
+const summon={price:100,ten:10,pity:40,left:40,total:0,odds:Object.entries(summonPool).map(([rarity,kinds])=>({rarity,rate:summonRates[rarity],each:summonRates[rarity]/kinds.length,kinds})),log:[]};
+const data=(pets,balance=600)=>({treasureShop:{balance:0,petBalance:balance,pets:{summon,items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:26,storage:[],waiting:[],eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,giftKinds:[],...pets}}});
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
@@ -74,7 +78,8 @@ try{
   assert.equal(shop().props['data-cat'],'egg');assert.deepEqual(['灵蛋','喂养','丹药'].map(x=>pressed(x).props['aria-pressed']),[true,false,false]);
   await act(()=>pressed('丹药').props.onClick());
   assert.equal(shop().props['data-cat'],'pill');
-  assert.ok(page().includes('回春丹')&&page().includes('随机一只')&&page().includes('化形丹'));
+  assert.ok(page().includes('回春丹')&&page().includes('灵蛋召唤')&&page().includes('进入召唤台')&&page().includes('化形丹'));
+  assert.ok(!page().includes('随机一只'),'灵蛋全部停售（2026-12-21），没有买蛋卡');
   assert.deepEqual(renderer.root.findAll(n=>n.props.className==='pet-shop-group').map(n=>n.props['data-cat']),['egg','feed','pill']);
   const {readFileSync}=await import('node:fs'),css=readFileSync('app/pet-compact.css','utf8');
   assert.match(css,/\.pet-nav,\.pet-scroll,\.pet-notices,\.pet-notices-list,\.pet-shop-group\{display:contents\}/);
@@ -290,28 +295,24 @@ try{
  await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true,sellPrice:50}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})]},0));
  await act(()=>button('卖掉 · 得 50 灵兽币').props.onClick());assert.ok(forms.at(-1).description.includes('买价的一半'));
  assert.equal(forms.at(-1).action,'petEggSell');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('孵化进度会一起没了'));
- // 常驻山海灵蛋：领取给服务端的种类是蛋池，不可选结果；图鉴显示实际概率。
- await mount(data({shanhaiEgg:{price:200,odds:[{kind:'qinglong',chance:.09},{kind:'baize',chance:.02}]}}));
+ // 灵蛋召唤（2026-12-21）：灵蛋全部停售，商店「灵蛋」只有召唤入口；图鉴写召唤里每种的概率
+ await mount(data({}));
  await showTab('商店');
- {const card=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy')).find(x=>text(x).includes('山海灵蛋'));
-  assert.ok(card&&text(card).includes('200 灵兽币'));
-  await act(()=>card.findByType('button').props.onClick());const f=forms.at(-1);
-  assert.deepEqual(f.convert(f.values),{egg:'shanhai',expectedPrice:200});assert.match(f.description,/沧渊青龙 9%.*昆仑白泽 2%/);
+ {assert.equal(renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy')).length,0,'没有买蛋卡');
+  const card=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('pet-summon-entry'))[0];
+  assert.ok(card&&text(card).includes('灵蛋召唤')&&text(card).includes('一次 100 · 十连 1,000 灵兽币')&&text(card).includes('再召 40 次必出 SSR 以上'),card&&text(card));
+  assert.match(page(),/商店里的灵蛋已全部停售/);
+  await act(()=>button('进入召唤台').props.onClick());
+  const screen=renderer.root.findAll(x=>x.type==='dialog'&&x.props['aria-label']==='灵蛋召唤');assert.equal(screen.length,1);
+  assert.ok(!button('召唤一次').props.disabled&&button('十连').props.disabled,'600 灵兽币够召一次，不够十连');assert.match(text(button('十连')),/灵兽币不够/);
  }
- await showTab('图鉴');assert.match(page(),/山海灵蛋 9%/);assert.match(page(),/山海灵蛋 2%/);
- await act(()=>button('山海试用').props.onClick());assert.match(page(),/商店的山海灵蛋获得/);
- // 生肖的定价、币种、真实池概率和购买参数，其他卡并存。
- const zodiacStock={price:200,odds:[{kind:'lanternmouse',chance:.10},{kind:'wakingtiger',chance:.06},{kind:'emberhorse',chance:.06}]};
- await mount(data({zodiacEgg:zodiacStock,shanhaiEgg:{price:200,odds:[{kind:'baize',chance:.02}]}},200));
- await showTab('商店');
- {const cards=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy'));
-  const card=cards.find(x=>text(x).includes('生肖灵蛋'));
-  assert.ok(card&&text(card).includes('200 灵兽币'));assert.ok(cards.some(x=>text(x).includes('山海灵蛋')));
-  await act(()=>card.findByType('button').props.onClick());const f=forms.at(-1);
-  assert.equal(f.action,'petEggBuy');assert.deepEqual(f.convert(f.values),{egg:'zodiac',expectedPrice:200});
-  assert.match(f.description,/衔灯鼠 10%.*醒山虎 6%/);assert.doesNotMatch(f.description,/星座|星盘/);
- }
- await showTab('图鉴');assert.match(page(),/生肖灵蛋 10%/);assert.match(page(),/生肖灵蛋 6%/);
+ await mount(data({},50));await showTab('商店');await act(()=>button('进入召唤台').props.onClick());
+ assert.ok(button('召唤一次').props.disabled);assert.match(text(button('召唤一次')),/灵兽币不够/);
+ await mount(data({}));
+ await showTab('图鉴');assert.match(page(),/灵蛋召唤 SSR · 每种 0\.342%/);assert.match(page(),/灵蛋召唤 SP · 每种 0\.5%/);
+ await act(()=>button('山海试用').props.onClick());assert.match(page(),/从灵蛋召唤获得/);
+ await mount(data({}));
+ await showTab('图鉴');assert.match(page(),/灵蛋召唤 SR · 每种 1\.429%/);
  {
   const horse=button('预览流焰马形态');
   assert.deepEqual(horse.findAllByType('img').map(o=>o.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/emberhorse-'+s+'.webp?v=20261216fire1'));
@@ -325,14 +326,10 @@ try{
   }
   await act(()=>button('关闭形态预览').props.onClick());
  }
- await mount(data({zodiacEgg:zodiacStock},199));await showTab('商店');
- {const card=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy')).find(x=>text(x).includes('生肖灵蛋'));
-  assert.ok(card.findByType('button').props.disabled);assert.match(text(card),/灵兽币不够/);
- }
  // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
  await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));
  await showTab('图鉴');
- assert.ok(page().includes('灵蛋里抽得到的共 3 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸R已有 2 只'),'稀有度角标跟在名字后面');
+ assert.ok(page().includes('灵蛋召唤召得到的共 48 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸R已有 2 只'),'稀有度角标跟在名字后面');
  assert.ok(page().includes('稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。'),'稀有度声明');assert.ok(!/常见 ·|珍稀 ·/.test(page()),'旧的常见、珍稀、稀有分级换成了四级稀有度');assert.ok(page().includes('五曜碑灵'));
  assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
@@ -340,7 +337,7 @@ try{
  assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
  assert.ok(!cards.includes('珍珠灵猫')&&!cards.includes('潮铃水豚')&&!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿')&&!cards.includes('忘忧朏朏'),'赠予限定灵宠不列入蛋池');
- assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('初灵蛋 · 已停止发放'));assert.ok(page().includes('斗法 +18%'));
+ assert.ok(page().includes('免费领取 · 灵蛋召唤 R · 每种 12.4%'),'the odds from the summon');assert.ok(!page().includes('初灵蛋 · 已停止发放'),'初灵蛋四种都能召（2026-12-21）');assert.ok(page().includes('灵蛋召唤 SP · 每种 0.5%'));assert.ok(page().includes('斗法 +18%'));
  // 没持有、没长到的形态也可以看，各分册共用一个按需加载的只读舞台。
  const calls=[forms.length,runs.length],stages=()=>renderer.root.findAllByType('iframe');
  assert.equal(stages().length,0,'浏览图鉴时不再绘制原舞台');
@@ -361,7 +358,8 @@ try{
  await press('Lv.100');assert.ok(page().includes('Lv.100 · 不计性格'));
  await press('关闭形态预览');assert.equal(stages().length,0);
  await press('预览五曜碑灵形态');assert.ok(page().includes('化形时五块符碑环绕'));await press('关闭形态预览');
- await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
+ await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览玄曜九尾形态')&&button('预览珍珠灵猫形态'));
+ assert.ok(!button('预览蚀日帝江形态')&&!button('预览绯月九尾形态'),'能召出来的（2026-12-21）不再算限定，进了收藏图鉴');
  const roselion=button('预览粉晶天狮兽形态'),blueLion=button('预览晶甲天狮兽形态');
  assert.ok(roselion&&blueLion&&text(roselion).includes('土雷 · 宗主赠送灵蛋'));
  assert.deepEqual(roselion.findAllByType('img').map(x=>x.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/roselion-'+s+'.webp'));
@@ -371,6 +369,9 @@ try{
  await act(()=>radios()[2].props.onChange());
  assert.ok(stages()[0].props.title.includes('粉晶天狮兽 · 化形造型')&&button('展翼').props.disabled);
  await press('关闭形态预览');
+ // 凶水八宠是首领战奖励（2026-12-21 起常列在收藏图鉴里），不再算限定
+ assert.ok(!button('预览金乌形态')&&!button('预览九婴形态'));
+ await press('收藏图鉴');
  for(const [kind,name,actions] of [['jinwu','金乌',['振翅','理羽','唤日']],['jiuying','九婴',['探首','水火相和','摆尾']]]){
   const label='预览'+name+'形态';
   assert.deepEqual(button(label).findAllByType('img').map(x=>x.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/'+kind+'-'+s+'-regalia1.webp'));
@@ -379,6 +380,9 @@ try{
   for(const key of actions)assert.ok(button(key).props.disabled);
   await press('关闭形态预览');
  }
+ assert.match(text(button('预览金乌形态')),/首领战奖励/);
+ assert.match(text(button('预览雷泽夔牛形态')),/灵蛋召唤 SP · 每种 0\.5%/,'五只新灵宠写从灵蛋召唤得到');
+ await press('限定预览');
  const chaoling=button('预览潮铃水豚形态');
  assert.equal(buttons().filter(b=>b.props['aria-label']==='预览潮铃水豚形态').length,1);
  assert.ok(chaoling&&text(chaoling).includes('水 · 宗主赠送灵蛋')&&text(chaoling).includes('基础速度 9.800'));
@@ -403,12 +407,10 @@ try{
  const deer=button('预览星穗灵鹿形态');
  assert.ok(deer&&text(deer).includes('土 · 宗主赠送灵蛋'));
  assert.ok(!page().replaceAll('宗主赠送灵蛋','').replaceAll('宝阁异兽灵蛋','').includes('灵蛋')&&!button('预览五曜碑灵形态'));
- assert.ok(text(button('预览雷泽夔牛形态')).includes('雷 · 宝阁异兽灵蛋'),'五只新灵宠写从异兽灵蛋得到');
  await press('预览星穗灵鹿形态');
  assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
  assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1');
  await press('关闭形态预览');
- await press('预览绯月九尾形态');await press('关闭形态预览');
  const pearlcat=button('预览珍珠灵猫形态');
  assert.ok(pearlcat&&text(pearlcat).includes('水 · 宗主赠送灵蛋'));
  await press('预览珍珠灵猫形态');assert.match(stages()[0].props.src,/stage\.html\?book=1&pearlcat=/);
@@ -434,7 +436,7 @@ try{
  }
  assert.match(page(),/仅宗主可赠予灵蛋。可在演武场试用/);await press('关闭形态预览');
  await press('山海试用');assert.equal(buttons().filter(b=>b.props['aria-haspopup']==='dialog'&&b.props['aria-label']?.startsWith('预览')).length,8);
- assert.ok(page().includes('不能获取')&&!page().includes('灵蛋'));
+ assert.ok(page().includes('也可从灵蛋召唤获得')&&page().includes('试用／可从灵蛋召唤获得'),'山海八兽能从灵蛋召唤获得（2026-12-21）');
  await press('预览沧渊青龙形态');assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1&trial=qinglong');
  await press('关闭形态预览');await press('收藏图鉴');assert.equal(stages().length,0);assert.ok(page().includes('你已有 1 种'));
  assert.deepEqual([forms.length,runs.length],calls,'预览不触发业务操作');
@@ -475,16 +477,14 @@ try{
  assert.ok(!button('携带它').props.disabled,'no limit on changing who is carried');assert.ok(!page().includes('今天已换过携带'));
  assert.ok(!button('买下'),'the shop is folded into its tab');
  await showTab('商店');
- const buys=buttons().filter(b=>text(b).includes('买下'));assert.equal(buys.length,2,'an egg and a pill');
+ const buys=buttons().filter(b=>text(b).includes('买下'));assert.equal(buys.length,1,'only a pill: eggs are summoned, not bought (2026-12-21)');
+ assert.ok(button('进入召唤台'));
  await act(()=>buys[0].props.onClick());
- assert.equal(forms.at(-1).action,'petEggBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
- assert.ok(forms.at(-1).description.includes('青羽灵雀 80%')&&forms.at(-1).description.includes('金霆灵龙 20%'),'the odds are shown');
- await act(()=>buys[1].props.onClick());
  assert.equal(forms.at(-1).action,'petPillBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:500});
  // 老客户端留下的蛋池也不能让商店重新显示已下架的蛋。
- await mount({...data({items:[]},600),treasureShop:{...data({items:[]},600).treasureShop,pets:{...data({items:[]},600).treasureShop.pets,pokeEgg:{price:100,odds:[{kind:'fairy',chance:1}]}}}});
+ await mount({...data({items:[]},600),treasureShop:{...data({items:[]},600).treasureShop,pets:{...data({items:[]},600).treasureShop.pets,pokeEgg:{price:100,odds:[{kind:'fairy',chance:1}]},shanhaiEgg:{price:200,odds:[{kind:'qinglong',chance:1}]}}}});
  await showTab('商店');
- assert.equal(buttons().filter(b=>text(b).includes('买下')).length,2);
+ assert.equal(buttons().filter(b=>text(b).includes('买下')).length,1);assert.ok(!page().includes('山海灵蛋'));
  assert.ok(!page().includes('购买初灵蛋'));
  // 背包与仓库只能双向互换，必须提交两只灵宠的编号。
  const lineup=Array.from({length:6},(_,i)=>pet({id:'slot'+i,stage:'adult',inNest:false,carried:i===0}));
@@ -505,7 +505,8 @@ try{
  }
  await mount(data({items:lineup,storage:Array.from({length:100},(_,i)=>({...waiting,id:'box'+i}))}));
  await act(()=>button('与仓库互换').props.onClick());assert.equal(forms.at(-1).fields[0].options.length,100);
- await showTab('商店');assert.ok(button('仓库已满').props.disabled);
+ await showTab('商店');await act(()=>button('进入召唤台').props.onClick());
+ assert.ok(button('召唤一次').props.disabled&&button('十连').props.disabled);assert.match(text(button('召唤一次')),/仓库已满/);
  await mount(data({items:lineup,storage:[waiting],soulReleaseLeft:2}));
  await showTab('仓库');assert.match(page(),/本周可返魂 2\/3 次/);
  await act(()=>button('返魂').props.onClick());
@@ -618,7 +619,7 @@ try{
  assert.equal(forms.at(-1).fields[0].max,2);
  assert.ok(!page().includes('身份加成')&&!page().includes('防御翻倍')&&!page().includes('潜规则'));
  console.log('PASS pets UI: tabs, news opens 斗法, folded moves, buffs, notes and owner tools, free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
- // 凶水 · 九婴的通知（2026-12-15 宗主「通知只在灵兽园看到」）：活动进行中提示开打，打完提示凶水灵蛋已上架，各自可以关掉
+ // 凶水 · 九婴的通知（2026-12-15 宗主「通知只在灵兽园看到」）：活动进行中提示开打，可以关掉；2026-12-21 灵蛋停售后打完不再提示上架
  {
   const store=new Map(),dispatched=[];
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
@@ -638,46 +639,21 @@ try{
    // 昆仑那场不出这条通知
    await mount(data({items:[fighter],battle:battle({raid:{raid:jy({id:'k1',event:'kunlun'})}})}));
    assert.ok(!page().includes('凶水'));
-   // 打完：凶水灵蛋已上架，商店里有凶水灵蛋
+   // 打完：灵蛋停售，不再提示凶水灵蛋上架，旧数据里残留的凶水灵蛋、异兽灵蛋也不显示，也没有买蛋卡
    const odds=[{kind:'fengxi',chance:0.96},{kind:'jiuying',chance:0.025},{kind:'jinwu',chance:0.015}];
-   const over=()=>data({items:[fighter],battle:battle({raid:{raid:jy({on:false,stoppedAt:asOf})}}),xiongshuiEgg:{price:120,odds,raidId:'jy1'},xiongshuiEggPrice:120});
-   await mount(over());
-   assert.ok(page().includes('凶水灵蛋已上架')&&page().includes('120 灵兽币一颗'));assert.ok(!page().includes('首领战开打'));
-   await act(()=>button('关闭这条通知').props.onClick());
-   assert.ok(!page().includes('凶水灵蛋已上架'),'可以关掉');
-   await mount(over());assert.ok(!page().includes('凶水灵蛋已上架'),'关掉以后不再显示');
+   const over=()=>data({items:[fighter],battle:battle({raid:{raid:jy({on:false,stoppedAt:asOf})}}),xiongshuiEgg:{price:120,odds,raidId:'jy1'},xiongshuiEggPrice:120,beastEgg:{price:150,odds:[{kind:'kui',chance:1}]}});
    store.clear();await mount(over());
-   await act(()=>button('去商店').props.onClick());assert.ok(shownTab().startsWith('商店'));
-   assert.ok(!page().includes('凶水灵蛋已上架'));
-   const xs=buttons().filter(b=>text(b).includes('买下'))[1];
-   await act(()=>xs.props.onClick());
-   assert.equal(forms.at(-1).title,'购买凶水灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'xiongshui',expectedPrice:120});
-   assert.ok(forms.at(-1).description.includes('九婴 2.5%')&&forms.at(-1).description.includes('金乌 1.5%'));
-   // 图鉴：上架以后凶水八宠写明从凶水灵蛋得到，不写宗主赠予
-   await showTab('图鉴');assert.match(page(),/首领战奖励 · 凶水灵蛋 2\.5%/);assert.match(page(),/首领战奖励 · 凶水灵蛋 96%/);
-   const rows=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).filter(x=>x.includes('凶水灵蛋'));
-   assert.equal(rows.length,3);assert.ok(rows.every(x=>!x.includes('宗主赠予')),'凶水八宠不写宗主赠予');
-   // 异兽灵蛋降临（2026-12-15 宗主「然后有一个通知就是蛋降临」）：商店里有异兽灵蛋就提示，可以关掉，去商店能买
-   const beastOdds=[{kind:'huodou',chance:.41},{kind:'wenyao',chance:.41},{kind:'feilian',chance:.08},{kind:'dangkang',chance:.08},{kind:'kui',chance:.02}];
-   const beast=()=>data({items:[fighter],beastEgg:{price:150,odds:beastOdds}});
-   await mount(beast());
-   assert.ok(page().includes('异兽灵蛋降临')&&page().includes('150 灵兽币一颗')&&page().includes('雷泽夔牛最稀有（2%）'));
-   await act(()=>button('关闭这条通知').props.onClick());assert.ok(!page().includes('异兽灵蛋降临'),'可以关掉');
-   await mount(beast());assert.ok(!page().includes('异兽灵蛋降临'),'关掉以后不再显示');
-   store.clear();await mount(beast());
-   await act(()=>button('去商店').props.onClick());assert.ok(shownTab().startsWith('商店'));assert.ok(!page().includes('异兽灵蛋降临'));
+   assert.ok(!page().includes('凶水灵蛋已上架')&&!page().includes('首领战开打')&&!page().includes('异兽灵蛋降临'));
+   await showTab('商店');assert.equal(buttons().filter(b=>text(b).includes('买下')&&text(b).includes('灵蛋')).length,0);assert.ok(!page().includes('凶水灵蛋')&&!page().includes('异兽灵蛋'));
+   // 图鉴：凶水八宠写首领战奖励，不写宗主赠予
+   await showTab('图鉴');
+   const rows=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).filter(x=>x.includes('首领战奖励')&&['封豨','大风','修蛇','猰貐','凿齿','九婴','金乌','天狗'].some(n=>x.includes(n)));
+   assert.equal(rows.length,8,rows.join('|'));assert.ok(rows.every(x=>!x.includes('宗主赠予')),'凶水八宠不写宗主赠予');
    // 打球与灵宠分开（2026-12-18 宗主）：第一次进灵宠园挂一条说明，点「知道了」后这台设备不再显示
    store.clear();await mount(data({items:[fighter]}));
    for(const part of ['天机有变：打球与灵宠，自此各修各的','从 12-18 起打球不再影响灵宠','在孵化巢里每满一天，孵化进度加 1','每携带满一天，陪伴进度加 2','长大要 30 和亲密 Lv.3，化形要 150 和亲密 Lv.8','全部保留，不会扣回'])assert.ok(page().includes(part),part);
    await act(()=>button('知道了').props.onClick());assert.ok(!page().includes('天机有变'),'点过就收起');
    await mount(data({items:[fighter]}));assert.ok(!page().includes('天机有变'),'之后不再显示');
-   store.clear();await mount(beast());await act(()=>button('去商店').props.onClick());
-   const card=renderer.root.findAll(x=>x.props.className==='pet-card pet-egg-buy').find(c=>text(c).includes('异兽灵蛋'));
-   assert.ok(card&&text(card).includes('150 灵兽币'),'商店有异兽灵蛋');
-   await act(()=>card.findByType('button').props.onClick());
-   assert.equal(forms.at(-1).title,'购买异兽灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'beast',expectedPrice:150});
-   assert.ok(forms.at(-1).description.includes('雷泽夔牛 2%')&&forms.at(-1).description.includes('吞焰祸斗 41%'));
-   await showTab('图鉴');assert.match(page(),/异兽灵蛋 41%/);assert.match(page(),/异兽灵蛋 2%/);
   }finally{delete globalThis.localStorage;delete globalThis.dispatchEvent;globalThis.addEventListener=add;globalThis.removeEventListener=remove}
  }
 }finally{if(renderer)await act(()=>renderer.unmount())}

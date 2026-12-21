@@ -45,7 +45,7 @@ test('初灵蛋保留旧买价、请求回执和天数孵化进度；不能新�
  }
  assert.equal(petEggBuy(state,member,{egg:'poke',expectedPrice:160,requestId:egg.requestId},now),egg);
  const before=petCoinBalance(state,'member'),n=h.items.length;
- assert.throws(()=>petEggBuy(state,member,{egg:'poke',expectedPrice:100,requestId:crypto.randomUUID()},now),/已下架/);
+ assert.throws(()=>petEggBuy(state,member,{egg:'poke',expectedPrice:100,requestId:crypto.randomUUID()},now),/停售/);
  assert.equal(petCoinBalance(state,'member'),before);assert.equal(h.items.length,n);
  assert.equal(petHatch(state,member,{petId:egg.id},now+day),egg);
  assert.equal(petInfo(egg.kind)?.label,'铃茸兽');assert.equal(h.items.length,n);

@@ -51,8 +51,8 @@ try{
  r=await post('member1','petPillBuy',{expectedPrice:50},pill,stale);assert.equal(r.status,200,await r.clone().text());
  r=await post('member1','petPillBuy',{expectedPrice:50},pill);assert.equal(r.status,200);
  r=await post('member1','petPillBuy',{expectedPrice:45});assert.equal(r.status,409);
- // 宝阁灵蛋 at an old price is refused; the owner takes back the free egg.
- r=await post('member1','petEggBuy',{expectedPrice:300});assert.equal(r.status,409,'the old 300 is refused');
+ // 灵蛋 2026-12-21 起全部停售：旧页面的购买请求不收费、不加库存，提示去灵蛋召唤
+ r=await post('member1','petEggBuy',{expectedPrice:50});assert.equal(r.status,400);assert.match(await r.text(),/停售.*灵蛋召唤/);
  stored=await api.load();p=stored.players.find(x=>x.id==='p1');
  assert.equal(p.pets.pills,1);assert.equal(api.treasureBalance(stored,'p1','pet'),550);assert.equal(p.pets.items.length,2);
  // The member's own view has everything; others see no records; the owner sees which gift pets are left.
@@ -70,17 +70,19 @@ try{
  r=await post('owner','treasureGiftPack',{title:'孵蛋',playerIds:['p1'],petItem:'quicken',quantity:2},pack);assert.equal(r.status,200);
  const gifted=(await (await get('member1')).json());
  assert.equal(gifted.treasureShop.pets.quicken.held,2,'given once');assert.ok(gifted.me.giftNotices.some(n=>n.item==='催灵火 × 2'));
- // 宝阁灵蛋: charged once for a resent request; the owner takes it back and the coins return.
+ // 灵蛋召唤：重发同一请求只扣一次；宗主收回召出的蛋，灵兽币照数退还
  r=await post('owner','treasureGrant',{currency:'pet',playerId:'p1',amount:500,reason:'测试'});assert.equal(r.status,200,await r.clone().text());
  const egg2=crypto.randomUUID();
- r=await post('member1','petEggBuy',{expectedPrice:50},egg2);assert.equal(r.status,200,await r.clone().text());
- r=await post('member1','petEggBuy',{expectedPrice:50},egg2);assert.equal(r.status,200);
+ r=await post('member1','petSummon',{count:1,expectedPrice:100},egg2);assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petSummon',{count:1,expectedPrice:100},egg2);assert.equal(r.status,200);
  stored=await api.load();p=stored.players.find(x=>x.id==='p1');
  const bought=p.pets.items.find(x=>x.source==='shop');
- assert.equal(p.pets.items.length,3);assert.equal(api.treasureBalance(stored,'p1','pet'),1000);assert.equal(bought.requestId,egg2,'the envelope key is the purchase key');
+ assert.equal(p.pets.items.length,3);assert.equal(api.treasureBalance(stored,'p1','pet'),950);assert.equal(p.pets.summon.log[0].id,egg2,'the envelope key is the summon key');
+ assert.equal(bought.summon,true);assert.equal(bought.price,100);
  r=await post('member1','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,403);
  r=await post('owner','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();assert.equal(api.treasureBalance(stored,'p1','pet'),1050);assert.equal(stored.players.find(x=>x.id==='p1').pets.items.length,2);
+ assert.equal(stored.players.find(x=>x.id==='p1').pets.summon.misses,1,'收回不改保底计数');
  // 初灵蛋停售：旧客户端的购买请求不收费、不加库存；普通球友不能赠送（宗主可以送，见单元测试）。
  assert.ok(!('pokeEgg' in mine));
  const beforeRetired=await api.load();
@@ -403,43 +405,39 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   assert.equal(result.status,200,await result.clone().text());
  }
  assert.equal((await api.load()).players.find(p=>p.id==='p0').pets.items.length,selfBefore+2);
- // 生肖灵蛋用真实宝阁入口、原有孵化成长，培养不增加库存，不向其他蛋池或赠送入口开放。
+ // 灵蛋召唤（2026-12-21）：真实接口十连、幂等、只扣灵兽币、蛋进仓库、同 ID 孵化；商店不再列出任何灵蛋
  {
   const prior=await api.load(),fixtureState=structuredClone(prior),id='p7',member='member7';
   delete fixtureState.players[7].pets;
-  api.treasureGrant(fixtureState,fixtureState.accounts[0],{currency:'pet',playerId:id,amount:3000,reason:'虚构生肖专项',requestId:crypto.randomUUID()},Date.now());
-  await api.save(fixtureState,'fictional-zodiac-purchase',prior);
+  api.treasureGrant(fixtureState,fixtureState.accounts[0],{currency:'pet',playerId:id,amount:3000,reason:'虚构召唤专项',requestId:crypto.randomUUID()},Date.now());
+  await api.save(fixtureState,'fictional-summon',prior);
   const scope=async()=>{const r=await get(member);assert.equal(r.status,200);return (await r.json()).treasureShop.pets};
-  const stock=await scope(),odds=stock.zodiacEgg.odds, beforePet=api.treasureBalance(fixtureState,id,'pet'),beforeCoin=api.treasureBalance(fixtureState,id,'coin');
-  const expected={lanternmouse:10,qingliox:10,wakingtiger:6,dewrabbit:10,raindragon:6,incensesnake:6,emberhorse:6,cloudsheep:10,thundermonkey:6,dawnrooster:10,nightdog:10,springpig:10};
-  assert.equal(stock.zodiacEgg.price,200);assert.deepEqual(Object.fromEntries(odds.map(({kind,chance})=>[kind,Math.round(chance*100)])),expected);
-  assert.ok(!JSON.stringify([stock.eggOdds,stock.pokeEgg,stock.kunlunEgg,stock.shanhaiEgg,stock.xiongshuiEgg,stock.beastEgg]).includes('lanternmouse'));
-  const giftable=(await (await get('owner')).json()).players.find(p=>p.id===id).giftablePets;assert.ok(Object.keys(expected).every(k=>giftable.includes(k)),'宗主也能送生肖灵宠（2026-12-21）');
-  assert.equal((await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:199})).status,409);
-  assert.notEqual((await post(member,'petGift',{playerId:id,kind:'lanternmouse'})).status,200,'only the owner gives eggs');
-  assert.notEqual((await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:200,kind:'wakingtiger'})).status,200);
-  let edge=0;const keys=[],random=Math.random;
-  try{
-   for(const {kind,chance} of odds){
-    Math.random=()=>edge+chance/2;
-    const key=crypto.randomUUID();keys.push(key);
-    const r=await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:200},key);assert.equal(r.status,200,await r.clone().text());
-    assert.equal((await api.load()).players[7].pets.items.at(-1).kind,kind);edge+=chance;
-   }
-  }finally{Math.random=random}
-  assert.equal((await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:200},keys[0])).status,200);
+  const stock=await scope(),beforePet=api.treasureBalance(fixtureState,id,'pet'),beforeCoin=api.treasureBalance(fixtureState,id,'coin');
+  for(const key of ['eggPrice','eggOdds','pokeEgg','kunlunEgg','shanhaiEgg','xiongshuiEgg','beastEgg','zodiacEgg'])assert.ok(!(key in stock),key);
+  assert.deepEqual([stock.summon.price,stock.summon.ten,stock.summon.pity,stock.summon.left,stock.summon.log.length],[100,10,40,40,0]);
+  const pool=new Set(stock.summon.odds.flatMap(o=>o.kinds));assert.equal(pool.size,48);assert.ok(!pool.has('puni')&&!pool.has('jinwu')&&!pool.has('snowpuff')&&!pool.has('feifei'));
+  for(const egg of ['spirit','zodiac','shanhai','beast','kunlun','xiongshui'])assert.equal((await post(member,'petEggBuy',{egg,expectedPrice:200})).status,400,egg);
+  assert.equal((await post(member,'petSummon',{count:10,expectedPrice:99})).status,409);
+  assert.notEqual((await post(member,'petSummon',{count:10,expectedPrice:100,kind:'wakingtiger'})).status,200,'种类不能指定');
+  assert.notEqual((await post(member,'petSummon',{count:3,expectedPrice:100})).status,200);
+  assert.equal(api.treasureBalance(await api.load(),id,'pet'),beforePet);
+  const key=crypto.randomUUID();
+  let r=await post(member,'petSummon',{count:10,expectedPrice:100},key);assert.equal(r.status,200,await r.clone().text());
+  r=await post(member,'petSummon',{count:10,expectedPrice:100},key);assert.equal(r.status,200);
   let state=await api.load(),holding=state.players[7].pets;
-  assert.equal(api.treasureBalance(state,id,'pet'),beforePet-2400);
-  assert.equal(api.treasureBalance(state,id,'coin'),beforeCoin);
-  assert.equal(holding.items.length,12);assert.ok(holding.items.every(x=>x.source==='shop'&&x.price===200));
+  assert.equal(api.treasureBalance(state,id,'pet'),beforePet-1000);assert.equal(api.treasureBalance(state,id,'coin'),beforeCoin);
+  assert.equal(holding.items.length,10);assert.ok(holding.items.every(x=>x.source==='shop'&&x.price===100&&x.summon&&x.storage==='stored'&&pool.has(x.kind)));
+  assert.equal(holding.summon.total,10);assert.equal(holding.summon.log.length,1);
+  const mine=await scope();assert.equal(mine.summon.log[0].id,key);assert.equal(mine.summon.log[0].eggs.length,10);
+  assert.deepEqual(mine.summon.log[0].eggs.map(e=>e.kind),holding.items.map(x=>x.kind));
   const egg=holding.items[0];assert.equal(egg.id,holding.nest);
   const preHatch=structuredClone(state);egg.quickenedAt=Date.now();
-  await api.save(state,'fictional-zodiac-hatch',preHatch);
+  await api.save(state,'fictional-summon-hatch',preHatch);
   const hatch=await post(member,'petHatch',{petId:egg.id});assert.equal(hatch.status,200,await hatch.clone().text());
-  const cub=(await scope()).items.find(p=>p.id===egg.id);assert.equal(cub.kind,'lanternmouse');assert.equal(cub.stage,'baby');assert.ok(cub.carried&&cub.stats.hp>0);
-  state=await api.load();assert.equal(state.players[7].pets.items.length,12);
-  await api.save({...prior,revision:state.revision},'fictional-zodiac-cleanup',state);
-  console.log('PASS 生肖灵蛋：十二种全走真实购买接口、幂等、仅扣灵兽币、同 ID 孵化、非赠送');
+  const cub=(await scope()).items.find(p=>p.id===egg.id);assert.equal(cub.kind,egg.kind);assert.equal(cub.stage,'baby');assert.ok(cub.carried&&cub.stats.hp>0);
+  state=await api.load();assert.equal(state.players[7].pets.items.length,10);
+  await api.save({...prior,revision:state.revision},'fictional-summon-cleanup',state);
+  console.log('PASS 灵蛋召唤：真实接口十连、幂等、只扣灵兽币、停售的灵蛋都买不了、同 ID 孵化');
  }
  // Standalone shop egg is available without a raid. Exercise the real purchase, pricing, idempotency, hatch and fight endpoints.
  {
@@ -448,28 +446,15 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   api.treasureGrant(fixtureState,fixtureState.accounts[0],{currency:'pet',playerId:'p7',amount:4000,reason:'虚构山海蛋专项测试',requestId:crypto.randomUUID()},Date.now());
   await api.save(fixtureState,'fictional-shanhai-purchase',prior);
   const scope=async()=>{const r=await get('member7');assert.equal(r.status,200);return (await r.json()).treasureShop.pets};
-  const stock=await scope();assert.equal(stock.kunlunEgg,undefined);assert.equal(stock.shanhaiEgg.price,200);
-  const odds=stock.shanhaiEgg.odds,expected={qinglong:9,zhuque:9,zhulong:9,qiongqi:9,taowu:9,taotie:9,xiezhi:9,pixiu:9,dijiang:7,bifang:7,fuzhu:7,feiyue:5,baize:2};
-  assert.deepEqual(Object.fromEntries(odds.map(({kind,chance})=>[kind,Math.round(chance*100)])),expected);
-  assert.deepEqual(stock.eggOdds.map(o=>o.kind),['qing','fire','water','mink','pangolin','dragon','phoenix','qilin','tiger','turtle','kun']);
-  assert.equal((await post('member7','petEggBuy',{egg:'shanhai',expectedPrice:100})).status,409);
-  assert.notEqual((await post('member7','petGift',{playerId:'p7',kind:'qinglong'})).status,200,'only the owner gives eggs');
+  // 2026-12-21 起山海灵蛋停售，山海灵宠从灵蛋召唤来：这里直接摆一颗召出来的青龙灵蛋，验证孵化和正式出战
   const before=api.treasureBalance(await api.load(),'p7','pet');
-  let edge=0;
-  const buyKeys=[],realRandom=Math.random;
-  try{
-   for(const {kind,chance} of odds){
-    Math.random=()=>edge+chance/2;
-    const key=crypto.randomUUID();buyKeys.push(key);
-    const res=await post('member7','petEggBuy',{egg:'shanhai',expectedPrice:200},key);assert.equal(res.status,200,await res.clone().text());
-    assert.equal((await api.load()).players[7].pets.items.at(-1).kind,kind);
-    edge+=chance;
-   }
-  }finally{Math.random=realRandom}
-  const replay=await post('member7','petEggBuy',{egg:'shanhai',expectedPrice:200},buyKeys[0]);assert.equal(replay.status,200);
-  let state=await api.load();assert.equal(api.treasureBalance(state,'p7','pet'),before-2600);
+  let state=await api.load();const placed=structuredClone(state),now=Date.now();
+  state.players[7].pets={items:['qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu','dijiang','bifang','fuzhu','feiyue','baize'].map((kind,i)=>({id:'summoned-'+kind,kind,at:now+i,source:'shop',price:100,summon:true,affinity:0,storage:'stored'})),nest:'summoned-qinglong'};
+  state.players[7].pets.items[0].nestAt=now;
+  await api.save(state,'fictional-shanhai-summoned',placed);
+  state=await api.load();assert.equal(api.treasureBalance(state,'p7','pet'),before);
   assert.equal(state.players[7].pets.items.length,13);
-  assert.ok(state.players[7].pets.items.every(p=>p.source==='shop'&&p.price===200));
+  assert.ok(state.players[7].pets.items.every(p=>p.source==='shop'&&p.price===100));
   const leadEgg=state.players[7].pets.items[0];assert.equal(state.players[7].pets.nest,leadEgg.id);
   const hatchBefore=structuredClone(state);leadEgg.quickenedAt=Date.now();
   await api.save(state,'fictional-shanhai-finished-nest',hatchBefore);
@@ -486,7 +471,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   assert.equal(log.attacker.kind,'qinglong');assert.ok(log.v>=54);
   const trace=api.fight(log.attacker,log.defender,log.seed,log.v,{field:log.field});
   assert.ok(trace.steps.some(x=>x.by===0&&x.hits?.some(h=>h.damage>0)));
-  console.log('PASS 山海灵蛋：十三种、200 羽币常驻、不影响旧池、重试只扣一次、孵化和正式出战');
+  console.log('PASS 山海灵宠：召出来的十三种灵蛋孵化和正式出战');
   // 同一虚构玩家拥有两只烛龙，旧秘术资格不串到另一只。
   state=await api.load();const legacyBefore=structuredClone(state);
   const oldPet={id:'old-zl',kind:'zhulong',source:'shop',at,hatchedAt:at,grownAt:at,ascendedAt:at,affinity:api.affinityFor(20,'zhulong'),

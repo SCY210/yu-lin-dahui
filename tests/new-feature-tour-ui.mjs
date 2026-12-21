@@ -16,25 +16,27 @@ const wisdom={name:'悟道丹',price:45,limit:60};
 try{
  // 宗主把熔岩炎狱的权重调到 24：合计 112，熔岩 21.4%，平地 10.7%
  const fields={off:false,fixed:null,weights:{plain:12,lava:24,tide:12,thunder:12,gale:12,earth:12,battlefield:6,mist:6,leyline:6,moonlit:6,chaos:2,tribulation:2}};
- let opened=0;const popup=(props={})=>React.createElement(TourPopup,{accountId:'acc-1',wisdom,fields,blocked:false,onOpen:()=>opened++,...props});
+ // 灵蛋召唤（2026-12-21）：弹窗只讲召唤两页，数值读服务端下发的 summon；没有 summon（旧数据）就不弹
+ const summon={price:100,ten:10,pity:40,odds:[{rarity:'R',rate:62},{rarity:'SR',rate:30},{rarity:'SSR',rate:6.5},{rarity:'SP',rate:1.5}]};
+ let opened=0;const popup=(props={})=>React.createElement(TourPopup,{accountId:'acc-1',wisdom,fields,summon,blocked:false,onOpen:()=>opened++,...props});
  await act(()=>{ui=renderer.create(popup({blocked:true}))});assert.equal(ui.toJSON(),null,'waits while another popup is open');
- // 弹窗（2026-12-15）：四页灵宠大赛
+ await act(()=>ui.update(popup({summon:undefined})));assert.equal(ui.toJSON(),null,'旧数据里没有召唤就不弹');
  await act(()=>ui.update(popup()));
- assert.ok(page().includes('灵宠新玩法 · 1/4'));assert.ok(page().includes('灵宠大赛')&&page().includes('上古秘境')&&page().includes('6v6'));assert.ok(!button('上一步'));
+ assert.ok(page().includes('灵宠新玩法 · 1/2'));assert.ok(page().includes('灵蛋召唤')&&page().includes('全部停售')&&page().includes('十连 1000')&&page().includes('第 40 次必出'));assert.ok(!button('上一步'));
  await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('2/4')&&page().includes('3 条命')&&page().includes('崩塌')&&page().includes('神识'));
- await act(()=>button('上一步').props.onClick());assert.ok(page().includes('1/4'));
- await act(()=>button('下一步').props.onClick());await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('3/4')&&page().includes('埋伏')&&page().includes('潜行')&&page().includes('传送符'));
- await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('4/4')&&page().includes('先各禁一块场地')&&page().includes('每 5 回合换一块场地')&&page().includes('BO5'));
+ assert.ok(page().includes('2/2')&&page().includes('召唤规则')&&page().includes('SP 1.5%')&&page().includes('限定灵宠召不出来')&&page().includes('得 50 灵兽币'));
  assert.ok(!button('下一步')&&!button('跳过'));assert.equal(tourSeen('acc-1'),false);
- await act(()=>button('去大赛页').props.onClick());assert.equal(opened,1);assert.equal(ui.toJSON(),null);assert.equal(tourSeen('acc-1'),true);
+ await act(()=>button('去召唤').props.onClick());assert.equal(opened,1);assert.equal(ui.toJSON(),null);assert.equal(tourSeen('acc-1'),true);
  await act(()=>ui.unmount());
  await act(()=>{ui=renderer.create(popup())});assert.equal(ui.toJSON(),null,'once per account on this device');await act(()=>ui.unmount());
- // another account on the same phone sees it; 跳过 counts as seen; on the 灵宠园 itself there is no 「去大赛页」
- await act(()=>{ui=renderer.create(popup({accountId:'acc-2',onOpen:undefined}))});assert.ok(page().includes('1/4'));
+ // another account on the same phone sees it; 跳过 counts as seen; on the 灵宠园 itself there is no 「去召唤」
+ await act(()=>{ui=renderer.create(popup({accountId:'acc-2',onOpen:undefined}))});assert.ok(page().includes('1/2'));
  await act(()=>button('跳过').props.onClick());assert.equal(tourSeen('acc-2'),true);assert.equal(ui.toJSON(),null);await act(()=>ui.unmount());
+ // the 灵宠园 button with 召唤: the two 召唤 pages come first, then the rest
+ await act(()=>{ui=renderer.create(React.createElement(TourButton,{wisdom,fields,summon}))});
+ await act(()=>button('新玩法教程').props.onClick());assert.ok(page().includes('1/18')&&page().includes('灵蛋召唤'));
+ await act(()=>button('下一步').props.onClick());await act(()=>button('下一步').props.onClick());assert.ok(page().includes('3/18')&&page().includes('灵宠大赛'));
+ await act(()=>ui.unmount());
  // the 灵宠园 button: again any time, the 大赛 pages, then the 斗法人机 pages, the 斗法场地 pages and the older four
  const bots={win:[8,20,40],fine:[3,6,12]};
  await act(()=>{ui=renderer.create(React.createElement(TourButton,{wisdom,fields,bots}))});assert.ok(!page().includes('1/16'));

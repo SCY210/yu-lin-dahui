@@ -404,9 +404,8 @@ export default function ClubApp({site}:{site?:SiteInfo}={}){
  const pets=data?.treasureShop?.pets,battle=pets?.battle,raidNotice=battle?.raid?.raid;
  // 资格改变时丢弃旧计数、旧卡片和仍在等待的请求，复用正常的提醒加载流程。
  const reminderScope=JSON.stringify([data?.me?.id,!!battle?.banReason]);
- // 灵宠大赛的教程（2026-12-15）：宗主开了一届、还没结束时才弹
- const cupOn=!!battle?.cup?.cup&&battle.cup.cup.phase!=='done'&&battle.cup.cup.phase!=='stopped';
- const needsTour=!!(data?.me?.playerId&&battle?.duel&&battle.learning&&cupOn&&!tourSeen(data.me.id));
+ // 新玩法教程（2026-12-21）：灵蛋召唤上线，每个账号在每台设备上弹一次（之前只在灵宠大赛期间弹大赛那几页，现在在灵宠园按钮里看）
+ const needsTour=!!(data?.me?.playerId&&battle?.learning&&pets?.summon&&!tourSeen(data.me.id));
  const needsRaid=!!(data?.me?.playerId&&raidNotice?.on&&!raidIntroSeen(raidNotice.id,data.me.id));
  const gameNotice=!!(waitingGifts.length||redPopup.waiting?.length||battle?.unseen||liveDuelId||liveDuel&&!liveDuel.mine||needsRaid||pets?.weeklyTrial?.cleared&&!pets.weeklyTrial.claimed);
  const courtDuel=!!data?.me&&page!=='simulation'&&startedDuels(data,Date.now()).length>0;
@@ -439,7 +438,7 @@ export default function ClubApp({site}:{site?:SiteInfo}={}){
  {data.me&&page!=='simulation'&&!gardenSite&&<Deferred><NotificationPrompt key={data.me.id} accountId={data.me.id} blocked={!!duelRoom||redModal||busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0||(!gardenSite&&needsGender(myGender)&&!genderAsked)||(!gardenSite&&needsPhone(myPhone)&&!phoneAsked)}/></Deferred>}
  {garden&&data.me?.playerId&&duelRoom&&<Deferred><PetDuelRoomDialog key={duelRoom} duelId={duelRoom} onClose={()=>openDuelRoom(null)} onDone={duelDone}/></Deferred>}
  {garden&&data.me?.playerId&&(battle?.unseen??0)>0&&<Deferred><PetNewsPopup key={data.me.id} battle={battle} busy={busy} blocked={automaticBlocked||!!otherDialog||redModal||courtDuel} seen={()=>petRun('petBattleSeen',{})} onOpen={page==='pets'?undefined:()=>setPage('pets')}/></Deferred>}
- {garden&&needsTour&&<Deferred><TourPopup key={'tour-'+data.me.id} accountId={data.me.id} wisdom={battle.learning.wisdom} fields={battle.fields} blocked={introductionBlocked} onOpen={()=>{askPetTab('cup');if(page!=='pets')setPage('pets')}}/></Deferred>}
+ {garden&&needsTour&&<Deferred><TourPopup key={'tour-'+data.me.id} accountId={data.me.id} wisdom={battle.learning.wisdom} fields={battle.fields} summon={pets.summon} blocked={introductionBlocked} onOpen={()=>{askPetTab('summon');if(page!=='pets')setPage('pets')}}/></Deferred>}
  {garden&&needsRaid&&<Deferred><RaidIntroPopup key={'raid-'+raidNotice.id} raid={raidNotice} accountId={data.me.id} blocked={introductionBlocked||needsTour} onOpen={openRaid}/></Deferred>}
  {error&&<p className="connection-note" role="status">暂时无法同步，正在显示上次数据。网络恢复后会自动更新。<button type="button" className="connection-refresh" onClick={()=>void refresh({manual:true})}>立即刷新</button></p>}
  {(data.setup||data.join)?<section className="card onboarding"><p className="eyebrow">相聚羽林 · 共赴球场</p><h1>{data.setup?'建立你的羽林大会':'加入羽毛球群'}</h1><p>{data.setup?'私有预览只对网站所有者开放。初始化后，这个已验证账号成为首位副宗主。':'输入群邀请码加入，邀请码不会授予副宗主权限。'}</p><p className="muted">原账号身份已验证</p><button className="primary" onClick={()=>open(data.setup?'初始化宗门':'加入群组',data.setup?'initialize':'join',{name:data.user.name==='Seedy'?'本地测试副宗主':'',invite:''},[text('name','我的昵称'),text('invite',data.setup?'设置至少8位群邀请码':'群邀请码')])}>{data.setup?'初始化群组':'输入邀请码加入'}</button><button onClick={signOut} className="ghost">退出登录</button></section>:<>

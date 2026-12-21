@@ -550,10 +550,11 @@ try{
  await act(()=>button('宗主：出征次数、冷却和回血').props.onClick());
  assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1});
  assert.deepEqual(forms.at(-1).convert({sortieCap:'8',sortieEvery:'5',fullMinutes:'90',challengedPerDay:'4',restMinutes:'0'}),{sortieCap:8,sortieEvery:5,fullMinutes:90,challengedPerDay:4,restMinutes:0});
- // with 灵果, 灵蛋 and 催灵火 on sale, their prices are in the same form
+ // with 灵果 and 催灵火 on sale, their prices are in the same form
  await tools({treasureShop:{balance:0,petBalance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,pokeEgg:{price:100,odds:[]},quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}});
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
- assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300,pokeEgg:100,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',pokeEgg:'120',quicken:'50'}),{heal:20,revive:40,fruit:6,egg:200,pokeEgg:120,quicken:50});
+ // 灵蛋 2026-12-21 起全部停售：旧数据里带着蛋价也不再出现在表单里
+ assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',pokeEgg:'120',quicken:'50'}),{heal:20,revive:40,fruit:6,quicken:50});
  {
   const settings=data(battle({owner:true}));
   settings.treasureShop.pets.healTargets=[{playerId:'q2',name:'乙',granted:false},{playerId:'q3',name:'丙',granted:true}];
