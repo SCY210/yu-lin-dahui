@@ -21,7 +21,7 @@ assert.match(source,/\{\(page==='home'\|\|page==='pets'\)&&<header\b/);
 // 灵宠园站（docs/GARDEN_SITE.md）没有约场，那里不放「切回约场」。
 assert.match(source,/\{data\.me&&garden&&(?:!gardenSite&&)?<ClubSectionButton\b/);assert.match(source,/<\/div>\{data\.me&&!garden&&<ClubSectionButton\b[^>]*\/>\}\{admin&&<span className="badge">/);
 assert.match(source,/\['ranking','排名',Trophy\],\['me','我的',User\]\]/);assert.doesNotMatch(source,/GardenNavButton/);
-assert.match(source,/\{garden\?<GardenLogo\/>:<BrandLogo\/>\}/);assert.match(source,/\{garden\?'灵宠园':/);
+assert.match(source,/\{garden\?<GardenLogo\/>:<BrandLogo\/>\}/);assert.match(source,/\{(?:gardenSite\?'寻灵':)?garden\?'灵宠园':/);
 const sections=readFileSync('app/club-sections.css','utf8'),headerRule=sections.match(/\.club-header\{([^}]*)\}/)[1];
 assert.doesNotMatch(sections,/^\s*(body main\.shell\.app-compact )?\.club-header \.brand\{(font-size|white-space)/m);
 assert.doesNotMatch(headerRule,/sticky|fixed/);assert.doesNotMatch(readFileSync('app/pet-portals.css','utf8')+readFileSync('app/pet-skills.css','utf8'),/--club-switch-height/);

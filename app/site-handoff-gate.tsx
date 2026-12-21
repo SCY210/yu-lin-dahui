@@ -12,7 +12,7 @@ const snapshot=()=>pending??(pending=!!ticketFromHash(location.hash));
 const subscribe=(listener:()=>void)=>{listeners.add(listener);return ()=>{listeners.delete(listener)}};
 
 /** 从另一个站带着登录过来时（网址 # 后有一次性票），先换好本站登录再显示页面（docs/GARDEN_SITE.md）。 */
-export default function SiteHandoffGate({children,title}:{children:ReactNode;title?:string}){
+export default function SiteHandoffGate({children,title,garden=false}:{children:ReactNode;title?:string;garden?:boolean}){
  const waiting=useSyncExternalStore(subscribe,snapshot,()=>false);
  // 页面框架（layout）是私有发布保护的文件，灵宠园站的标签页名字在这里改。
  useEffect(()=>{if(title)document.title=title},[title]);
@@ -23,5 +23,5 @@ export default function SiteHandoffGate({children,title}:{children:ReactNode;tit
    pending=false;for(const listener of listeners)listener();
   });
  },[]);
- return waiting?<AppLoading/>:<>{children}</>;
+ return waiting?<AppLoading garden={garden}/>:<>{children}</>;
 }

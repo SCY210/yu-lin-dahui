@@ -2,9 +2,14 @@ import './app-loading.css';
 
 /** Opening screen while club data loads: the app icon's shuttlecock emblem in motion
  * (scripts/brand-icon-art.mjs). Rendered on the server, so it shows before scripts start. */
-export default function AppLoading({message='正在读取群组数据'}:{message?:string}){
+export default function AppLoading({message,garden=false}:{message?:string;garden?:boolean}){
  return <main className="app-loading" role="status" aria-live="polite">
-  <div className="al-tile" aria-hidden="true">
+  {garden?<div className="al-tile al-garden" aria-hidden="true">
+  {/* 灵宠园站（竖屏《寻灵》）用自己的灵蛋标志（docs/GARDEN_SITE.md）。普通 img：SVG 不需要再压缩。 */}
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img className="al-egg" src="/brand/garden-v1.svg" width={96} height={96} alt=""/>
+ </div>:<>
+ <div className="al-tile" aria-hidden="true">
    <svg viewBox="0 0 256 256" className="al-mark" fill="none">
     <defs>
      <linearGradient id="al-feather" x1="88" y1="62" x2="164" y2="152" gradientUnits="userSpaceOnUse"><stop className="al-white"/><stop offset=".65" className="al-white"/><stop offset="1" className="al-shade"/></linearGradient>
@@ -28,8 +33,9 @@ export default function AppLoading({message='正在读取群组数据'}:{message
     <path className="al-spark" d="m191 58 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z"/>
    </svg>
   </div>
-  <p className="al-title">羽林大会</p>
-  <p className="al-message">{message}…</p>
+ </>}
+  <p className="al-title">{garden?'寻灵':'羽林大会'}</p>
+  <p className="al-message">{message??(garden?'正在唤醒灵宠':'正在读取群组数据')}…</p>
   <span className="al-track" aria-hidden="true"><i/></span>
  </main>;
 }

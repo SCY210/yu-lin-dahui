@@ -6,6 +6,7 @@ import { cancelUnreadWriteBody } from "../lib/write-security";
 import { flushPushOutbox } from "../lib/push-outbox";
 import { requestMetric, workerException } from "../lib/observability";
 import { hostingRequest } from "../lib/hosting-request";
+import { gardenHeadRewrites, gardenManifest, gardenSiteAttribute, gardenSiteValue, gardenBrand } from "../lib/garden-brand";
 import { operatorExport } from "../lib/operator-export";
 import {legacySiteRedirect} from '../lib/legacy-redirect';
 import {runCoinRewardSweep} from '../lib/coin-reward-sweep';
@@ -52,6 +53,10 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     if(moved)return moved;
     stage.name = 'hosting';
     request = hostingRequest(request, env.YULIN_HOSTING_PROVIDER);
+    // 灵宠园站用自己的名字和图标（docs/GARDEN_SITE.md）。
+    const gardenSite = (env as {YULIN_APP_MODE?:string}).YULIN_APP_MODE === 'garden';
+    if (gardenSite && new URL(request.url).pathname === '/manifest.webmanifest')
+      return secureResponse(new Response(JSON.stringify(gardenManifest()), {headers: {'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache'}}), request);
     stage.name = 'duel';
     const duel = petDuelSocket(request, env);
     if (duel) return duel;
@@ -88,11 +93,22 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     if (response.ok && ['/api/club','/api/notifications'].includes(new URL(request.url).pathname)) {
       ctx.waitUntil(flushPushOutbox(env).catch(() => { console.warn('Push delivery deferred'); }));
     }
-    const secured = secureResponse(response, request);
+    const secured = secureResponse(gardenSite ? gardenPage(response) : response, request);
     if (new URL(request.url).pathname.startsWith('/api/')) {
       const requestId = response.headers.get('X-Request-ID') ?? crypto.randomUUID();
       secured.headers.set('X-Request-ID', requestId);
       console.log(JSON.stringify(requestMetric(request, response.status, performance.now() - started, requestId)));
     }
     return secured;
+}
+
+/** 灵宠园站的网页：头部换成寻灵的名字和图标，根元素加上站点标记。只改 HTML，别的原样返回。 */
+function gardenPage(response: Response) {
+    if (!(response.headers.get('content-type') ?? '').includes('text/html') || typeof HTMLRewriter === 'undefined') return response;
+    let rewriter = new HTMLRewriter()
+      .on('html', { element(element) { element.setAttribute(gardenSiteAttribute, gardenSiteValue); } })
+      .on('title', { element(element) { element.setInnerContent(gardenBrand.name); } });
+    for (const {selector, attribute, value} of gardenHeadRewrites)
+      rewriter = rewriter.on(selector, { element(element) { element.setAttribute(attribute, value); } });
+    return rewriter.transform(response);
 }

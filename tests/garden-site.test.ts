@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cleanOrigin,siteInfoFrom} from '../lib/site-mode';
+import {existsSync} from 'node:fs';
+import {gardenBrand,gardenHeadRewrites,gardenManifest} from '../lib/garden-brand';
 import {handoffUrl,ticketFromHash} from '../lib/site-handoff';
 import {ClubNavigation,type NavigationMode,type NavigationPort} from '../lib/client/club-navigation';
 import {assertClubUntouched,gardenDeployEnv,gardenWorkerConfig,validateGardenSite} from '../scripts/lib/garden-config.mjs';
@@ -85,4 +87,13 @@ test('the cloud build cannot redirect the garden deployment onto the club Worker
  assert.doesNotThrow(()=>assertClubUntouched(['v1'],['v1']));
  assert.throws(()=>assertClubUntouched(['v1'],['v2']),/changed the club/);
  assert.throws(()=>assertClubUntouched([],[]),/changed the club/,'an unknown club state is never treated as safe');
+});
+
+test('the garden site carries its own name and icons, never the club brand',()=>{
+ const manifest=gardenManifest();
+ assert.equal(manifest.name,'寻灵');assert.equal(manifest.short_name,'寻灵');
+ assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'));
+ for(const file of [gardenBrand.logo,gardenBrand.apple,gardenBrand.icon192,gardenBrand.icon512,gardenBrand.maskable])assert.ok(existsSync('public'+file),file);
+ for(const rule of gardenHeadRewrites)assert.doesNotMatch(rule.value,/羽林|shuttle|classic|wuxia/,rule.selector);
+ assert.ok(gardenHeadRewrites.some(rule=>rule.selector==='link[rel="apple-touch-icon"]'));
 });

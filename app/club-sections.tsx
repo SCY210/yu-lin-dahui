@@ -25,8 +25,8 @@ export default function ClubSectionButton({navigation,garden,notice,away}:{navig
  </button>;
 }
 
-/** 灵宠园站（竖屏《寻灵》）顶栏：回羽林大会（带着登录过去）和退出本站登录。两站的登录各自独立（docs/GARDEN_SITE.md）。 */
-export function SiteSwitchButton({label,onGo,onSignOut}:{label:string;onGo?:()=>void;onSignOut:()=>void}){
+/** 灵宠园站（竖屏《寻灵》）顶栏：退出本站登录。两站的登录各自独立；不放回羽林大会的入口（2026-12-21 宗主）（docs/GARDEN_SITE.md）。 */
+export function SiteSwitchButton({label='',onGo,onSignOut}:{label?:string;onGo?:()=>void;onSignOut:()=>void}){
  const [going,setGoing]=useState(false);
  return <>{onGo&&<button type="button" className="club-switch" data-to="court" disabled={going} title={'前往'+label+'，不用再次登录'}
   onClick={()=>{setGoing(true);onGo()}}><Shuttle/><span>{label}</span></button>}

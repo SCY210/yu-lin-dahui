@@ -411,22 +411,22 @@ export default function ClubApp({site}:{site?:SiteInfo}={}){
  const gameNotice=!!(waitingGifts.length||redPopup.waiting?.length||battle?.unseen||liveDuelId||liveDuel&&!liveDuel.mine||needsRaid||pets?.weeklyTrial?.cleared&&!pets.weeklyTrial.claimed);
  const courtDuel=!!data?.me&&page!=='simulation'&&startedDuels(data,Date.now()).length>0;
  const introductionBlocked=automaticBlocked||otherDialog==='manual'||redModal||courtDuel||(battle?.unseen??0)>0;
- if(scopePending(data,activityScope))return error?<main className="shell"><p className="error">{error}</p><button className="primary" onClick={()=>void refresh()}>重新加载</button><button className="ghost" onClick={()=>setPage('events')}>返回活动</button></main>:<AppLoading/>;
+ if(scopePending(data,activityScope))return error?<main className="shell"><p className="error">{error}</p><button className="primary" onClick={()=>void refresh()}>重新加载</button><button className="ghost" onClick={()=>setPage('events')}>返回活动</button></main>:<AppLoading garden={gardenSite}/>;
  const viewedRules=data?.seasons?.find((s:any)=>s.id===period)?.rules??data?.settings?.rules;
  const context={data,refresh,admin,name,open,send,action,setDanger,busy,openEvent,openProfile,regs};
  // Member accounts and recorded friends: on the admin page, and for testers on a page of their own (docs/TESTER_MEMBER_MANAGEMENT.md).
  const memberPanels=<><Disclosure label="道友账号管理"><Deferred><AccountManager data={data} refresh={refresh} onEditName={(account:AccountView)=>open('修改名字','profile',{playerId:account.playerId,name:trueName(account.playerId)},[text('name','名字')])} onSelfUsernameChanged={usernameChanged}/></Deferred></Disclosure><Disclosure label="临时来宾管理"><Deferred><GuestManager ctx={context}/></Deferred></Disclosure></>;
- if(loading||data?.me&&!navigation)return <AppLoading/>;
+ if(loading||data?.me&&!navigation)return <AppLoading garden={gardenSite}/>;
  if(!data)return <main className="shell"><h1>暂时无法连接群组</h1><p className="error">{error}</p><button className="primary" onClick={()=>refresh()}>重新加载</button><a className="ghost" href="/">重新登录</a></main>;
  return <ClubNavigationContext.Provider key={data?.me?.id??data?.user?.id??'loading'} value={navigation}><ErrorDialog/><EyeCareSync/><main className={'shell app-compact'+(garden?' club-garden':'')}><Toaster richColors position="top-center"/><PullToRefresh from={garden?'.club-header':undefined}/><EdgeBackSwipe canGoBack={()=>!!navigation?.canGoBack} onBack={()=>history.back()}/>{(page==='home'||page==='pets')&&<header className={'topbar'+(data.me?' club-header':'')}>
-  <div className="brand-lockup">{garden?<GardenLogo/>:<BrandLogo/>}<button className="brand" aria-label={garden?'灵宠园首页':'约场首页'}
+  <div className="brand-lockup">{garden?<GardenLogo/>:<BrandLogo/>}<button className="brand" aria-label={gardenSite?'寻灵首页':garden?'灵宠园首页':'约场首页'}
    onClick={()=>setPage(garden?'pets':'home')}>
    {/* 灵宠园顶上有自己的名字和标志（2026-12-14 宗主）。 */}
-   {garden?'灵宠园':data.settings?.name??'羽林大会'}<span>{garden?(data.settings?.name??'羽林大会')+' · 养灵斗法':wuxia?'以羽为剑 · 会友江湖':'以球会友 · 一拍一境'}</span>
+   {gardenSite?'寻灵':garden?'灵宠园':data.settings?.name??'羽林大会'}<span>{gardenSite?'灵宠园 · 养灵斗法':garden?(data.settings?.name??'羽林大会')+' · 养灵斗法':wuxia?'以羽为剑 · 会友江湖':'以球会友 · 一拍一境'}</span>
   </button></div>
   <div className="actions reminder-top-actions"><div className="top-icon-row">
    {data.me&&garden&&!gardenSite&&<ClubSectionButton navigation={navigation} garden={garden} notice={gameNotice}/>}
-   {data.me&&gardenSite&&<SiteSwitchButton label="羽林大会" onGo={site?.clubOrigin?()=>void goToSite(site.clubOrigin!):undefined} onSignOut={()=>void signOut()}/>}
+   {data.me&&gardenSite&&<SiteSwitchButton onSignOut={()=>void signOut()}/>}
    <ClubHeaderTheme/><EyeCareToggle/>
    {page==='home'&&data.me&&<TreasureIcon balance={data.treasureShop?.balance??0} active={false} onOpen={()=>setPage('treasure')}/>}
    {page==='home'&&<ReminderButton key={reminderScope} accountId={data.me?.id} refreshKey={page} onOpen={()=>setPage('reminders')}/>}
