@@ -8,7 +8,6 @@ import {advancePetRaid,petRaidEdit,petRaidHit,petRaidLamp,petRaidSearch,petRaidS
 import {raidClockAt} from '../lib/domain/pet-raid-events';
 import {coopAt,coopWindows,energyNow,flakeRule,giftPerDay,flakesOf,giftOf,nextEase,thiefAt,thiefRule,thiefSpots,treeNeed,treeRule,xmasDecoy,xmasEndAt,xmasHornCoins,xmasHp,xmasMaxMult,xmasOpenEnergy,xmasShop,xmasShopDays,xmasStages,xmasTune,type XmasBag} from '../lib/domain/pet-raid-xmas';
 import {petDefense} from '../lib/domain/pet-battle-rules';
-import {readFileSync} from 'node:fs';
 import {madridDateTime} from '../lib/time-planning';
 import {changesOnlyMemberData} from '../lib/club-write-scope';
 
@@ -141,9 +140,8 @@ test('小铺定价：四只合计 1000；每天不封顶，靠体力拦着，谁
  assert.ok(day(most)<total);
 });
 
-test('极夜驯鹿是雪系，图鉴、小铺和模型文件写的一样',()=>{
+test('极夜驯鹿是雪系，图鉴和小铺写的一样（模型文件在寻灵仓库核对）',()=>{
  assert.equal(petInfo('polardeer')!.element,'雪');assert.match(xmasShop.find(x=>x.kind==='polardeer')!.note!,/^雪/);
- assert.match(readFileSync('public/lingchong/pets/polardeer.js','utf8'),/label: '极夜驯鹿', name: '红豆', element: '雪'/);
 });
 
 test('小铺的道具：进储物戒、每样限量、重复请求不多给；存满了换不了也不扣雪晶；按现价只比换灵兽币略划算',()=>{

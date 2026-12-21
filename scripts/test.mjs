@@ -33,14 +33,14 @@ if (!unitOnly) {
     'winning-streak-api-ui', 'ranking-breakdown-ui', 'avatar-fire-ui',
     'score-conflict-api', 'score-conflict-ui',
     'compact-match-ui', 'points-participation-api', 'points-participation-ui', 'points-auto-start-api',
-    'owner-rating-ui', 'pet-story-logs-api', 'pet-story-logs-ui', 'realm-history-api', 'realm-history-ui', 'event-ranking-ui',
+    'owner-rating-ui', 'pet-story-logs-api', 'realm-history-api', 'realm-history-ui', 'event-ranking-ui',
     'account-notice-api', 'activity-notice-api', 'tarn-session', 'tarn-play',
-    'pet-story-api', 'pet-namefall-api', 'pet-weekly-api', 'pet-soul-release-api', 'pet-weekly-ui', 'pet-daily-dungeon-api', 'pet-lingxu-api', 'pet-lingxu-ui', 'pet-world-api', 'pet-world-ui', 'lingyuan-api', 'lingyuan-ui', 'pet-bots-api',
-    'bonus-popup-ui', 'pet-news-popup-ui', 'pet-duel-ui', 'phone-prompt-ui', 'bond-ui', 'gift-art-ui', 'team-bond-ui', 'player-directory-ui', 'pairing-odds-ui', 'concurrent-lineup-api', 'club-lineup-sync-ui', 'round-lineup-sync-ui',
+    'pet-story-api', 'pet-namefall-api', 'pet-weekly-api', 'pet-soul-release-api', 'pet-daily-dungeon-api', 'pet-lingxu-api', 'pet-world-api', 'lingyuan-api', 'pet-bots-api',
+    'bonus-popup-ui', 'phone-prompt-ui', 'bond-ui', 'gift-art-ui', 'team-bond-ui', 'player-directory-ui', 'pairing-odds-ui', 'concurrent-lineup-api', 'club-lineup-sync-ui', 'round-lineup-sync-ui',
     'published-swap-api', 'published-swap-ui',
-    'early-score-api', 'mobile-motion',
+    'early-score-api',
     'match-player-filter-ui', 'court-occupancy-ui',
-    'treasure-shop-api', 'treasure-shop-ui', 'reward-schedule-api', 'red-packet-ui', 'avatar-frames-api', 'frame-box-ui', 'frame-backpack-ui', 'frame-draw-show-ui', 'talismans-api', 'talismans-ui', 'talisman-cast-ui', 'pets-api', 'pet-raid-api', 'pet-raid-ui', 'pet-raid-xmas-ui', 'pet-duel-api', 'pet-cup-api', 'pet-guard-recovery-api', 'pet-heal-api', 'pet-win-cap-api', 'pet-manual-battle-api', 'pet-launch-gifts-api', 'gift-pet-models', 'axolotl-model', 'shanhai-models', 'myth-models', 'spirit-models', 'chibi-models', 'moon-models', 'kunlun-models', 'spirit-skills', 'puni-model', 'pet-model-gzip', 'pets-ui', 'desk-pet-ui', 'pet-battle-ui', 'pet-skills-ui', 'pet-practice-ui', 'new-feature-tour-ui', 'pet-garden-ui', 'pet-garden-api', 'automatic-coins-api', 'cancelled-signups-api', 'booking-cancel-api', 'guest-levels-ui', 'fee-transfers-ui', 'points-next-api', 'friend-signup-api', 'friend-to-member-api', 'tester-member-management-api', 'chinese-username-api', 'no-show-api', 'admin-simulation-api', 'admin-simulation-ui', 'notification-prompt-ui', 'notification-incentive-ui', 'push-enable-client',
+    'treasure-shop-api', 'treasure-shop-ui', 'reward-schedule-api', 'red-packet-ui', 'avatar-frames-api', 'frame-box-ui', 'frame-backpack-ui', 'frame-draw-show-ui', 'talismans-api', 'talismans-ui', 'talisman-cast-ui', 'pets-api', 'pet-raid-api', 'pet-duel-api', 'pet-cup-api', 'pet-guard-recovery-api', 'pet-heal-api', 'pet-win-cap-api', 'pet-manual-battle-api', 'pet-launch-gifts-api', 'pet-garden-api', 'automatic-coins-api', 'cancelled-signups-api', 'booking-cancel-api', 'guest-levels-ui', 'fee-transfers-ui', 'points-next-api', 'friend-signup-api', 'friend-to-member-api', 'tester-member-management-api', 'chinese-username-api', 'no-show-api', 'admin-simulation-api', 'admin-simulation-ui', 'notification-prompt-ui', 'notification-incentive-ui', 'push-enable-client',
     'points-attendance-api', 'points-attendance-ui', 'tournament-api', 'tournament-ui', 'maintenance-read-cost', 'scheduling-modes-ui', 'live-court-order-ui', 'guest-manager-ui', 'home-today-ui', 'pull-refresh-ui', 'home-fees-reminders-ui', 'home-arrival-ui', 'bounty-ui', 'compact-sections-ui', 'mvp-only-ui', 'home-live-matches-ui', 'season-points-review-api', 'profile-permissions-api', 'profile-permissions-ui', 'simple-forms-ui', 'photo-rights-api', 'score-reminder-ui', 'install-theme-api', 'live-play-api', 'live-winner-api',
 
 
@@ -48,7 +48,7 @@ if (!unitOnly) {
 
     'event-date-repair-api', 'settlement-api', 'requested-thursday-split-api',
     'write-retry-api', 'club-read-api', 'club-read-shared-api', 'club-parts-api', 'requested-event-merge-api',
-    'trial-cleanup-api', 'push-api', 'pet-attack-notifications-api', 'pet-attack-notifications-ui', 'pet-replay-loading-ui', 'fee-reminder-sweep-api', 'bounty-reminder-sweep-api', 'live-score-api', 'auth-business.integration', 'garden-handoff-api',
+    'trial-cleanup-api', 'push-api', 'pet-attack-notifications-api', 'fee-reminder-sweep-api', 'bounty-reminder-sweep-api', 'live-score-api', 'auth-business.integration', 'garden-handoff-api',
   ];
   for (const suite of suites) run([`tests/${suite}.mjs`]);
 }

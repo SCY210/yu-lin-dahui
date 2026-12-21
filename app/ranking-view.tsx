@@ -15,7 +15,6 @@ import FeatureGuide from './feature-guide';
 import RankingPodium from './ranking-podium';
 import './ranking-view.css';
 import AliasNote from './alias-note';
-import {CarriedPetMark} from './pet-mark';
 
 type BoardRow=ClubData['quarterlyLeaderboard'][number];
 type Player=ClubData['players'][number];
@@ -97,7 +96,7 @@ const RankingRow=memo(function RankingRow({r,player,stat,accountId,mine,count,my
   <b className={'rank rank-'+(r.rank-1)}>{r.rank}</b>
   <button type="button" className="pp-rank-avatar-link" aria-label={'查看'+r.name+'的球员档案'} onClick={()=>onProfile?.(r.playerId)}><Avatar p={player??{name:r.name}} size="ranking-avatar"/></button>
   <div className="ranking-person">
-   <strong><button type="button" className="rv-name-link" onClick={()=>onProfile?.(r.playerId)} aria-label={'查看'+r.name+'的球员档案'}>{r.name}</button><AliasNote p={player}/><TalismanSeal list={player?.activeTalismans}/><CarriedPetMark p={player} size="rank"/>{mine&&<span className="me-label">我</span>}</strong>
+   <strong><button type="button" className="rv-name-link" onClick={()=>onProfile?.(r.playerId)} aria-label={'查看'+r.name+'的球员档案'}>{r.name}</button><AliasNote p={player}/><TalismanSeal list={player?.activeTalismans}/>{mine&&<span className="me-label">我</span>}</strong>
    <div className="rv-realm-meta"><RealmHistoryButton playerId={r.playerId} accountId={accountId} name={r.name}>
     {placing?<PlacementBadge className="rv-realm-badge" games={score?.ratedGames} total={score?.placementGames}/>:<RealmBadge className="rv-realm-badge" realm={realm} stage={score?.stage??undefined}/>}
    </RealmHistoryButton></div>

@@ -1,5 +1,7 @@
 # 灵宠
 
+> 2026-12-21 起灵宠园界面、模型和舞台只在私有仓库 `SCY210/xunling-web`；本文提到的 `app/` 灵宠界面文件和 `public/lingchong` 都在那边。羽林大会暂时只保留灵宠后台规则与接口，见 [GARDEN_SITE.md](GARDEN_SITE.md)。
+
 ## 打球与灵宠分开（2026-12-18 宗主）
 
 宗主决定把灵宠园拆成独立站点，所以从 **2026-12-18 00:00（马德里时间）** 起，打球不再影响灵宠，灵宠也不再影响打球。代码里只有一个时间点 `petPlayCutoff`（`lib/domain/pet-activity-shared.ts`，`Date.UTC(2026,11,17,23,0,0)`）。

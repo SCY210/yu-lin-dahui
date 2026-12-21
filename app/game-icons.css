@@ -1,4 +1,0 @@
-/* app/game-icons.tsx 的线稿图标：描边跟随文字颜色，填充块用 --icon-fill，骰子点用描边色。 */
-.game-icon{display:block;width:1em;height:1em;flex:none;overflow:visible}
-.game-icon .fill{fill:var(--icon-fill,none)}
-.game-icon .dot{fill:currentColor;stroke:none}

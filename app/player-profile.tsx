@@ -18,8 +18,6 @@ const BondCard=lazy(()=>import('./bond-card'));
 import {tensionRange,tensionLabel} from '../lib/domain/tension';
 import {genderOptions,genderLabels,needsGender,needsPhone,type ProfileGender} from '../lib/player-profile-options';
 import AliasNote from './alias-note';
-import {CarriedPetMark} from './pet-mark';
-import PetGardenButton from './pet-garden-button';
 
 /** Form value for 调整灵环「不换下，只添加」; sent to the server as from ''. */
 const addOnly = 'add-only';
@@ -72,9 +70,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
       <ProfileAvatar p={p}/>
       <div className="pp-identity">
         <p className="pp-eyebrow"><span className="pp-perspective">{isOwn ? '我的档案' : p.name+'的档案'}</span></p>
-        <h2>{p.name}<AliasNote p={p}/><CarriedPetMark p={p}/></h2>
-        {/* 光顾灵宠园 (app/pet-garden.tsx): every member's garden can be visited, eggs and all */}
-        {!isOwn&&!p.guest&&!p.guestEventId&&p.enabled!==false&&<PetGardenButton playerId={p.id} name={p.name} ctx={ctx}/>}
+        <h2>{p.name}<AliasNote p={p}/></h2>
         <div className="pp-badges">
           <RealmHistoryButton playerId={p.id} accountId={ctx.data.me.id} name={p.name}>{state.provisional || state.realmScore?.placement ? <PlacementBadge className="pp-tier" games={state.realmScore?.ratedGames} total={state.realmScore?.placementGames} /> : state.tier ? <RealmBadge className="pp-tier" realm={state.tier} stage={state.realmScore?.stage} /> : <span className="pp-tier">暂无境界</span>}</RealmHistoryButton>
           <span className="pp-state">{state.form || '样本不足'}{state.formValue != null ? ` · ${state.formValue}/100` : ''}</span>

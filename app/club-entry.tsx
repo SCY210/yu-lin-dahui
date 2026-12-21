@@ -11,6 +11,5 @@ const subscribe=()=>()=>{};
 const clientSnapshot=()=>true,serverSnapshot=()=>false;
 export default function ClubEntry({site}:{site?:SiteInfo}){
  const mounted=useSyncExternalStore(subscribe,clientSnapshot,serverSnapshot);
- const garden=site?.mode==='garden';
- return mounted?<Suspense fallback={<AppLoading garden={garden}/>}><ClubApp site={site}/></Suspense>:<AppLoading garden={garden}/>;
+ return mounted?<Suspense fallback={<AppLoading/>}><ClubApp site={site}/></Suspense>:<AppLoading/>;
 }

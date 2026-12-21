@@ -1,11 +1,7 @@
 'use client';
-import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
-import {useDialogHistory} from '../lib/client/club-navigation-react';
-import {attackReport,reportExpired,PetAttackCard,reminderTime,type AttackReport} from './pet-attack-notice';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import './notification-settings.css';
-import './notification-pet-attack.css';
-import type {ReportPracticeContext} from './pet-battle';
-import {reminderFocus,reminderLabels,reminderKinds,type ReminderKind,type InboxItem,type PetAttackNotice} from '../lib/reminder-contract';
+import {reminderFocus,reminderLabels,reminderKinds,type ReminderKind,type InboxItem} from '../lib/reminder-contract';
 import type {RouteFocus} from '../lib/client/club-navigation';
 import {Bell,BellOff,CheckCheck} from 'lucide-react';
 import {toast} from 'sonner';
@@ -16,19 +12,15 @@ import {IosDeniedSteps,IosInstallSteps,isIphone} from './ios-push-steps';
 import {NotificationIncentiveNotice} from './notification-incentive';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 
-const PetBattleReplay=lazy(()=>import('./pet-battle').then(m=>({default:m.PetBattleReplay})));
+const reminderTime=new Intl.DateTimeFormat('zh-CN',{timeZone:'Europe/Madrid',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 type Props={
  accountId:string;onOpen?:(eventId:string,tab:string,focus?:RouteFocus)=>void;
- battles?:readonly AttackReport[];name?:(playerId:string)=>string;
- refreshBattles?:()=>Promise<readonly AttackReport[]|undefined>;practice?:ReportPracticeContext;
 };
 
 /** onOpen also gets what the notice brings into view: a game notice's round (the member's match), else its section, a
  * registration's slot included (docs/JUMP_TO_MATCH.md). */
-export default function NotificationSettings({accountId,onOpen,battles=[],name,refreshBattles,practice}:Props){
- const [replay,setReplay]=useState<AttackReport|null>(null),[expired,setExpired]=useState<string[]>([]);
+export default function NotificationSettings({accountId,onOpen}:Props){
  const reading=useRef(false),active=useRef(true),loadId=useRef(0);
- useDialogHistory(!!replay,open=>{if(!open)setReplay(null)});
  useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
  const [confirmDisable,setConfirmDisable]=useState(false);
  const [config,setConfig]=useState<NotificationConfig|null>(null),[support,setSupport]=useState('checking'),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[denied,setDenied]=useState(false),[unreadOnly,setUnreadOnly]=useState(false);
@@ -45,20 +37,6 @@ export default function NotificationSettings({accountId,onOpen,battles=[],name,r
   return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visible)};
  },[reload]);
  async function preference(kind:ReminderKind,value:boolean){if(!config||busy)return;setBusy(true);setError('');try{const next={...config.preferences,[kind]:value};await notificationRequest(accountId,'preferences',{preferences:next});setConfig(c=>c?{...c,preferences:next}:c)}catch(e){setError(e instanceof Error?e.message:'设置保存失败')}finally{setBusy(false)}}
- const unavailable=(n:PetAttackNotice)=>expired.includes(n.id)||reportExpired(battles,n);
- async function openReport(n:PetAttackNotice){
-  let report=attackReport(battles,n);
-  // 提醒可能比俱乐部快照先到。仅在点击缺失战报时刷新一次，不新增轮询。
-  if(!report&&!unavailable(n)&&refreshBattles){
-   const fresh=await refreshBattles();
-   if(!active.current)return;
-   if(!fresh){setError('战报暂时无法同步，请稍后再试');return}
-   report=attackReport(fresh,n);
-  }
-  if(report){setReplay(report);return}
-  if(!expired.includes(n.id))setExpired(ids=>[...ids,n.id]);
-  toast.info('战报已过期，仍可在「全部」中查看这条提醒。');
- }
  async function read(notice?:InboxItem){
   if(reading.current)return;
   reading.current=true;setError('');
@@ -72,14 +50,12 @@ export default function NotificationSettings({accountId,onOpen,battles=[],name,r
     return {...c,unread:notice?Math.max(0,c.unread-Number(wasUnread)):0,
      items:c.items.map(item=>(!notice||item.id===notice.id)&&!item.readAt?{...item,readAt:Date.now()}:item)};
    });
-   if(notice?.kind==='petAttack')await openReport(notice);
+   // 灵宠战报的回放在寻灵站（2026-12-21 灵宠园拆出羽林大会），这里只标已读。
+   if(notice?.kind==='petAttack')toast.info('战报回放在寻灵的灵宠园里查看。');
    else if(notice)onOpen?.(notice.eventId,notice.tab,reminderFocus(notice));
   }catch(e){
    setError(e instanceof Error?e.message:'提醒状态保存失败');
-   if(active.current&&notice?.kind==='petAttack'){
-    // 旧卡片被拒时，收件箱和灵宠园入口的角标可能都已过期。
-    void reload();void refreshBattles?.().catch(()=>{});
-   }
+   if(active.current&&notice?.kind==='petAttack')void reload();
   }
   finally{reading.current=false}
  }
@@ -98,12 +74,10 @@ export default function NotificationSettings({accountId,onOpen,battles=[],name,r
  const items=config?.items.filter(n=>!unreadOnly||!n.readAt)??[];
  return <><section className="card notification-settings" id="reminder-center">
   <div className="row"><h2><Bell size={22} aria-hidden="true"/>提醒中心</h2><span className="badge">{config?.unread?config.unread+' 条未读':'重要消息都在这里'}</span></div>
-  <p className="muted">活动消息和灵宠战报都在这里。</p>
+  <p className="muted">活动消息都在这里。</p>
   <div className="reminder-toolbar"><div className="reminder-filters"><button type="button" className={!unreadOnly?'secondary':'ghost'} aria-pressed={!unreadOnly} onClick={()=>setUnreadOnly(false)}>全部</button><button type="button" className={unreadOnly?'secondary':'ghost'} aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(true)}>未读</button></div><button type="button" className="ghost" disabled={!config?.unread||busy} onClick={()=>void read()}><CheckCheck size={16}/>全部已读</button></div>
-  <div className="reminder-list">{items.length?items.map(n=>n.kind==='petAttack'
-   ?<PetAttackCard key={n.id} notice={n} opponent={attackReport(battles,n)?.attackerName||name?.(n.attackerId)||'道友'} expired={unavailable(n)} onRead={()=>void read(n)}/>
-   :<button type="button" key={n.id} className={'reminder-item'+(!n.readAt?' is-unread':'')} onClick={()=>void read(n)}>
-    <span className="reminder-dot" aria-hidden="true"/><span className="reminder-copy"><strong>{n.title}</strong><span>{n.body}</span><small>{reminderLabels[n.kind]} · {reminderTime.format(n.createdAt)}</small></span>
+  <div className="reminder-list">{items.length?items.map(n=><button type="button" key={n.id} className={'reminder-item'+(!n.readAt?' is-unread':'')} onClick={()=>void read(n)}>
+    <span className="reminder-dot" aria-hidden="true"/><span className="reminder-copy"><strong>{n.title}</strong><span>{n.body}</span><small>{n.kind==='petAttack'?'灵宠战报':reminderLabels[n.kind]} · {reminderTime.format(n.createdAt)}</small></span>
    </button>):<p className="reminder-empty">{!config?'正在读取提醒…':!unreadOnly?'还没有新提醒。':config.unread?'未读提醒在最近 40 条之前。':'所有提醒都已读完。'}</p>}</div>
   <details className="reminder-options"><summary>提醒偏好与设备设置</summary><p className="hint">选择接收哪些系统通知；站内消息仍保留。</p>
    <div className="reminder-preferences">{reminderKinds.filter(kind=>kind!=='upcoming').map(kind=><label key={kind}><input type="checkbox" checked={config?.preferences[kind]??true} disabled={!config||busy} onChange={event=>void preference(kind,event.target.checked)}/><span>{reminderLabels[kind]}{kind==='bounty'&&<small>积分赛开打前 30 分钟</small>}</span></label>)}</div>
@@ -113,6 +87,5 @@ export default function NotificationSettings({accountId,onOpen,battles=[],name,r
    {denied&&(isIphone()?<><p className="hint">系统已阻止通知。在 iPhone 设置里允许后重新打开：</p><IosDeniedSteps/></>:<p className="hint">系统已阻止通知，请在浏览器或手机通知设置中允许后重新打开。</p>)}{config&&!config.configured&&<p className="hint">系统推送暂不可用；站内提醒仍可查看。</p>}<p className="hint">每台设备单独开启；退出登录会停止这台设备的推送。提醒中心保留最近30天，最多展示40条。</p>
   </details><Dialog open={confirmDisable} onOpenChange={setConfirmDisable}><DialogContent className="app-dialog"><DialogHeader><DialogTitle>关闭这台设备的通知？</DialogTitle><DialogDescription>{config?.incentive?.eligibleOnDevice===false?"关闭这台电脑的通知不会加分或扣分，也不会改变手机通知的积分状态。":"领过首次开启奖励后，主动关闭任意一台手机的通知将扣 30 双打赛季积分；重新开启并验证成功加 10 分，不退还这 30 分。同一次关闭不重复扣；重新开启后再次关闭会重新扣。即使其他手机仍开启，也会扣分。电脑通知不加分也不扣分。在系统中关闭后，下次进入检测到权限关闭也扣分。退出登录、订阅失效不扣分。"}</DialogDescription></DialogHeader><div className="actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setConfirmDisable(false)}>保留通知</button><button type="button" className="primary" disabled={busy} onClick={()=>void disable()}>确认关闭</button></div>{error&&<p role="alert">{error}</p>}</DialogContent></Dialog>{error&&<p className="connection-note" role="status">{error}</p>}
  </section>
- {replay&&<Suspense fallback={<p role="status">正在打开战报…</p>}><PetBattleReplay key={replay.id} log={replay} onClose={()=>setReplay(null)} practice={practice}/></Suspense>}
  </>;
 }

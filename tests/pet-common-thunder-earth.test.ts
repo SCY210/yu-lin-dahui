@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {existsSync,readFileSync} from 'node:fs';
 import {petCatalog,petDrawPool,petEggOdds,petElementsOf,petGrade,petRarity,sameElement} from '../lib/domain/pet-catalog';
 import {fight,petMaxHp,petSkills} from '../lib/domain/pet-battle-rules';
 import {petTalents,petWeeklyLimit} from '../lib/domain/pet-buffs';
@@ -39,15 +38,5 @@ test('两只都有四招（含一招闪避或护体）、天赋和常见灵宠�
     const r=flip?fight({kind:b as never,stage,level:5,hp:mb,max:mb},{kind:a,stage,level:5,hp:ma,max:ma},i*7919+13):fight({kind:a,stage,level:5,hp:ma,max:ma},{kind:b as never,stage,level:5,hp:mb,max:mb},i*7919+13);
     if((r.winner===0)!==flip)w++;c++}}
   assert.ok(w/c>.4&&w/c<.6,`${a} ${stage} ${(w/c*100).toFixed(1)}%`);
- }
-});
-
-test('三阶模型和小图都在：模型登记同一个种类，舞台名录能读到',()=>{
- const stage=readFileSync('public/lingchong/stage.html','utf8');
- for(const [kind,label] of added){
-  const js=readFileSync(`public/lingchong/pets/${kind}.js`,'utf8');
-  assert.ok(js.includes(`LP.${kind} = {`)&&js.includes(`label: '${label}'`)&&js.includes(`modelId='${kind}'`));
-  assert.ok(stage.includes(`['${kind}', 'pets/${kind}.js?v=`));
-  for(const form of ['baby','adult','ascend'])assert.ok(existsSync(`public/lingchong/icons/${kind}-${form}.webp`),kind+form);
  }
 });
