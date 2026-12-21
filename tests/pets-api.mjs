@@ -10,7 +10,7 @@ import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petsApi={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {clubPartsRequest,mergeClubParts} from './lib/client/club-parts';export {battleRulesVersion,shanhaiWaterSince,petStats,petDefense,fight,rewardShare} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor,petKinds} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {petSummonPool} from './lib/domain/pet-summon';export {clubPartsRequest,mergeClubParts} from './lib/client/club-parts';export {battleRulesVersion,shanhaiWaterSince,petStats,petDefense,fight,rewardShare} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor,petKinds} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'pets'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'pets'}));
  b.onLoad({filter:/.*/,namespace:'pets'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__petsApi.env;':'export const getAppUser=async()=>globalThis.__petsApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -82,7 +82,9 @@ try{
  r=await post('member1','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,403);
  r=await post('owner','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();assert.equal(api.treasureBalance(stored,'p1','pet'),1050);assert.equal(stored.players.find(x=>x.id==='p1').pets.items.length,2);
- assert.equal(stored.players.find(x=>x.id==='p1').pets.summon.misses,1,'收回不改保底计数');
+ // 这一抽是随机的：出了 SSR 或 SP 保底计数归零，否则是 1。收回不改它。
+ const drawn=p.pets.summon.log[0].eggs[0].k,high=[...api.petSummonPool.SSR,...api.petSummonPool.SP].includes(drawn);
+ assert.equal(stored.players.find(x=>x.id==='p1').pets.summon.misses,high?0:1,'收回不改保底计数');
  // 初灵蛋停售：旧客户端的购买请求不收费、不加库存；普通球友不能赠送（宗主可以送，见单元测试）。
  assert.ok(!('pokeEgg' in mine));
  const beforeRetired=await api.load();
