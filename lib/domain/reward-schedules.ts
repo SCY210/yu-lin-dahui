@@ -149,8 +149,8 @@ function writableCopy(s:State):State{
 }
 
 /** One plan per SQLite transaction: don't combine the write cost or failures of all active plans. */
-export function settleRewardSchedule(previous:State,now:number){
- const pending=(previous.settings.rewardSchedules??[]).filter(p=>p.status==='active'&&dueAt(p)<=now)
+export function settleRewardSchedule(previous:State,now:number,leaveOut?:(plan:RewardSchedule)=>boolean){
+ const pending=(previous.settings.rewardSchedules??[]).filter(p=>p.status==='active'&&dueAt(p)<=now&&!leaveOut?.(p))
   .sort((a,b)=>dueAt(a)-dueAt(b)||a.id.localeCompare(b.id))[0];
  if(!pending)return null;
  const next=writableCopy(previous),plan=next.settings.rewardSchedules!.find(p=>p.id===pending.id)!;

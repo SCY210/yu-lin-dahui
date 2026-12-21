@@ -1,6 +1,7 @@
 import {changesOnlyMemberData} from './club-write-scope';
 import {apply} from './domain/commands';
 import {env} from 'cloudflare:workers';
+import {petsFrozen} from './pet-freeze';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from './domain/automatic-coins';
 import {coinRewardStart} from './coin-reward-clock';
 import {grantPetDeputyGift,grantFeiyueDeputyGift} from './domain/pet-deputy-gift';
@@ -46,12 +47,14 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
+ // 灵宠搬到寻灵以后（lib/pet-freeze.ts）这里不再跑任何灵宠结算，灵宠资料只读。
+ const frozen=await petsFrozen();
  let slotsChanged=false;
- for(const p of state.players)if(p.pets&&settlePetSlots(p.pets,storageClock(state,p,now)))slotsChanged=true;
- const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now),grantHostRaidTeam(state,now)].some(Boolean),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[slotsChanged,autoCarry(state,now),advancePetRaid(state,now),advancePetCup(state,now)].some(Boolean);
- const puniTrainingChanged=refundPuniSealTraining(state,now);
- const coinSplitChanged=splitPetCoins(state,now);
- const supportChanged=settlePetSupport(state,now);
+ if(!frozen)for(const p of state.players)if(p.pets&&settlePetSlots(p.pets,storageClock(state,p,now)))slotsChanged=true;
+ const launchGiftsChanged=!frozen&&grantPetLaunchGifts(state,now),deputyGiftChanged=!frozen&&[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now),grantHostRaidTeam(state,now)].some(Boolean),levelCurveChanged=!frozen&&migratePetLevelCurve(state,now),levelBaselineChanged=!frozen&&[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=!frozen&&[slotsChanged,autoCarry(state,now),advancePetRaid(state,now),advancePetCup(state,now)].some(Boolean);
+ const puniTrainingChanged=!frozen&&refundPuniSealTraining(state,now);
+ const coinSplitChanged=!frozen&&splitPetCoins(state,now);
+ const supportChanged=!frozen&&settlePetSupport(state,now);
  // old 灵宠, 机缘阁 and 灵环 audit records move out of the state, a few hundred at a time (lib/audit-archive.ts)
  const archived=archiveAudits(state,now);
  const quiet=!coinSplitChanged&&!supportChanged&&!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;

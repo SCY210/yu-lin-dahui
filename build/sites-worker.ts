@@ -18,6 +18,7 @@ export {PetDuelRoom} from '../lib/pet-duel-room';
 export {PetDuelLobby} from '../lib/pet-duel-lobby';
 export {LingyuanRoom} from '../lib/lingyuan-room';
 import {lingyuanSocket} from '../lib/lingyuan-socket';
+import {petApi,petsFrozen} from '../lib/pet-freeze';
 export {ClubReader} from '../lib/club-reader-object';
 
 export default {
@@ -52,6 +53,9 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     if(moved)return moved;
     stage.name = 'hosting';
     request = hostingRequest(request, env.YULIN_HOSTING_PROVIDER);
+    // 灵宠搬到寻灵以后，羽林大会的灵宠接口和斗法、灵缘连接一律 410（lib/pet-freeze.ts）。
+    if (env.DB && petApi(new URL(request.url).pathname) && await petsFrozen(env.DB))
+      return secureResponse(Response.json({error: '灵宠已经搬到寻灵'}, {status: 410, headers: {'Cache-Control': 'no-store'}}), request);
     stage.name = 'duel';
     const duel = petDuelSocket(request, env);
     if (duel) return duel;

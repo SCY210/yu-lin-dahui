@@ -1,10 +1,11 @@
 import {rememberHistoryKey} from './history-key';
 import { env } from 'cloudflare:workers';
-import { emptyState, type State, type Account } from './domain/types';
+import { DomainError, emptyState, type State, type Account } from './domain/types';
 import { parseStoredObject, PersistenceError } from './persistence-payload';
 import type { ClubReadVersion } from './club-read-cache';
 import {profileRestrictionsFromConfig} from './profile-policy-config';
 import {createIncrementalStore,type CheckedWrite} from './incremental-store';
+import {petChangeIn,petsFrozen} from './pet-freeze';
 // 积分变化 (ratingChanges) is not here since 2026-12-12: every maintenance pass rebuilds it (lib/domain/ranking.ts
 // replayRating), so it is neither loaded nor saved; its D1 rows stay untouched (drizzle/0019_audit_archive.sql).
 const names = ['accounts', 'players', 'events', 'bookings', 'registrations', 'attendance', 'rounds', 'matches', 'costs', 'settlements', 'payments', 'seasons', 'audits', 'challenges', 'tagVotes', 'awardVotes', 'photos', 'treasureProducts', 'treasureOrders', 'treasureLedger', 'treasureRewardClaims', 'accountNoticeReceipts'] as const;
@@ -149,6 +150,8 @@ function stateFromRows(result: D1Result<Record<string, unknown>>[]): State {
 export async function committed(key: string) { return !!(await raw().prepare('SELECT revision FROM commits WHERE key = ?').bind(key).first()); }
 export async function save(s: State, key: string, previous: State, extra: D1PreparedStatement[] = [], beforeChanges: D1PreparedStatement[] = [], checked?: {from:number;until:number}) {
     const db = raw();
+    // 灵宠搬到寻灵以后，任何改灵宠的写入整批拒绝（lib/pet-freeze.ts）。
+    if (await petsFrozen(db)) { const what = petChangeIn(previous, s); if (what) throw new DomainError(`409 ${what}已经搬到寻灵，这里不能再改`); }
     const qs = [db.prepare('INSERT INTO commits(revision,key,at) VALUES(?,?,?)').bind(s.revision + 1, key, Date.now()), ...beforeChanges];
     // A unique revision is the optimistic transaction gate. A losing writer's entire D1 batch rolls back.
     // 行数、顺序及主键都没变时可以直接按位置对照，修改行内容仍须逐条比较。

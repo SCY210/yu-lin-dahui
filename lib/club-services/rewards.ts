@@ -1,11 +1,11 @@
 import type {ClubStorage} from './storage';
 import {rewardScheduleLimits,settleRewardSchedule} from '../domain/reward-schedules';
 
-export async function runRewardSchedules(store:Pick<ClubStorage,'load'|'commit'|'conflict'>,now:number){
+export async function runRewardSchedules(store:Pick<ClubStorage,'load'|'commit'|'conflict'>,now:number,skip?:Parameters<typeof settleRewardSchedule>[2]){
  let previous=await store.load({incremental:true,shared:true}),completed=0;
  // Each plan is isolated in one D1 batch, no more than the maximum active plan count per tick.
  for(let conflicts=0;completed<rewardScheduleLimits.maxActive;){
-  const result=settleRewardSchedule(previous,Math.max(now,Date.now()));
+  const result=settleRewardSchedule(previous,Math.max(now,Date.now()),skip);
   if(!result)return completed>0;
   // A slow state read or local calculation may cross the end of a chosen ten-minute slot. Re-evaluate without persisting the draft.
   if(result.readyAtCommit&&!result.readyAtCommit(Math.max(now,Date.now())))continue;
