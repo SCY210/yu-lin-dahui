@@ -37,6 +37,8 @@ import {feeMembers} from '../lib/domain/fee-transfers';
 import {groupEvents} from '../lib/client/home-today';
 import PullToRefresh from './pull-to-refresh';
 import './mobile-sections.css';
+// 顶栏的样式（原来跟着「灵宠园」按钮一起加载）。
+import './club-sections.css';
 import AppLoading from './app-loading';
 import ProfileImagePreload from './profile-image-preload';
 import './compact-interface.css';
@@ -78,12 +80,8 @@ const ChangePassword=lazy(()=>import('./change-password'));
 const ChangeUsername=lazy(()=>import('./change-username'));
 const OwnerOffice=lazy(()=>import('./owner-office'));
 const TreasureShop=lazy(()=>import('./treasure-shop'));
-import ClubSectionButton from './club-sections';
-import type {SiteInfo} from '../lib/site-mode';
-import {goToSite} from '../lib/client/site-handoff';
 import {TreasureIcon} from './treasure-entry';
 import BonusPopup from './bonus-popup';
-import {useRedPacketPopup} from './red-packet';
 import {prepareTreasureForm,formWriteRequestId} from '../lib/client/treasure-write';
 import {registerClubWebMcp} from '../lib/client/club-webmcp';
 const AccountManager=lazy(()=>import('./account-manager'));
@@ -122,21 +120,15 @@ type DeletedEvent=ClubData['deletedEvents'][number];
 type ActionResponse={error?:string;actorMismatch?:boolean;preview?:unknown;[key:string]:unknown};
 const auditActions:Record<string,string>={bookingClaim:'认领 / 纠正约场时段',pairingOdds:'临时排场概率',apartPairs:'不同场名单',eventRanking:'设置活动积分赛',enableRoleRankedEvents:'启用积分赛管理权限',pointsNext:'添加下一场积分赛',guestLevel:'修改来宾水平',guestGender:'修改来宾性别',feeAdvance:'设置场地或费用的垫付人',feeTransferPaid:'标记费用转账',friendSignup:'添加朋友并接龙',noShow:'缺席判负',noShowArrived:'缺席后确认到场',pointsStart:'开始积分赛',pointsPlay:'开始比赛',pointsLate:'迟到扣分与换人',pointsPresence:'确认到场或撤销误标',pointsReplace:'迟到后重新补排',tournamentDraw:'赛事抽签分组',tournamentStart:'赛事开赛',tournamentKnockout:'生成淘汰赛',tournamentReopen:'返回小组赛',schedulingMode:'切换排场方式',liveLineup:'调整本局上场人员',profileGender:'修改性别',profilePhone:'填写电话号码',notifyFees:'提醒未付款的球友',feePaid:'标记或撤销已付款',feePayeeRemove:'删除常用收款人',feeRecipient:'设置收款人和电话',liveStart:'开始实时排场',livePause:'暂停或恢复实时排场',livePreference:'调整轮休意愿',liveReady:'轮休后准备上场',repairEventDate:'修正活动日期',enableAllRanked:'统一所有对局计入积分',matchScoring:'修正对局计分方式',repairPlannedScoring:'修复预排积分赛计分',enableSignedRanking:'启用输赢加减分',enableEloRealms:'启用修为境界',grantPoints:'手动调整积分 / 修为',blockedWords:'更新屏蔽词',mergeEvents:'合并活动与场地接龙',initialize:'初始化群组',join:'加入群组',profile:'修改球友姓名',profileDetails:'修改球员档案',friend:'创建代报球友',event:'创建活动',eventStatus:'修改活动状态',deleteEvent:'删除活动',restoreEvent:'恢复活动',eventEdit:'编辑活动',booking:'新增场地预约',bookingEdit:'调整场地预约',bookingCancel:'取消场地',courtRegister:'场地接龙',courtCancel:'取消场地接龙',courtMoveQueue:'调整场地候补',register:'活动报名',cancel:'取消报名',moveQueue:'调整候补顺序',attendance:'历史参加记录',attendanceEdit:'修正历史参加记录',generate:'生成分组',swap:'交换球友',moveCourt:'调整比赛场地',lock:'锁定分组',publish:'发布分组',start:'开始比赛',cancelRound:'取消轮次',score:'录入比赛结果',void:'作废比赛',restoreMatch:'恢复作废比赛',cost:'记录费用',costOverride:'修正球费时段',bookingBearer:'调整场地费用承担',deleteCost:'移除费用',modes:'调整分摊模式',exemption:'调整费用豁免',settle:'保存费用分摊',settings:'编辑群组规则',rating:'调整初始实力',demo:'历史测试操作',role:'调整账号权限',simulationAccess:'调整长老权限',historyRules:'重算历史规则',challenge:'发起复仇',challengeRespond:'回应复仇',challengeMatch:'安排复仇局',tagVote:'打法标签投票',awardVote:'球友评选投票',playSettings:'调整活动玩法',handicap:'确认让分',createAccount:'开通道友账号',resetPassword:'重置道友密码',changeOwnPassword:'修改本人密码',changeUsername:'修改登录账号',changeLoginUsername:'修改登录账号',bind:'绑定账号登录',photoUpload:'上传照片',defaultAttendance:'启用默认参加',protectClubOwner:'启用宗主最高权限保护',createTrialAccounts:'开通试用账号'};
 Object.assign(auditActions,{petSoulRelease:'仓库灵宠返魂',treasureProduct:'编辑宝阁宝物',treasureGrant:'调整羽币',treasureGiftPack:'发放宗门赏赐',treasureLottery:'宗主抽奖',treasureRedPacket:'宗主发红包',treasureRedeem:'兑换宝阁宝物',treasureOrder:'处理宝阁兑换',treasureHornUse:'使用传音玉简',frameDraw:'抽机缘匣',frameSell:'出售灵环',frameSwap:'调整球友灵环',frameUpgrade:'升级灵环',talismanBuy:'购买灵符',talismanUse:'使用灵符',talismanSettings:'调整灵符',treasureStreakReward:'调整连续到场奖励',bountySettings:'调整悬赏令',bountyRespond:'回应悬赏令'});
-export default function ClubApp({site}:{site?:SiteInfo}={}){
+export default function ClubApp(){
  const wuxia=useVisualTheme();
- // 灵宠园已从羽林大会拆出（2026-12-21 宗主），在寻灵站（私有仓库 xunling-web）；点灵宠园带着登录跳过去（docs/GARDEN_SITE.md）。
- const gardenAway=site?.gardenOrigin;
+ // 灵宠园已从羽林大会拆出（2026-12-21 宗主），在寻灵站（私有仓库 xunling-web）；羽林大会里也不再放去寻灵的按钮（docs/GARDEN_SITE.md）。
  const [binding,setBinding]=useState(false),[changingPassword,setChangingPassword]=useState(false),[changingUsername,setChangingUsername]=useState(false),[genderAsked,setGenderAsked]=useState(false),[phoneAsked,setPhoneAsked]=useState(false);
  const [rankingPeriod,setRankingPeriod]=useState('quarterly'),[rankingFormat,setRankingFormat]=useState<'all'|'singles'>('all');
  const [year,setYear]=useState(Number(month(Date.now()).slice(0,4))),[data,setData]=useState<any>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[period,setPeriod]=useState(month(Date.now())),[form,setForm]=useState<Form|null>(null),[danger,setDanger]=useState<any>(null),[preview,setPreview]=useState<any>(null);
- const {route,navigation}=useClubNavigation(data?.me?.id??data?.user?.id,gardenAway?'away':'club');
- const leavingForGarden=useRef(false),leaveForGarden=gardenAway?()=>void goToSite(gardenAway):undefined;
- useEffect(()=>{
-  if(route.page!=='pets'||!navigation||leavingForGarden.current)return;
-  // 留下约场首页，从灵宠园站按返回能回到这里；再带着登录去灵宠园站。没配灵宠园站时只回首页。
-  navigation.replaceRoute({page:'home'});if(!gardenAway)return;
-  leavingForGarden.current=true;void goToSite(gardenAway);
- },[gardenAway,route.page,navigation]);
+ const {route,navigation}=useClubNavigation(data?.me?.id??data?.user?.id,'club');
+ // 旧的灵宠园链接（?page=pets）回约场首页。
+ useEffect(()=>{if(route.page==='pets'&&navigation)navigation.replaceRoute({page:'home'})},[route.page,navigation]);
  const {page,eventId,tab,playerId:profilePlayerId,socialTab}=route;
  // 排名 builds thousands of elements (rows, realm badges, the podium's moving frames). After the first visit it stays
  // mounted but hidden (React Activity: no effects, display:none), so coming back shows it at once instead of building it again.
@@ -150,8 +142,6 @@ export default function ClubApp({site}:{site?:SiteInfo}={}){
  useEffect(()=>{const selection=navigation?.rankingSelection;if(selection){setPeriod(selection.period);setYear(selection.year);setRankingPeriod(selection.rankingPeriod);setRankingFormat(selection.format==='singles'?'singles':'all')}},[navigation,route]);
  const [deferredBonuses,setDeferredBonuses]=useState<{accountId:string;ids:string[]}>({accountId:'',ids:[]});
  const visitBonuses=(data?.me?.bonusNotices??[]).filter((n:{id:string})=>deferredBonuses.accountId!==data?.me?.id||!deferredBonuses.ids.includes(n.id));
- // 赠礼和红包只在寻灵的灵宠园弹出（2026-12-21 灵宠园拆出），这里只给「灵宠园」按钮亮红点。
- const waitingGifts:{id:string}[]=data?.me?.giftNotices??[];
  // 约场仍接收 MVP、活动悬赏与录分提醒；礼物只在游戏区展示和确认。
  // A bounty offer pops up once per visit (docs/BOUNTIES.md); closing it leaves the offer on the home and activity pages.
  const [laterBounties,setLaterBounties]=useState<string[]>([]);
@@ -324,10 +314,6 @@ export default function ClubApp({site}:{site?:SiteInfo}={}){
  const trueName=(id:string)=>{const p=data?.players?.find((p:ClubData['players'][number])=>p.id===id);return p?.trueName??p?.name??'未知道友'};
  const myGender:string|undefined=data?.players?.find((p:PlayerView)=>p.id===data?.me?.playerId)?.profile?.gender;
  const myPhone:string|undefined=data?.players?.find((p:PlayerView)=>p.id===data?.me?.playerId)?.profile?.phone;
- // the room this tab had open comes back after a reload (a new version of the site while matching), while that duel is on
- const liveDuel=data?.treasureShop?.pets?.battle?.duel?.current;
- // 自己出招的斗法打到一半（2026-12-13）也在约战房间里打：重新打开页面时照样回到房间
- const manualId=data?.treasureShop?.pets?.battle?.manual?.id,liveDuelId=liveDuel?.status==='accepted'?liveDuel.id:manualId?'battle:'+manualId:undefined;
  const open=(title:string,a:string,v:Record<string,unknown>,fields:Field[],convert?:Form['convert'],description?:string)=>setForm(prepareTreasureForm({title,action:a,values:v,fields,convert,description}));
  live.current.open=open;
  // 未改动球员和榜单选择时，保留档案回调，避免后台排名的每一行都收到新属性。
@@ -359,12 +345,9 @@ export default function ClubApp({site}:{site?:SiteInfo}={}){
  const regs=(ev:any)=>data.registrations.filter((r:any)=>r.eventId===ev.id&&r.status!=='cancelled').sort((a:any,b:any)=>a.sequence-b.sequence);
  const eventCard=(ev:ClubData['events'][number])=>{const capacity=eventCapacitySummary(ev,data.bookings,data.registrations);return <button className="event-card" key={ev.id} onClick={()=>openEvent(ev.id)}><div className="date-box"><b>{fmt(ev.start,{day:'2-digit'}).replace(/\D/g,'')}</b><span>{fmt(ev.start,{month:'numeric'})}</span><small>{fmt(ev.start,{weekday:'short'})}</small></div><div className="event-info"><div className="row"><h3>{ev.title}</h3><EventStatusBadge e={ev} capacity={capacity}/></div><p><span>{formatLabel(eventFormat(ev))}</span> · <span className="event-card-time"><Clock size={15}/>{hm(ev.start)}–{hm(ev.end)}</span> · <span className="event-card-venue">{ev.venue}</span></p><div className="row event-capacity-row"><span className="event-capacity-count" aria-label={(capacity.scoped?'高峰人数':'已报名')+capacity.occupied+'，上限'+capacity.capacity+(capacity.slots>1?'个名额':'人')} title={capacity.people+'位球友，各场高峰合计'+capacity.occupied+'人'}><Users size={15}/>{capacity.scoped?'高峰 ':''}<strong>{capacity.occupied} / {capacity.capacity}</strong>{capacity.slots>1?'名额':'人'}<span className="event-capacity-slots">· {capacity.slots}时段</span></span><span className="muted">我：{labels[regs(ev).find((r:ClubData['registrations'][number])=>r.playerId===data.me.playerId)?.status]??'尚未报名'}</span></div>{eventFormat(ev)==='practice'&&<small className="prewrap">{ev.note}</small>}{capacity.courts.length>1&&<small>{capacity.courts.length} 个场地时段 · 点开查看接龙</small>}<PointsMatchBadge e={ev}/></div><EventCardDecoration/></button>};
  function newEvent(tournament=false){const form=newEventForm(Date.now(),tournament,canManageRankedEvent(data.me),feeMembers(data.players));open(form.title,form.action,form.values,form.fields,form.convert,form.description)}
- // 沿用俱乐部快照与红包过期时钟；约场区不弹、不认领、不记已读，不加请求。
- const redPopup=useRedPacketPopup(data?.me?.playerId&&page!=='simulation'?data.redPackets:undefined,true);
- const pets=data?.treasureShop?.pets,battle=pets?.battle,raidNotice=battle?.raid?.raid;
+ const battle=data?.treasureShop?.pets?.battle;
  // 资格改变时丢弃旧计数、旧卡片和仍在等待的请求，复用正常的提醒加载流程。
  const reminderScope=JSON.stringify([data?.me?.id,!!battle?.banReason]);
- const gameNotice=!!(waitingGifts.length||redPopup.waiting?.length||battle?.unseen||liveDuelId||liveDuel&&!liveDuel.mine||raidNotice?.on||pets?.weeklyTrial?.cleared&&!pets.weeklyTrial.claimed);
  const courtDuel=!!data?.me&&page!=='simulation'&&startedDuels(data,Date.now()).length>0;
  if(scopePending(data,activityScope))return error?<main className="shell"><p className="error">{error}</p><button className="primary" onClick={()=>void refresh()}>重新加载</button><button className="ghost" onClick={()=>setPage('events')}>返回活动</button></main>:<AppLoading/>;
  const viewedRules=data?.seasons?.find((s:any)=>s.id===period)?.rules??data?.settings?.rules;
@@ -382,7 +365,7 @@ export default function ClubApp({site}:{site?:SiteInfo}={}){
    <ClubHeaderTheme/><EyeCareToggle/>
    {page==='home'&&data.me&&<TreasureIcon balance={data.treasureShop?.balance??0} active={false} onOpen={()=>setPage('treasure')}/>}
    {page==='home'&&<ReminderButton key={reminderScope} accountId={data.me?.id} refreshKey={page} onOpen={()=>setPage('reminders')}/>}
-  </div>{data.me&&leaveForGarden&&<ClubSectionButton navigation={navigation} garden={false} notice={gameNotice} away={leaveForGarden}/>}{admin&&<span className="badge">{data.me.isOwner?'宗主 · 最高权限':'副宗主'}</span>}{!admin&&data.me?.simulationTester&&<span className="badge">长老</span>}</div>
+  </div>{admin&&<span className="badge">{data.me.isOwner?'宗主 · 最高权限':'副宗主'}</span>}{!admin&&data.me?.simulationTester&&<span className="badge">长老</span>}</div>
  </header>}
  {data.me&&page!=='simulation'&&<HornBanner horns={data.hornBroadcasts} name={name} onOpen={()=>setPage('treasure')}/>}{data.me&&page!=='simulation'&&<BountyHonorBanner honors={data.bountyHonors} name={name} onOpen={id=>openEvent(id,'overview')}/>}
  {courtDuel&&<Deferred><DuelAlert data={data} blocked={busy||!!popupBounty||visitBonuses.length>0||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername} onOpenMatch={(id:string,matchId:string)=>openMatch(id,matchId)}/></Deferred>}{data.me&&page!=='simulation'&&<Deferred><ScoreReminder key={data.me.id} ctx={context} onOpenMatch={(id,matchId)=>openMatch(id,matchId,true)} hideBar={page==='home'} blocked={busy||visitBonuses.length>0||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername}/>{popupBounty&&!visitBonuses.length&&!busy&&!error&&!form&&!danger&&!preview&&!binding&&!changingPassword&&!changingUsername&&<BountyOffer offer={popupBounty} title={data.events.find((e:Event)=>e.id===popupBounty.eventId)?.title??''} busy={busy} onLater={()=>setLaterBounties(l=>[...l,popupBounty.eventId+'|'+popupBounty.playerId])} onRespond={accept=>{setLaterBounties(l=>[...l,popupBounty.eventId+'|'+popupBounty.playerId]);void action('bountyRespond',{eventId:popupBounty.eventId,playerId:popupBounty.playerId,accept},false).catch(()=>{})}}/>}<BonusPopup notices={visitBonuses} busy={busy} blocked={busy||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername} onDismiss={ids=>setDeferredBonuses(current=>({accountId:data.me.id,ids:[...(current.accountId===data.me.id?current.ids:[]),...ids]}))} acknowledge={ids=>action('bonusSeen',{ids},false)}/></Deferred>}

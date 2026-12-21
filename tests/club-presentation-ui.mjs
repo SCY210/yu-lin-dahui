@@ -14,11 +14,11 @@ for(const component of ['ClubHeaderTheme','ClubWelcome','EventCardDecoration']){
 // 首页欢迎区在最上面，首页不再列「近期球局」（2026-12-14 宗主：活动卡片不该出现在首页）。
 assert.match(source,/\{page==='home'&&<>\s*<ClubWelcome\b[\s\S]*?className="heading home-heading"[\s\S]*?<\/ClubWelcome>[\s\S]*?<HomeToday\b/);
 assert.doesNotMatch(source,/renderUpcoming|<\/HomeToday>/);
-assert.match(source,/<ClubHeaderTheme\s*\/>[\s\S]*?<ClubSectionButton\b/);
+assert.match(source,/import '\.\/club-sections\.css';/);
 // 顶栏只在首页；顶栏随页面滚走，不吸顶（2026-12-14 宗主）。灵宠园已拆到寻灵站（2026-12-21），这里不再有灵宠园页。
 assert.match(source,/\{page==='home'&&<header\b/);assert.doesNotMatch(source,/page==='pets'&&<|GardenLogo|PetHome|gardenSite/);
-// 「灵宠园」按钮在顶栏第二行宗主徽章旁边，不在底栏，点了带着登录跳到寻灵站；没配寻灵站地址就不显示（2026-12-21）。
-assert.match(source,/<\/div>\{data\.me&&leaveForGarden&&<ClubSectionButton\b[^>]*\/>\}\{admin&&<span className="badge">/);
+// 羽林大会里不再放去寻灵的「灵宠园」按钮（2026-12-21 宗主）；顶栏第二行只有宗主徽章。
+assert.doesNotMatch(source,/ClubSectionButton|club-switch|goToSite/);assert.match(source,/<\/div>\{admin&&<span className="badge">/);
 assert.match(source,/\['ranking','排名',Trophy\],\['me','我的',User\]\]/);assert.doesNotMatch(source,/GardenNavButton/);
 assert.match(source,/<div className="brand-lockup"><BrandLogo\/>/);
 const sections=readFileSync('app/club-sections.css','utf8'),headerRule=sections.match(/\.club-header\{([^}]*)\}/)[1];
