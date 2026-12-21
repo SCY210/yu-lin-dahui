@@ -151,7 +151,7 @@ test('pet actions go through the command entry for members, and other members on
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
  assert.equal(own.treasureShop.pets.items[0].affinity,2);
  const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
- assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat','crystallion','roselion','mink','pangolin','huodou','wenyao','feilian','dangkang','kui'],'the owner may give nonexclusive pets outside boss raids');
+ assert.deepEqual(seenByOwner.giftablePets,[...petCatalog.map(p=>p.id)],'the owner may give any pet (2026-12-21)');
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
 
@@ -168,7 +168,7 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
- assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat','crystallion','roselion','mink','pangolin','huodou','wenyao','feilian','dangkang','kui'],'gift-only types remain visible after receiving one');
+ assert.deepEqual(seen().giftablePets,[...petCatalog.map(p=>p.id)],'every type remains visible after receiving one');
  assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
  // Any eligible pet, including gift-only kinds, may be given more than once.
  await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);
@@ -372,7 +372,7 @@ test('所有灵宠的每一级都提升攻击、防御和气血，属性成长�
 });
 
 
-test('四种初灵蛋不新增赠予、不进入基础池',async()=>{
+test('四种初灵蛋不进入基础池，只有宗主能赠送',async()=>{
  for(const kind of ['fairy','psyduck','arceus','pikachu'] as const){
   const s=fixture(),owner=acct(s,'A'),deputy=acct(s,'B'),member=acct(s,'C');deputy.role='admin';
   assert.ok(!petDrawPool.includes(kind)&&!petEggOdds.some(o=>o.kind===kind));
@@ -381,9 +381,9 @@ test('四种初灵蛋不新增赠予、不进入基础池',async()=>{
   await assert.rejects(()=>apply(s,member,'petGift',{playerId:'C',kind},t0),/只有宗主/);
   await assert.rejects(()=>apply(s,deputy,'petGift',{playerId:'C',kind},t0),/只有宗主/);
   const old=petGift(s,owner,{playerId:'C',kind:'dragon'},t0-1),h=s.players.find(p=>p.id==='C')!.pets!,nest=h.nest;
-  const before=petCoinBalance(s,'C');await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'C',kind},t0),/已下架/);
+  const before=petCoinBalance(s,'C');await apply(s,owner,'petGift',{playerId:'C',kind},t0);
   assert.equal(h.nest,nest);assert.ok(h.items.includes(old));assert.equal(petCoinBalance(s,'C'),before);
-  assert.equal(h.items.filter(p=>p.kind===kind).length,0);
+  assert.equal(h.items.filter(p=>p.kind===kind&&p.source==='gift').length,1);
  }
 });
 
@@ -497,15 +497,15 @@ test('初灵蛋停售但保留历史价格；普通灵蛋仍可购买',async()=>
  assert.equal(view(s,'B',t0).pillPrice,50);assert.equal(view(s,'B',t0).breakItem.price,150);
 });
 
-test('昆仑四灵不进基础蛋池，也不能手动赠予',async()=>{
+test('昆仑四灵不进基础蛋池，宗主可以赠予',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
  const v=view(s,'B',t0),sold=v.eggOdds.map(o=>o.kind);
  for(const kind of petRaidKinds){
   assert.ok(!sold.includes(kind),kind+' is in no 宝阁灵蛋');assert.ok(!petDrawPool.includes(kind),kind+' is not drawn for free');
-  assert.throws(()=>petGift(s,owner,{playerId:'B',kind},t0),/不能手动赠予/);
+  assert.equal(petGift(s,owner,{playerId:'B',kind},t0).kind,kind);
  }
  assert.ok(!('kunlunEgg' in v),'no 昆仑灵蛋 before any 首领战');
- assert.deepEqual(view(s,'A',t0).giftKinds.filter(k=>isRaidPet(k)),[]);
+ assert.deepEqual(view(s,'A',t0).giftKinds.filter(k=>isRaidPet(k)),petRaidKinds);
  assert.throws(()=>petEggBuy(s,b,{egg:'kunlun',expectedPrice:100,requestId:crypto.randomUUID()},t0),/首领战结束以后/);
 });
 

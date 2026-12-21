@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState} from '../lib/domain/types';
-import {clubOwnerId} from '../lib/domain/ownership';
+import {clubOwnerId,isClubOwner} from '../lib/domain/ownership';
 import {grantPetDeputyGift,grantFeiyueDeputyGift} from '../lib/domain/pet-deputy-gift';
 import {giftablePets,petGift,petView,newPet} from '../lib/domain/pets';
 import {petKinds,petDrawPool,petEggOdds,petPokeEggOdds,petKunlunEggOdds,petHoldLimit,petLevelOf,affinityFor} from '../lib/domain/pet-catalog';
@@ -44,10 +44,21 @@ test('满仓稍后重试；身份不唯一、停用、来宾和其他俱乐部�
  for(const change of [(x:typeof s)=>{x.accounts[2].role='admin'},(x:typeof s)=>{x.accounts[1].role='member'},(x:typeof s)=>{x.players[1].enabled=false},(x:typeof s)=>{x.players[1].guestEventId='guest';x.accounts.splice(1,1)},(x:typeof s)=>{x.settings.ownerAccountId='other'}]){const x=fixture();change(x);const old=structuredClone(x);assert.equal(grantPetDeputyGift(x,coinEpoch),false);assert.deepEqual(x,old)}
  const prior=fixture();const pet=newPet('puni','gift',coinEpoch);prior.players[1].pets={items:[pet]};assert.equal(grantPetDeputyGift(prior,coinEpoch+1),true);assert.equal(prior.players[1].pets.items.length,1);assert.equal(prior.settings.petDeputyGift!.petId,pet.id);
 });
-test('谱尼不进任何蛋池或普通赠予列表，不能伪造发放给别人，也不能夺走',()=>{
+test('宗主可以送任何一种灵蛋，副宗主一种也不能送（2026-12-21 宗主）',()=>{
+ assert.deepEqual(giftablePets(),[...petKinds]);
+ for(const kind of petKinds){
+  const s=fixture(),owner=s.accounts[0],deputy=s.accounts[1],target=s.players[2].id;
+  assert.ok(isClubOwner(s,owner)&&!isClubOwner(s,deputy)&&deputy.role==='admin');
+  assert.throws(()=>petGift(s,deputy,{playerId:target,kind},coinEpoch),/403/,kind+' 副宗主不能送');
+  const pet=petGift(s,owner,{playerId:target,kind},coinEpoch);
+  assert.equal(pet.kind,kind);assert.equal(pet.source,'gift');assert.ok(s.players[2].pets!.items.some(x=>x.id===pet.id));
+ }
+ const s=fixture();assert.deepEqual(petView(s,s.accounts[0],undefined,coinEpoch).giftKinds,[...petKinds]);assert.deepEqual(petView(s,s.accounts[1],undefined,coinEpoch).giftKinds,[]);
+});
+test('谱尼不进任何蛋池；只有宗主能赠送，别人伪造不了，也不能夺走',()=>{
  assert.ok(!petDrawPool.includes('puni'));for(const pool of [petEggOdds,petPokeEggOdds,petKunlunEggOdds])assert.ok(!pool.some(x=>x.kind==='puni'));
- const s=fixture();for(const a of s.accounts)for(const p of s.players)assert.throws(()=>petGift(s,a,{playerId:p.id,kind:'puni'},coinEpoch));
- assert.ok(!giftablePets().includes('puni'));assert.ok(!petView(s,s.accounts[1],undefined,coinEpoch).giftKinds.includes('puni'));
+ const s=fixture();for(const a of s.accounts.filter(a=>!isClubOwner(s,a)))for(const p of s.players)assert.throws(()=>petGift(s,a,{playerId:p.id,kind:'puni'},coinEpoch),/403/);
+ assert.ok(giftablePets().includes('puni'));assert.ok(!petView(s,s.accounts[1],undefined,coinEpoch).giftKinds.includes('puni'),'副宗主看不到赠送清单');
  grantPetDeputyGift(s,coinEpoch);const pet=s.players[1].pets!.items[0];assert.match(ropeBlock(s,s.players[2],s.players[1],pet,coinEpoch)!,/缚灵索玩法已经取消/,'nobody can take it: the 缚灵索 is gone (2026-12-13)');
 });
 test('谱尼同阶段同级攻防血远高于其他种类，百级仍按递增曲线；旧战报不受影响',()=>{

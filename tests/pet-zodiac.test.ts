@@ -30,7 +30,7 @@ test('生肖独立十二种；稀有度、属性、常规养成、无属性轻�
  assert.ok(Math.abs(1-petZodiacEggOdds.reduce((x,o)=>x+o.chance,0))<1e-10);
  for(const {id,element,chance} of zodiacPets){
   assert.equal(petRarity[id],chance===.06?'SSR':'SR');
-  assert.equal(manualGiftKind(id),false);assert.ok(affinityFor(25,id)>affinityFor(10,id));
+  assert.equal(manualGiftKind(id),true);assert.ok(affinityFor(25,id)>affinityFor(10,id));
   assert.equal(petDrawPool.some(p=>String(p)===id),false);
   assert.ok([petEggOdds,petPokeEggOdds,petKunlunEggOdds,petShanhaiEggOdds,petXiongshuiEggOdds,petBeastEggOdds].every(pool=>!pool.some(o=>o.kind===id)));
   for(const [stage,length] of [['baby',2],['adult',3],['ascend',4]] as const){

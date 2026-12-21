@@ -82,7 +82,7 @@ try{
   await pick(people,'paused');assert.ok(button('赠送').props.disabled);assert.ok(select(take));
   await pick(people,'me');assert.equal(select(give).props.value,'');
   const self=choices(give).map(o=>o[0]);assert.ok(kinds.every(k=>self.includes(k)));
-  assert.ok(['baize','wolf','puni','qinglong'].every(k=>!self.includes(k)));
+  assert.ok(['baize','wolf','puni','qinglong','fairy','snowpuff','lanternmouse'].every(k=>self.includes(k)),'宗主给自己也能选任何蛋（2026-12-21）');
   for(const kind of ['chaoling','darkfox','pearlcat','pearlcat','feifei','feiyue','feiyue']){
    await pick(give,kind);await press('给自己赠蛋');
    const gift=forms.pop();assert.deepEqual(gift.convert({playerId:'other'}),{playerId:'me',kind});

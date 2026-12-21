@@ -10,7 +10,7 @@ import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {isXmasPet,isZodiacKind,petZodiacEggOdds,petZodiacEggPrice,isDesignKind,petBeastEggOdds,petBeastEggPrice,isExclusivePet,isShanhaiKind,manualGiftKind,sameElement,petBagLimit,petStorageLimit,petSoulCoins,petRarity,affinityFor,affinityRemaining,gainPetAffinity,petTrainingCapMessage,petTrainingMaxLevel,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,legacySpiritEggName,isRaidPet,isXiongshuiPet,petKunlunEggOdds,petKunlunEggPrice,petXiongshuiEggOdds,petXiongshuiEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,petShanhaiEggOdds,petShanhaiEggPrice,type PetEggKind,petFruitItem,petPeachItem,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {isXmasPet,isZodiacKind,petZodiacEggOdds,petZodiacEggPrice,isDesignKind,petBeastEggOdds,petBeastEggPrice,isShanhaiKind,manualGiftKind,sameElement,petBagLimit,petStorageLimit,petSoulCoins,petRarity,affinityFor,affinityRemaining,gainPetAffinity,petTrainingCapMessage,petTrainingMaxLevel,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,legacySpiritEggName,isRaidPet,isXiongshuiPet,petKunlunEggOdds,petKunlunEggPrice,petXiongshuiEggOdds,petXiongshuiEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,petShanhaiEggOdds,petShanhaiEggPrice,type PetEggKind,petFruitItem,petPeachItem,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {battleRecovery,petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
@@ -265,11 +265,11 @@ export function petSupportEggs(s:State,a:Account,input:unknown,now:number,random
   changes:{playerId:p.id,requestId:c.requestId,egg:'spirit',count,petIds:items.map(x=>x.id),kinds:items.map(x=>x.kind)}});
  return count;
 }
-/** 宗主赠予灵蛋：可重复赠同种。专属或首领战限定仍不可手动赠送，仓库满了不能送。
+/** 宗主赠予灵蛋：任何种类都能送（2026-12-21 起），可重复赠同种；仓库满了不能送。只认宗主，副宗主和普通球友都不行。
  * POST /api/club 的请求键和这颗蛋同事务提交，因此重发同一次确认不会多送。 */
 export function petGift(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以赠予灵蛋');
- const c=petGiftInput.parse(input);if(petPokeKinds.includes(c.kind))fail('初灵蛋已下架，不能新增赠送');if(isExclusivePet(c.kind))fail('谱尼为定向发放的专属灵宠');if(isRaidPet(c.kind))fail(`${petInfo(c.kind)?.label}不能手动赠予`);if(isShanhaiKind(c.kind))fail('这只灵兽只能从山海灵蛋获得');if(isZodiacKind(c.kind))fail('这只灵宠只能从生肖灵蛋获得');if(!manualGiftKind(c.kind))fail(`${petInfo(c.kind)?.label}是首领战限定，不能手动赠予`);
+ const c=petGiftInput.parse(input);
  const p=s.players.find(x=>x.id===c.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能赠予已启用的正式球友');
  const h=holding(p);roomFor(h);

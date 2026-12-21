@@ -37,10 +37,10 @@ test('凶水灵蛋概率：凶水八宠合计 100%，九婴、金乌稀有合计
  assert.ok(Math.abs(petKunlunEggOdds.reduce((n,o)=>n+o.chance,0)-1)<1e-9,'昆仑灵蛋不变');
 });
 
-test('凶水八宠都出自凶水灵蛋（卖蛋价按它算），宗主仍不能单独赠送',()=>{
+test('凶水八宠都出自凶水灵蛋（卖蛋价按它算），宗主可以赠送',()=>{
  const s=fixture();
  for(const kind of xiongshuiPetKinds){
-  assert.equal(eggKindOf(kind),'xiongshui',kind);assert.ok(!manualGiftKind(kind),kind+' 不能手动赠送');
+  assert.equal(eggKindOf(kind),'xiongshui',kind);assert.ok(manualGiftKind(kind),kind+' 宗主可以赠送');
   assert.equal(eggSellPriceOf(s,{id:'x',kind,source:'raid',at:t0} as unknown as PetRecord),petXiongshuiEggPrice/2,'没有买价的按凶水灵蛋价格的一半');
  }
  assert.equal(eggKindOf('baize'),'kunlun');assert.equal(eggKindOf('wolf'),'kunlun');assert.equal(eggKindOf('fire'),'spirit');assert.equal(eggKindOf('pikachu'),'poke');

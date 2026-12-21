@@ -167,7 +167,7 @@ test('换来的催灵火能烧巢里的蛋，用一把少一把',()=>{
  petQuicken(s,acct(s,1),{petId:egg.id,useHeld:true,requestId:crypto.randomUUID()},now+2);assert.ok(egg.quickenedAt);assert.equal(quickensHeld(s.players[1]),0);assert.equal(petCoinBalance(s,'p1'),coins);
 });
 
-test('小铺：雪晶换灵蛋，每种一颗；价格对不上、雪晶不够、重复请求都不会多换；换来的灵蛋不能卖，宗主也不能单独赠送',()=>{
+test('小铺：雪晶换灵蛋，每种一颗；价格对不上、雪晶不够、重复请求都不会多换；换来的灵蛋不能卖，宗主可以赠送',()=>{
  const s=fixture(),r=start(s),b=r.xmas!.bags.p1={boxes:0,coal:0,balls:0,bells:0,flakes:500,earned:500},deer=xmasShop.find(x=>x.kind==='polardeer')!;
  assert.deepEqual(xmasShop.flatMap(x=>x.kind??[]),xmasPetKinds);
  const requestId=crypto.randomUUID(),buy=(i:number,item:string,price:number,id=crypto.randomUUID(),at=now+1)=>petRaidShop(s,acct(s,i),{item,expectedPrice:price,requestId:id},at);
@@ -177,7 +177,7 @@ test('小铺：雪晶换灵蛋，每种一颗；价格对不上、雪晶不够�
  assert.throws(()=>petEggSell(s,acct(s,1),{petId:eggs[0].id,expectedPrice:0,requestId:crypto.randomUUID()} as never,now+2));
  b.flakes=9999;assert.throws(()=>buy(1,deer.id,deer.price),/只能换一颗/);
  const coins=petCoinBalance(s,'p1');buy(1,'coins',20);assert.equal(petCoinBalance(s,'p1')-coins,100);buy(1,'ball',5);assert.equal(b.balls,1);
- for(const kind of xmasPetKinds){assert.ok(petInfo(kind));assert.equal(manualGiftKind(kind),false);assert.throws(()=>petGift(s,acct(s,0),{playerId:'p1',kind},now+3),/首领战限定/)}
+ for(const kind of xmasPetKinds){assert.ok(petInfo(kind));assert.equal(manualGiftKind(kind),true);assert.equal(petGift(s,acct(s,0),{playerId:'p1',kind},now+3).source,'gift')}
  // 活动结束以后再开三天；这几天不能开新的首领战，免得把雪晶冲掉
  advancePetRaid(s,r.endAt);assert.equal(xmasShopUntil(r),r.endAt+xmasShopDays*day);buy(1,'egg-snowpuff',xmasShop.find(x=>x.kind==='snowpuff')!.price,crypto.randomUUID(),r.endAt+2*day);
  assert.throws(()=>petRaidStart(s,acct(s,0),{event:'jiuying',endAt:r.endAt+5*day},r.endAt+2*day),/小铺还开着/);

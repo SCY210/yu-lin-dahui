@@ -25,7 +25,7 @@ function cast(me:Side,foe:Side,id:XiongshuiMove,hit:BattleHit={damage:10},mult=1
  return {...step,hits,powers,opts};
 }
 
-test('凶水八宠登记：首领战奖励，宗主不能单独赠送，不进任何蛋池；第 70 版起',()=>{
+test('凶水八宠登记：首领战奖励，宗主可以赠送，不进任何蛋池；第 70 版起',()=>{
  assert.equal(v,70);assert.ok(battleRulesVersion>=v);
  assert.deepEqual([...xiongshuiKinds],['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou']);
  const names={fengxi:['封豨','石墩','土'],dafeng:['大风','阿飙','风'],xiushe:['修蛇','巴巴','水'],yayu:['猰貐','赤面','火'],
@@ -34,7 +34,7 @@ test('凶水八宠登记：首领战奖励，宗主不能单独赠送，不进�
   const [label,name,element]=names[kind];
   assert.deepEqual(petInfo(kind),{id:kind,label,name,element,pool:'gift'});
   assert.ok(petKinds.includes(kind)&&petGiftKinds.includes(kind)&&isXiongshuiPet(kind));
-  assert.ok(!manualGiftKind(kind),kind+' 宗主不能单独赠送');
+  assert.ok(manualGiftKind(kind),kind+' 宗主可以赠送');
   for(const pool of [petDrawPool,petRareKinds,petRaidKinds])assert.ok(!pool.includes(kind));
   for(const pool of [petEggOdds,petKunlunEggOdds,petPokeEggOdds,petShanhaiEggOdds])assert.ok(!pool.some(o=>o.kind===kind));
   assert.equal(petRarity[kind],kind==='jiuying'||kind==='jinwu'?'SP':'SR');

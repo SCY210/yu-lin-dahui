@@ -19,11 +19,11 @@ test('初灵蛋旧赠予批次不再补发，也不改库存和回执',()=>{
  const withReceipt=structuredClone(s);
  assert.equal(grantPetLaunchGifts(s,coinEpoch+1),false);assert.deepEqual(s,withReceipt);
 });
-test('初灵蛋拒绝新增赠送且不占随机池',()=>{
+test('初灵蛋不占随机池，宗主仍可赠送',()=>{
  for(const kind of ['fairy','psyduck'] as const)assert.ok(!petDrawPool.includes(kind)&&!petEggOdds.some(o=>o.kind===kind));
  assert.equal(petClaimInput.safeParse({requestId:crypto.randomUUID(),kind:'fairy'}).success,false);
  assert.equal(petEggBuyInput.safeParse({expectedPrice:300,requestId:crypto.randomUUID(),kind:'psyduck'}).success,false);
- const s=fixture();assert.throws(()=>petGift(s,s.accounts[0],{playerId:'p2',kind:'fairy'},coinEpoch),/已下架/);
+ const s=fixture();assert.equal(petGift(s,s.accounts[0],{playerId:'p2',kind:'fairy'},coinEpoch).kind,'fairy');
 });
 test('两种灵宠同阶段同亲密等级的四项基础数值均高于原种类，斗法可重放',()=>{
  // 阿尔宙斯 is stronger on purpose since battle rules v3 (宗主要求加强), so it is left out of this comparison

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState} from '../lib/domain/types';
 import {petPlayCutoff} from '../lib/domain/pet-activity-shared';
-import {eggOf,eggSellPriceOf,giftablePets,hatchProgress,holding,petEggBuy,petGift,petHatch,petInfo,petLevelOf,petStage,petView} from '../lib/domain/pets';
+import {eggOf,eggSellPriceOf,giftablePets,hatchProgress,holding,petEggBuy,petHatch,petInfo,petLevelOf,petStage,petView} from '../lib/domain/pets';
 import {petCoinBalance} from '../lib/domain/treasure-ledger';
 const day=86_400_000, now=petPlayCutoff+5*day;
 const names={fairy:'铃茸兽',psyduck:'墨沼水獭',pikachu:'霆针灵猬',arceus:'五曜碑灵'} as const;
@@ -31,8 +31,8 @@ test('旧存档的种类编号、昵称、等级、形态、携带不改，视�
  assert.deepEqual(state,snapshot);
  assert.ok(!('pokeEgg' in v));
 });
-test('初灵蛋保留旧买价、请求回执和天数孵化进度；不能新买或新赠',()=>{
- const {state,owner,member,h}=fixture();
+test('初灵蛋保留旧买价、请求回执和天数孵化进度；不能新买，宗主仍可赠送',()=>{
+ const {state,member,h}=fixture();
  assert.equal(eggOf(state,'poke').name,'初灵蛋');
  const egg={id:'legacy-fairy',kind:'fairy' as const,at:petPlayCutoff-1,source:'shop' as const,storage:'stored' as const,nestAt:petPlayCutoff,affinity:0,price:160,requestId:crypto.randomUUID()};
  h.items.push(egg);h.nest=egg.id;
@@ -41,8 +41,7 @@ test('初灵蛋保留旧买价、请求回执和天数孵化进度；不能新�
  assert.equal(petView(state,member,undefined,now).eggs[0].hatch,5);
  assert.throws(()=>petHatch(state,member,{petId:egg.id},now),/还没孵好/);
  for(const kind of Object.keys(names) as (keyof typeof names)[]){
-  assert.throws(()=>petGift(state,owner,{playerId:'member',kind},now),/已下架/);
-  assert.ok(!giftablePets().includes(kind));
+  assert.ok(giftablePets().includes(kind),'宗主仍可赠送（2026-12-21）');
  }
  assert.equal(petEggBuy(state,member,{egg:'poke',expectedPrice:160,requestId:egg.requestId},now),egg);
  const before=petCoinBalance(state,'member'),n=h.items.length;
