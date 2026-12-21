@@ -75,15 +75,7 @@ const sourceOf=(value:unknown):ProfileSource|undefined=>{
  const ranking=rankingOf(v.ranking);return {route,scrollY:safeScroll(v.scrollY),...(ranking?{ranking}:{})};
 };
 
-// 设备偏好只按稳定账号编号隔离，不存昵称、账号名、活动路径或存档。禁用存储时仍能切换。
-type SectionStore=Pick<Storage,'getItem'|'setItem'>;
-const sectionKey=(owner:string)=>'yulin-start-section:'+owner;
-function deviceSections(){try{return typeof localStorage==='undefined'?null:localStorage}catch{return null}}
-
 /** Only route IDs and opaque dialog IDs enter browser history. Form data stays in components. */
-/** club：普通羽林大会；garden：灵宠园站，没有约场首页，首页一律落到灵宠园；
- * away：羽林大会，但灵宠园搬到了另一个站——不再按「上次停在灵宠园」把人直接带进灵宠园（docs/GARDEN_SITE.md）。 */
-export type NavigationMode='club'|'garden'|'away';
 export class ClubNavigation {
  private frames:Frame[]=[];
  private index=0;
@@ -97,42 +89,20 @@ export class ClubNavigation {
  private afterMove:(()=>void)|null=null;
  private generation=0;
  private session:string;
- constructor(private port:NavigationPort,private owner:string,private initialSession:string,private sectionStore:SectionStore|null=deviceSections(),private mode:NavigationMode='club'){
+ constructor(private port:NavigationPort,private owner:string,private initialSession:string){
   this.session=initialSession;
   const previous=markerOf(port.state()),url=new URL(port.href());
   const foreign=!!previous&&previous.owner!==owner;
-  let route=foreign?homeRoute:readClubRoute(url.href);
-  // 只在第一次进入无参数根地址时读取；通知、分享、活动、费用和登录回跳始终按原链接。
   // 上一账号的旧历史只可回到本账号自己的起始页，绝不继承之前的活动编号或表单。
-  if(owner&&(foreign||url.pathname==='/'&&!url.search&&!url.hash)){
-   try{if(mode==='club'&&sectionStore?.getItem(sectionKey(owner))==='pets')route=normalizeRoute({page:'pets'})}catch{/* 隐私模式默认约场 */}
-  }
-  route=this.fit(route);
+  const route=foreign?homeRoute:readClubRoute(url.href);
   const own=previous?.owner===owner,source=own&&route.page==='social'&&route.playerId?sourceOf(previous?.profileSource):undefined,ranking=own?rankingOf(previous?.ranking):undefined;
   this.frames=[{route,dialog:null,scrollY:safeScroll(port.scrollY()),...(source?{profileSource:source}:{}),...(ranking?{ranking}:{})}];
   this.write(false);
  }
  get route(){return this.frames[this.index].route}
- /** 灵宠园站没有约场首页。 */
- private fit(route:ClubRoute){return this.mode==='garden'&&route.page==='home'?normalizeRoute({page:'pets'}):route}
- /** 只有主动点击切换按钮才改偏好。系统返回、活动、宝阁、重新登录都不写入。宝阁属于约场。 */
- switchSection(){
-  if(this.moving||this.frames[this.index].dialog)return;
-  const leaving=this.route.page==='pets';
-  try{if(this.owner)this.sectionStore?.setItem(sectionKey(this.owner),leaving?'court':'pets')}catch{/* 无存储时本次仍可正常切换 */}
-  if(!leaving){this.navigate({page:'pets'});return}
-  const court=this.courtSource;
-  if(court)this.backTo(court);else this.navigate(homeRoute);
- }
  /** 两个分区共用一个栈：不把表单、球局数据或账号标识放进分享链接。 */
  get previousPage(){
   for(let i=this.index-1;i>=0;i--)if(!this.frames[i].dialog)return this.frames[i].route.page;
- }
- get courtSource(){
-  for(let i=this.index-1;i>=0;i--){
-   const frame=this.frames[i],page=frame.route.page;
-   if(!frame.dialog&&page!=='pets'&&page!=='simulation')return frame.route;
-  }
  }
  get profileSource(){return this.frames[this.index].profileSource}
  get rankingSelection(){const frame=this.frames[this.index];return frame.ranking??frame.profileSource?.ranking}
@@ -171,7 +141,7 @@ export class ClubNavigation {
  }
  navigate(value:Partial<ClubRoute>){
   if(this.moving){this.afterMove=()=>this.navigate(value);return}
-  const route=this.fit(normalizeRoute({...homeRoute,...value}));
+  const route=normalizeRoute({...homeRoute,...value});
   if(sameRoute(route,this.route))return;
   this.closeCurrentDialog();
   this.push({route,dialog:null,scrollY:0});this.port.scrollTo(0);
@@ -184,11 +154,11 @@ export class ClubNavigation {
  }
  replaceRoute(value:Partial<ClubRoute>){
   if(this.moving){this.afterMove=()=>this.replaceRoute(value);return}
-  this.direction='forward';this.closeCurrentDialog();this.frames[this.index]={route:this.fit(normalizeRoute({...homeRoute,...value})),dialog:null,scrollY:0};this.write(false);this.emit();this.port.scrollTo(0);
+  this.direction='forward';this.closeCurrentDialog();this.frames[this.index]={route:normalizeRoute({...homeRoute,...value}),dialog:null,scrollY:0};this.write(false);this.emit();this.port.scrollTo(0);
  }
  backTo(value:Partial<ClubRoute>){
   if(this.moving){this.afterMove=()=>this.backTo(value);return}
-  const route=this.fit(normalizeRoute({...homeRoute,...value}));
+  const route=normalizeRoute({...homeRoute,...value});
   for(let i=this.index-1;i>=0;i--)if(!this.frames[i].dialog&&sameRoute(this.frames[i].route,route)){this.move(i-this.index);return}
   // Directly opened details have no list entry to return to. Replace them with their list.
   this.replaceRoute(route);this.direction='back';

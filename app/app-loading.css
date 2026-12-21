@@ -49,8 +49,6 @@
  .al-track i{transform:translateX(43px)}
 }
 /* 灵宠园站的灵蛋标志自带圆角底色，轻轻晃动（docs/GARDEN_SITE.md）。 */
-.al-tile.al-garden{background:none;box-shadow:none}
-.al-tile.al-garden::before{display:none}
 .al-egg{display:block;width:96px;height:96px;animation:al-egg 2.4s ease-in-out infinite;transform-origin:50% 85%}
 @keyframes al-egg{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){.al-egg{animation:none}}

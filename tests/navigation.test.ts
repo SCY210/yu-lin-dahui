@@ -12,10 +12,10 @@ test('malformed route values and browser history markers cannot become trusted n
  }
 });
 
-function browser(href='https://club.example/',state:unknown=null,owner='member-A',storage:Pick<Storage,'getItem'|'setItem'>|null=null){
+function browser(href='https://club.example/',state:unknown=null,owner='member-A'){
  const entries=[{href,state}],moves:number[]=[];let index=0,scroll=0;
  const port:NavigationPort={href:()=>entries[index].href,state:()=>entries[index].state,push:(state,url)=>{entries.splice(index+1);entries.push({state,href:new URL(url,entries[index].href).href});index++},replace:(state,url)=>{entries[index]={state,href:new URL(url,entries[index].href).href}},go:delta=>{moves.push(delta)},scrollY:()=>scroll,scrollTo:y=>{scroll=y}};
- const navigation=new ClubNavigation(port,owner,'session-one',storage);
+ const navigation=new ClubNavigation(port,owner,'session-one');
  const flush=(controller=navigation)=>{const delta=moves.shift();assert.notEqual(delta,undefined);index+=delta!;assert.ok(index>=0&&index<entries.length);controller.pop(port.state())};
  const back=(controller=navigation)=>{port.go(-1);flush(controller)},forward=(controller=navigation)=>{port.go(1);flush(controller)};
  return {navigation,port,entries,moves,flush,back,forward,setScroll:(y:number)=>{scroll=y},get scroll(){return scroll}};
@@ -183,69 +183,3 @@ test('保存中的弹窗拒绝手机返回时恢复原历史位置，完成后�
 });
 
  test('reminder center, activity detail and mobile back restore the exact source',()=>{const b=browser();b.navigation.navigate({page:'reminders'});b.setScroll(300);b.navigation.navigate({page:'events',eventId:'event',tab:'fees'});b.back();assert.equal(b.navigation.route.page,'reminders');assert.equal(b.scroll,300);b.forward();assert.equal(b.navigation.route.tab,'fees')});
-
-test('灵宠园能直接分享，穿过宝阁返回此前的接龙、滚动位置及球友档案来处',()=>{
- const direct=browser('https://club.example/?page=pets&event=ignore&player=ignore');
- assert.equal(direct.port.href(),'https://club.example/?page=pets');
- assert.equal(direct.navigation.courtSource,undefined);
- const b=browser('https://club.example/?event=E&tab=signup');
- b.setScroll(710);b.navigation.openPlayer('P');b.setScroll(110);
- b.navigation.navigate({page:'pets'});
- assert.equal(b.navigation.previousPage,'social');
- assert.equal(b.port.href(),'https://club.example/?page=pets');
- b.navigation.openDialog('news',()=>{});b.navigation.dismissDialog('news');b.flush();
- b.navigation.navigate({page:'treasure'});
- assert.equal(b.navigation.previousPage,'pets');
- assert.deepEqual(b.navigation.courtSource,normalizeRoute({page:'social',playerId:'P'}));
- b.navigation.backTo(b.navigation.courtSource!);b.flush();
- assert.equal(b.scroll,110);
- assert.equal(b.navigation.profileBackLabel,'返回接龙');
- b.navigation.returnFromProfile();b.flush();
- assert.equal(b.navigation.route.tab,'signup');assert.equal(b.scroll,710);
- b.forward();b.forward();assert.equal(b.navigation.route.page,'pets');
- b.navigation.reset();assert.equal(b.navigation.courtSource,undefined);
-});
-
-test('只有主动切换会保存默认分区，并按本机账号隔离；返回、业务跳转和退出不改变选择',()=>{
- const saved=new Map<string,string>(),writes:string[]=[];
- const store={getItem:(key:string)=>saved.get(key)??null,setItem:(key:string,value:string)=>{saved.set(key,value);writes.push(value)}};
- const start=(path='/',owner='member-A')=>browser('https://club.example'+path,null,owner,store);
- const first=start();
- assert.equal(first.navigation.route.page,'home');assert.equal(saved.size,0);
- first.navigation.switchSection();assert.equal(first.navigation.route.page,'pets');
- assert.deepEqual(writes,['pets']);assert.equal(first.port.href(),'https://club.example/?page=pets');
- first.back();assert.equal(first.navigation.route.page,'home');
- first.navigation.navigate({page:'treasure'});first.navigation.navigate({page:'me'});first.navigation.reset();
- assert.deepEqual(writes,['pets']);assert.equal(start().navigation.route.page,'pets');
- assert.equal(start('/','member-B').navigation.route.page,'home');
- assert.equal(start('/?event=E&tab=fees').navigation.route.tab,'fees');
- assert.equal(start('/?event=E&tab=signup').navigation.route.eventId,'E');
- assert.equal(start('/?event=E&tab=matches&match=M').navigation.route.focus?.matchId,'M');
- assert.equal(start('/?page=treasure').navigation.route.page,'treasure');
- assert.equal(start('/?page=home').navigation.route.page,'home');
- assert.equal(start('/?page=reminders').navigation.route.page,'reminders');
- assert.equal(start('/?page=social&player=P').navigation.route.playerId,'P');
- assert.deepEqual(writes,['pets']);
- const garden=start();garden.navigation.switchSection();
- assert.equal(garden.navigation.route.page,'home');assert.deepEqual(writes,['pets','court']);
- const second=start('/','member-B');second.navigation.switchSection();
- assert.equal(start('/','member-B').navigation.route.page,'pets');
- assert.equal(start().navigation.route.page,'home');
- assert.equal(start('/?page=pets').navigation.route.page,'pets');
- assert.equal(start().navigation.route.page,'home');
- assert.deepEqual(writes,['pets','court','pets']);assert.equal(saved.size,2);
-});
-test('切换保留进园前的活动位置、保护未提交表单；无本地存储或值无效时仍能正常往返',()=>{
- const denied={getItem(){throw Error('disabled')},setItem(){throw Error('disabled')}};
- for(const store of [null,denied,{getItem:()=>'{invalid}',setItem:()=>{}}]){
-  const b=browser('https://club.example/?event=E&tab=signup',null,'member-A',store);
-  b.setScroll(342);b.navigation.openDialog('saving',()=>false);b.navigation.switchSection();
-  assert.equal(b.navigation.route.page,'events');b.navigation.dismissDialog('saving');b.flush();
-  b.navigation.switchSection();assert.equal(b.navigation.route.page,'pets');
-  b.navigation.switchSection();b.flush();
-  assert.equal(b.navigation.route.eventId,'E');assert.equal(b.navigation.route.tab,'signup');assert.equal(b.scroll,342);
-  // 宝阁属于约场（2026-12-14）：从宝阁切换去的是灵宠园。
-  b.navigation.navigate({page:'treasure'});b.navigation.switchSection();assert.equal(b.navigation.route.page,'pets');
-  assert.equal(browser('https://club.example/',null,'member-A',store).navigation.route.page,'home');
- }
-});

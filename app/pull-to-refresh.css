@@ -4,4 +4,3 @@
 @keyframes pull-refresh-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.pull-refresh.is-refreshing svg{animation:none}}
 /* 灵宠园（一屏布局）里关掉浏览器自带的下拉刷新和回弹，免得划动时误刷新；要刷新从顶上的标题栏往下拉（2026-12-16） */
-html:has(main.club-garden),html:has(main.club-garden) body{overscroll-behavior-y:none}

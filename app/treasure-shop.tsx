@@ -278,7 +278,8 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
  const catalog=products.filter(p=>p.active&&(filter==='all'||p.kind===filter)),selectedProduct=products.find(p=>p.id===selectedId&&p.active);
  const ownOrders=orders.filter(o=>o.playerId===ownId).sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id));
  const allOwn=ledger.filter(l=>l.playerId===ownId).sort((a,b)=>b.at-a.at||b.id.localeCompare(a.id));
- const ownLedger=allOwn.filter(l=>l.currency!=='pet'),petLedger=allOwn.filter(l=>l.currency==='pet');
+ // 灵兽币明细在寻灵看（2026-12-21 灵宠园拆出），宝阁只列羽币。
+ const ownLedger=allOwn.filter(l=>l.currency!=='pet');
  return <div className="treasure-shop">
   <header className="ts-header"><h1>羽林宝阁</h1><div className="ts-wallet" aria-label={'我的囊中羽币 '+count(shop.balance)} title="羽币来自活动奖励或宗主发放，用于兑换礼品；不影响排行积分与修为。"><Coins size={18} aria-hidden="true"/><strong>{count(shop.balance)}</strong><span>羽币</span></div></header>
   <RewardRules policy={shop.rewardPolicy} pendingCorrection={shop.pendingCorrection} streak={shop.streakReward} onEditStreak={shop.streakReward.canEdit?editStreak:undefined}/>
@@ -292,8 +293,6 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
   {aliases.length>0&&<section className="ts-horns ts-aliases" aria-label="正在化名"><h2><VenetianMask size={18}/>正在化名 · {aliases.length}</h2>{aliases.map(p=><div className="ts-horn-row" key={p.id}><div><strong>{p.name}<AliasNote p={p}/></strong><small>至 {fmt(p.aliasEnd!)}</small></div>{canRemoveHorn&&<button type="button" className="ghost" disabled={busy} onClick={()=>revokeAlias(p)}>收回</button>}</div>)}</section>}
   <div className="ts-tools"><Disclosure label={'我的兑换 · '+ownOrders.length+' 笔'} className="ts-disclosure"><div className="ts-history">{ownOrders.length?ownOrders.map(order=><OrderRow key={order.id} order={order} busy={busy} name={playerName} onAir={onAir.has(order.id)}/>):<p className="muted">还没有兑换记录，遇到喜欢的礼品再出手。</p>}</div></Disclosure>
   <Disclosure label="羽币明细" className="ts-disclosure"><div className="ts-ledger">{ownLedger.length?ownLedger.map(row=><LedgerRow key={row.id} row={row}/>):<p className="muted">暂无羽币收支记录。</p>}</div></Disclosure>
-  {/* 灵兽币（2026-12-14）：灵宠园用，和羽币分开、不能互换。 */}
-  {petLedger.length>0&&<Disclosure label={'灵兽币明细 · 囊中 '+count(shop.petBalance)} className="ts-disclosure"><div className="ts-ledger">{petLedger.map(row=><LedgerRow key={row.id} row={row}/>)}</div></Disclosure>}
   {owner&&<Disclosure label={'宗主管理'+(pending.length?' · '+pending.length+' 笔待处理':'')} className="ts-disclosure ts-management">{management}</Disclosure>}</div>
   {wheelView}
   {selectedProduct&&isTimedKind(selectedProduct.kind)&&<HornDetails key={selectedProduct.id} product={selectedProduct} balance={shop.balance} busy={busy} onClose={()=>setSelectedId(null)} recipients={shop.giftRecipients} onRedeem={(product,hours,price,text,giftTo,message)=>{setSelectedId(null);redeemHorn(product,hours,price,text,giftTo,message)}}/>}

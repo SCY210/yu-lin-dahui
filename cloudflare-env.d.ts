@@ -4,12 +4,6 @@ declare namespace Cloudflare {
     MIGRATION_EXPORT_EXPIRES_AT?: string;
     YULIN_HOSTING_PROVIDER?: "cloudflare";
     YULIN_RELEASE_CHANNEL?: "private";
-    /** 灵宠园站（竖屏《寻灵》）设为 garden；不设就是羽林大会（docs/GARDEN_SITE.md）。 */
-    YULIN_APP_MODE?: "garden";
-    /** 羽林大会上配：灵宠园站的地址，点灵宠园带着登录跳过去。 */
-    YULIN_GARDEN_ORIGIN?: string;
-    /** 灵宠园站上配：回羽林大会的地址。 */
-    YULIN_CLUB_ORIGIN?: string;
     CF_VERSION_METADATA?: {id:string;timestamp:string;tag?:string};
     PROFILE_GENDER_ONLY_PLAYER_IDS?: string;
     DB?: D1Database;

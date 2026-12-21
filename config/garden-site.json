@@ -1,9 +1,0 @@
-{
-  "name": "xunling-shu",
-  "borrowFrom": "yu-lin-dahui",
-  "origin": "https://xunling-shu.chenyueshanxd.workers.dev",
-  "vars": {
-    "YULIN_APP_MODE": "garden",
-    "YULIN_CLUB_ORIGIN": "https://yu-lin-dahui.chenyueshanxd.workers.dev"
-  }
-}

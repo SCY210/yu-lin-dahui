@@ -16,9 +16,6 @@ import { findLoginCredential, usernameTaken } from '../../../lib/username-lookup
 import { usernameRule } from '../../../lib/username-format';
 import { pushEndpoint } from '../../../lib/push-contract';
 import { removePushSubscription } from '../../../lib/push-subscriptions';
-import { handoffTicketMs, handoffTicket } from '../../../lib/site-handoff';
-import { siteEnv } from '../../../lib/site-env';
-import { siteInfoFrom } from '../../../lib/site-mode';
 export const dynamic = 'force-dynamic';
 const password = z.string().min(12).max(128);
 const age = 14 * 86400;
@@ -40,7 +37,7 @@ export async function POST(req: Request) {
     try {
         assertWriteRequest(req);
         const ip = trustedClientIP(req);
-        const input = z.object({ action: z.enum(['login', 'bind', 'createAccount', 'resetPassword', 'changePassword', 'changeUsername', 'logout', 'handoff', 'redeem']), pushEndpoint: z.unknown().optional() }).passthrough().parse(await readJsonBody(req, 8192)), action = input.action;
+        const input = z.object({ action: z.enum(['login', 'bind', 'createAccount', 'resetPassword', 'changePassword', 'changeUsername', 'logout']), pushEndpoint: z.unknown().optional() }).passthrough().parse(await readJsonBody(req, 8192)), action = input.action;
         if (action === 'logout') {
             if (input.pushEndpoint !== undefined) {
                 const endpoint = pushEndpoint.parse(input.pushEndpoint), owner = await getAppUser();
@@ -79,21 +76,6 @@ export async function POST(req: Request) {
                 return denied('账号或密码已更新，请重新登录', 401);
             return result({ ok: true }, req, token);
         }
-        if (action === 'redeem') {
-            // 从另一个站（羽林大会或灵宠园站）带过来的一次性登录票，见 docs/GARDEN_SITE.md。
-            // 票本身是一条一分钟内到期的会话；兑换即删，正常的十四天会话不能拿来兑换。
-            const p = z.object({ ticket: handoffTicket }).parse(input), now = Date.now();
-            const row = await raw().prepare('DELETE FROM auth_sessions WHERE id=? AND expires>? AND expires<=? RETURNING user_id').bind(await hashToken(p.ticket), now, now + handoffTicketMs + 5000).first<{ user_id: string }>();
-            if (!row)
-                return denied('登录已过期，请重新输入账号和密码', 401);
-            if (!await raw().prepare('SELECT id FROM accounts WHERE id=?').bind(row.user_id).first())
-                return denied('账号暂不可用');
-            const token = sessionToken();
-            const saved = await raw().prepare('INSERT INTO auth_sessions(id,user_id,expires) SELECT ?,?,? FROM password_credentials WHERE id=?').bind(await hashToken(token), row.user_id, now + age * 1000, row.user_id).run();
-            if (!saved.meta.changes)
-                return denied('账号暂不可用', 401);
-            return result({ ok: true }, req, token);
-        }
         const user = await getAppUser();
         if (!user)
             return denied('请先登录账号', 401);
@@ -101,18 +83,6 @@ export async function POST(req: Request) {
         if(action==='createAccount'||(action==='resetPassword'||action==='changeUsername')&&input.accountId!==undefined&&input.accountId!==user.userId){
             const state=await load(),account=state.accounts.find(a=>a.id===user.userId);
             if(!account)return denied('账号不可用');
-        }
-        if (action === 'handoff') {
-            // 只有配了另一个站的地址才发票；票只给账号密码登录的会话。
-            const site = siteInfoFrom(siteEnv());
-            if (!site.gardenOrigin && !site.clubOrigin)
-                return denied('没有可以前往的站点', 404);
-            if (user.method !== 'password')
-                return denied('请先用账号和密码登录', 401);
-            await consumeRateLimit('handoff:' + user.userId, 30, 15 * 60000, { message: '跳转较频繁，请稍后再试' });
-            const ticket = sessionToken();
-            await raw().prepare('INSERT INTO auth_sessions(id,user_id,expires) SELECT ?,?,? FROM password_credentials WHERE id=?').bind(await hashToken(ticket), user.userId, Date.now() + handoffTicketMs, user.userId).run();
-            return Response.json({ ticket }, { headers: { 'Cache-Control': 'no-store' } });
         }
         if (action === 'changeUsername') {
             const p = changeUsernameInput.parse(input), meta = await loginAccountMetadata(user.userId);

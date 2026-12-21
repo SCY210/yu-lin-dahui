@@ -126,7 +126,7 @@ export default function ClubApp(){
  const [binding,setBinding]=useState(false),[changingPassword,setChangingPassword]=useState(false),[changingUsername,setChangingUsername]=useState(false),[genderAsked,setGenderAsked]=useState(false),[phoneAsked,setPhoneAsked]=useState(false);
  const [rankingPeriod,setRankingPeriod]=useState('quarterly'),[rankingFormat,setRankingFormat]=useState<'all'|'singles'>('all');
  const [year,setYear]=useState(Number(month(Date.now()).slice(0,4))),[data,setData]=useState<any>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[period,setPeriod]=useState(month(Date.now())),[form,setForm]=useState<Form|null>(null),[danger,setDanger]=useState<any>(null),[preview,setPreview]=useState<any>(null);
- const {route,navigation}=useClubNavigation(data?.me?.id??data?.user?.id,'club');
+ const {route,navigation}=useClubNavigation(data?.me?.id??data?.user?.id);
  // 旧的灵宠园链接（?page=pets）回约场首页。
  useEffect(()=>{if(route.page==='pets'&&navigation)navigation.replaceRoute({page:'home'})},[route.page,navigation]);
  const {page,eventId,tab,playerId:profilePlayerId,socialTab}=route;
