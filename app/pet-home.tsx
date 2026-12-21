@@ -538,13 +538,13 @@ export function PetBook({data}:{data:ClubData}){
  const odds=new Map<string,string>(summonOf);
  for(const kind of [...petRaidKinds,...xiongshuiPetKinds])odds.set(kind,['首领战奖励',summonOf.get(kind)].filter(Boolean).join(' · '));
  // 圣诞四宠（2026-12-19）只在霜鹿小铺用雪晶换
- for(const kind of xmasPetKinds)odds.set(kind,'圣诞首领战 · 霜鹿小铺雪晶兑换');
+ for(const kind of xmasPetKinds)odds.set(kind,['圣诞首领战 · 霜鹿小铺雪晶兑换',summonOf.get(kind)].filter(Boolean).join(' · '));
  const how=(kind:string,pool:string)=>isLegacySpiritEgg(kind)&&!summonOf.has(kind)?legacySpiritEggName+' · 已停止发放':[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isXmasPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
  const listed=petCatalog.filter(c=>odds.has(c.id)||isLegacySpiritEgg(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)||isLegacySpiritEgg(k)));
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴">
   {!PetBookForms?<p role="status" className="pet-note">正在展开图鉴…</p>:
-   <PetBookForms shanhaiOn listed={listed} summary={<>灵蛋召唤召得到的共 {summonOf.size} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
+   <PetBookForms shanhaiOn listed={listed} summary={<>灵蛋召唤召得到的共 {summonOf.size} 种 · 首领战奖励 {petRaidKinds.length+xiongshuiPetKinds.length+xmasPetKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
     const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
     return <><b>{c.label}<RarityBadge kind={c.id}/>{mine>0&&<em>已有 {mine} 只</em>}</b><small>{battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
    }} owned={owned}/>

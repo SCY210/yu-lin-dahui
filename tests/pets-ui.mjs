@@ -13,7 +13,7 @@ const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n
 const care={tap:0,stroke:0,fruit:0,catch:0};
 const pet=(fields)=>({id:'e1',kind:'fire',name:'焰团',source:'draw',stage:'egg',affinity:0,level:1,hatch:2.5,inNest:true,carried:false,games:0,canHatch:false,canGrow:false,canAscend:false,care,...fields});
 // 灵蛋召唤（2026-12-21）：商店里唯一的买蛋入口，形状同 lib/domain/pets.ts summonView
-const summonPool={R:['qing','fire','water','mink','pangolin'],SR:['dragon','phoenix','qilin','tiger','turtle','kun','fairy','psyduck','pikachu','wolf','panda','leopard','huodou','wenyao','lanternmouse','qingliox','dewrabbit','cloudsheep','dawnrooster','nightdog','springpig'],SSR:['fuzhu','bifang','dijiang','feiyue','qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu','feilian','dangkang','wakingtiger','raindragon','incensesnake','emberhorse','thundermonkey'],SP:['arceus','baize','kui']};
+const summonPool={R:['qing','fire','water','mink','pangolin'],SR:['dragon','phoenix','qilin','tiger','turtle','kun','fairy','psyduck','pikachu','wolf','panda','leopard','huodou','wenyao','lanternmouse','qingliox','dewrabbit','cloudsheep','dawnrooster','nightdog','springpig','fengxi','dafeng','xiushe','yayu','zaochi','tiangou','snowpuff','pinehog'],SSR:['fuzhu','bifang','dijiang','feiyue','qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu','feilian','dangkang','wakingtiger','raindragon','incensesnake','emberhorse','thundermonkey','giftcoon'],SP:['arceus','baize','kui','jiuying','jinwu','polardeer']};
 const summonRates={R:62,SR:30,SSR:6.5,SP:1.5};
 const summon={price:100,ten:10,pity:40,left:40,total:0,odds:Object.entries(summonPool).map(([rarity,kinds])=>({rarity,rate:summonRates[rarity],each:summonRates[rarity]/kinds.length,kinds})),log:[]};
 const data=(pets,balance=600)=>({treasureShop:{balance:0,petBalance:balance,pets:{summon,items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:26,storage:[],waiting:[],eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,giftKinds:[],...pets}}});
@@ -309,10 +309,10 @@ try{
  await mount(data({},50));await showTab('商店');await act(()=>button('进入召唤台').props.onClick());
  assert.ok(button('召唤一次').props.disabled);assert.match(text(button('召唤一次')),/灵兽币不够/);
  await mount(data({}));
- await showTab('图鉴');assert.match(page(),/灵蛋召唤 SSR · 每种 0\.342%/);assert.match(page(),/灵蛋召唤 SP · 每种 0\.5%/);
+ await showTab('图鉴');assert.match(page(),/灵蛋召唤 SSR · 每种 0\.325%/);assert.match(page(),/灵蛋召唤 SP · 每种 0\.25%/);
  await act(()=>button('山海试用').props.onClick());assert.match(page(),/从灵蛋召唤获得/);
  await mount(data({}));
- await showTab('图鉴');assert.match(page(),/灵蛋召唤 SR · 每种 1\.429%/);
+ await showTab('图鉴');assert.match(page(),/灵蛋召唤 SR · 每种 1\.034%/);
  {
   const horse=button('预览流焰马形态');
   assert.deepEqual(horse.findAllByType('img').map(o=>o.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/emberhorse-'+s+'.webp?v=20261216fire1'));
@@ -329,15 +329,15 @@ try{
  // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
  await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));
  await showTab('图鉴');
- assert.ok(page().includes('灵蛋召唤召得到的共 48 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸R已有 2 只'),'稀有度角标跟在名字后面');
+ assert.ok(page().includes('灵蛋召唤召得到的共 60 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸R已有 2 只'),'稀有度角标跟在名字后面');
  assert.ok(page().includes('稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。'),'稀有度声明');assert.ok(!/常见 ·|珍稀 ·/.test(page()),'旧的常见、珍稀、稀有分级换成了四级稀有度');assert.ok(page().includes('五曜碑灵'));
- assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
+ assert.ok(page().includes('首领战奖励 16 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
  assert.ok(!cards.includes('玄曜九尾'));
  assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
  assert.ok(!cards.includes('珍珠灵猫')&&!cards.includes('潮铃水豚')&&!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿')&&!cards.includes('忘忧朏朏'),'赠予限定灵宠不列入蛋池');
- assert.ok(page().includes('免费领取 · 灵蛋召唤 R · 每种 12.4%'),'the odds from the summon');assert.ok(!page().includes('初灵蛋 · 已停止发放'),'初灵蛋四种都能召（2026-12-21）');assert.ok(page().includes('灵蛋召唤 SP · 每种 0.5%'));assert.ok(page().includes('斗法 +18%'));
+ assert.ok(page().includes('免费领取 · 灵蛋召唤 R · 每种 12.4%'),'the odds from the summon');assert.ok(!page().includes('初灵蛋 · 已停止发放'),'初灵蛋四种都能召（2026-12-21）');assert.ok(page().includes('灵蛋召唤 SP · 每种 0.25%'));assert.ok(page().includes('斗法 +18%'));
  // 没持有、没长到的形态也可以看，各分册共用一个按需加载的只读舞台。
  const calls=[forms.length,runs.length],stages=()=>renderer.root.findAllByType('iframe');
  assert.equal(stages().length,0,'浏览图鉴时不再绘制原舞台');
@@ -381,7 +381,7 @@ try{
   await press('关闭形态预览');
  }
  assert.match(text(button('预览金乌形态')),/首领战奖励/);
- assert.match(text(button('预览雷泽夔牛形态')),/灵蛋召唤 SP · 每种 0\.5%/,'五只新灵宠写从灵蛋召唤得到');
+ assert.match(text(button('预览雷泽夔牛形态')),/灵蛋召唤 SP · 每种 0\.25%/,'五只新灵宠写从灵蛋召唤得到');
  await press('限定预览');
  const chaoling=button('预览潮铃水豚形态');
  assert.equal(buttons().filter(b=>b.props['aria-label']==='预览潮铃水豚形态').length,1);

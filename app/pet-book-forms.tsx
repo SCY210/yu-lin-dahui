@@ -64,8 +64,8 @@ function sharedModel(kind:BattleKind,stage:Form){
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
  if(kind==='chaoling')return '走路时爱心会变成小挂坠，坐下后再抱回怀里。';
  if(kind==='feifei')return '仅宗主可赠予灵蛋。化形带上藏忧，进场即有尾护。';
-  if(isXmasPet(kind))return '圣诞首领战「霜鹿劫礼」限定，在霜鹿小铺用雪晶兑换，每人每种一颗，宗主也可以赠送。';
-  if(isXiongshui(kind))return '首领战「凶水 · 九婴」的奖励，宗主也可以赠送。'+xiongshuiTraits[kind].split('：')[0]+'等被动见技能页。';
+  if(isXmasPet(kind))return '圣诞首领战「霜鹿劫礼」的灵宠，在霜鹿小铺用雪晶兑换（每人每种一颗），灵蛋召唤也能召出，宗主也可以赠送。';
+  if(isXiongshui(kind))return '首领战「凶水 · 九婴」的奖励，灵蛋召唤也能召出，宗主也可以赠送。'+xiongshuiTraits[kind].split('：')[0]+'等被动见技能页。';
  if(kind==='pearlcat'){
   const moves=['双珠戏浪两段各 ×'+pearl.twins];
   if(stage!=='baby')moves.push('抱珠护身直击减伤 '+pearl.wall*100+'%');
@@ -128,7 +128,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 灵蛋召唤可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':zodiac?'十二辰灵兽 · 灵蛋召唤':isDesignKind(kind)?'异兽灵宠 · 灵蛋召唤':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':isXmasPet(kind)?'限定灵宠 · 圣诞首领战雪晶兑换':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 灵蛋召唤可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':zodiac?'十二辰灵兽 · 灵蛋召唤':isDesignKind(kind)?'异兽灵宠 · 灵蛋召唤':isXiongshui(kind)?'凶水首领战奖励 · 灵蛋召唤':isXmasPet(kind)?'圣诞雪晶兑换 · 灵蛋召唤':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" style={isCrystalLion(kind)||kind==='pearlcat'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={kind==='emberhorse'?source+'&horse=20261216fire1':source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}

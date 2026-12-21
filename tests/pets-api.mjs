@@ -415,7 +415,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   const stock=await scope(),beforePet=api.treasureBalance(fixtureState,id,'pet'),beforeCoin=api.treasureBalance(fixtureState,id,'coin');
   for(const key of ['eggPrice','eggOdds','pokeEgg','kunlunEgg','shanhaiEgg','xiongshuiEgg','beastEgg','zodiacEgg'])assert.ok(!(key in stock),key);
   assert.deepEqual([stock.summon.price,stock.summon.ten,stock.summon.pity,stock.summon.left,stock.summon.log.length],[100,10,40,40,0]);
-  const pool=new Set(stock.summon.odds.flatMap(o=>o.kinds));assert.equal(pool.size,48);assert.ok(!pool.has('puni')&&!pool.has('jinwu')&&!pool.has('snowpuff')&&!pool.has('feifei'));
+  const pool=new Set(stock.summon.odds.flatMap(o=>o.kinds));assert.equal(pool.size,60);assert.ok(!pool.has('puni')&&!pool.has('feifei')&&pool.has('jinwu')&&pool.has('snowpuff'),'首领战的能召（2026-12-21）');
   for(const egg of ['spirit','zodiac','shanhai','beast','kunlun','xiongshui'])assert.equal((await post(member,'petEggBuy',{egg,expectedPrice:200})).status,400,egg);
   assert.equal((await post(member,'petSummon',{count:10,expectedPrice:99})).status,409);
   assert.notEqual((await post(member,'petSummon',{count:10,expectedPrice:100,kind:'wakingtiger'})).status,200,'种类不能指定');

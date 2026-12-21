@@ -59,6 +59,8 @@ const moon={x:180,y:196,r:80};
 /** 夜空：固定的一组星，每次打开都一样。 */
 const sky=Array.from({length:70},(_,i)=>{const a=Math.sin(i*12.9898)*43758.5453,b=Math.sin(i*78.233)*12345.678;return {x:(a-Math.floor(a))*360,y:(b-Math.floor(b))*330,r:.5+((i*7)%5)/4,d:(i%9)/3}});
 const egg='M0,-30C17,-30 26,-8 26,8C26,24 14,32 0,32C-14,32 -26,24 -26,8C-26,-8 -17,-30 0,-30Z';
+/** SSR、SP 灵蛋四周一闪一闪的小星。 */
+const spark='M0,-7L1.6,-1.6L7,0L1.6,1.6L0,7L-1.6,1.6L-7,0L-1.6,-1.6Z',sparks=[[-30,-28],[31,-20],[-28,24],[29,30]] as const;
 /** 十连两排五颗：月环下面，莲台上方。 */
 const tenSpot=(i:number)=>({x:52+(i%5)*64,y:i<5?314:414});
 
@@ -69,6 +71,7 @@ function EggShape({kind,x,y,scale,delay,big}:{kind:string;x:number;y:number;scal
    {rank(r)>=2&&<circle className="ps-egg-halo" r="40" fill={color} opacity=".34"/>}
    <path d={egg} fill={eggColor[kind]??'#f2ead8'} stroke={color} strokeWidth={rank(r)>=2?4:3} filter={`url(#ps-glow-${r})`}/>
    <ellipse cx="-9" cy="-12" rx="6" ry="10" fill="#fff" opacity=".5"/>
+   {rank(r)>=2&&<g className="ps-sparkle" aria-hidden="true">{sparks.map(([sx,sy],i)=><path key={i} d={spark} transform={`translate(${sx} ${sy})`} fill={i%2?'#fff':color} style={{animationDelay:`${i*230}ms`}}/>)}</g>}
   </g>
  </g>;
 }
@@ -93,11 +96,19 @@ export function PetSummonScreen({data,run,busy,exit}:{data:ClubData;run:Run;busy
  const room=summonRoom(pets),pity=summon.pity;
  const blockOf=(n:number)=>balance<summon.price*n?'灵兽币不够':room<n?(room?`仓库只剩 ${room} 格`:'仓库已满'):'';
  // 结果：这次请求之前没有的那一条召唤记录（召唤完重新拉到的数据里）
- const eggs:Egg[]|null=known?summon.log.find(x=>!known.has(x.id))?.eggs??null:null;
+ const entry=known?summon.log.find(x=>!known.has(x.id))??null:null,eggs:Egg[]|null=entry?.eggs??null;
  // 跳过或减弱动态：结果一到就直接看
  const phase:Phase=skip&&eggs&&stage!=='idle'?'done':stage;
  const shape=constellations[star],best=eggs?.reduce<PetRarity>((top,e)=>rank(rarityOf(e.kind))>rank(top)?rarityOf(e.kind):top,'R')??null;
  const playing=phase!=='idle'&&phase!=='done';
+ // 出了 SSR 或 SP：结果一出先闪光、放光芒、弹一张「金光乍现 / 天降赤光」卡专门提醒，点「收下」再看整批结果
+ const [cheered,setCheered]=useState<string|null>(null);
+ const highs=(eggs??[]).map((e,i)=>({...e,i})).filter(e=>rank(rarityOf(e.kind))>=2).sort((a,b)=>rank(rarityOf(b.kind))-rank(rarityOf(a.kind))||a.i-b.i);
+ const cheer=phase==='done'&&entry&&highs.length&&cheered!==entry.id?rarityOf(highs[0].kind):null;
+ useEffect(()=>{
+  if(!cheer||calm())return;
+  try{navigator.vibrate?.(cheer==='SP'?[90,60,90,60,260]:[70,50,150])}catch{/* 不支持震动就只看画面 */}
+ },[cheer]);
  const shownBalance=playing&&frozen?frozen.balance:balance,left=playing&&frozen?frozen.left:summon.left,done=Math.max(0,pity-left);
  const gate=phase==='done'?rank(best??'R'):gateAt,shown=phase==='done'?eggs?.length??0:shownAt;
  const start=async(n:number)=>{
@@ -247,7 +258,18 @@ export function PetSummonScreen({data,run,busy,exit}:{data:ClubData;run:Run;busy
        </g>})}</g>)}
      </svg>
      {caption&&<p className="ps-caption" aria-live="polite">{caption}</p>}
-     {best==='SP'&&phase==='done'&&<p className="ps-banner" role="status">天降赤光 · SP 灵蛋降临</p>}
+     {(best==='SP'||best==='SSR')&&phase==='done'&&!cheer&&<p className={'ps-banner r-'+best.toLowerCase()} role="status">{best==='SP'?'天降赤光 · SP 灵蛋降临':'金光乍现 · SSR 灵蛋降临'}</p>}
+     {cheer&&entry&&<div className={'ps-cheer r-'+cheer.toLowerCase()} role="alertdialog" aria-labelledby="ps-cheer-title" aria-describedby="ps-cheer-list">
+      <i className="ps-cheer-rays" aria-hidden="true"/><i className="ps-cheer-flash" aria-hidden="true"/>
+      <div className="ps-cheer-card">
+       <p className="ps-cheer-kicker">{cheer==='SP'?'天降赤光':'金光乍现'}</p>
+       <h3 id="ps-cheer-title">{`${cheer} 灵蛋降临${highs.length>1?` · 共 ${highs.length} 颗`:''}`}</h3>
+       <ul id="ps-cheer-list">{highs.map(e=>{const r=rarityOf(e.kind);return <li key={e.i} className={'r-'+r.toLowerCase()}>
+        <svg viewBox="-34 -38 68 76" aria-hidden="true"><path d={egg} fill={eggColor[e.kind]??'#f2ead8'} stroke={gateColor[r]} strokeWidth="4"/><ellipse cx="-9" cy="-12" rx="6" ry="10" fill="#fff" opacity=".5"/></svg>
+        <span><i className="ps-rarity">{r}</i>{`${label(e.kind)}灵蛋${e.guaranteed?'（保底）':''}`}</span></li>})}</ul>
+       <button type="button" className="ps-main" autoFocus onClick={()=>setCheered(entry.id)}>收下</button>
+      </div>
+     </div>}
     </div>
    </div>
    {error&&<p className="ps-error" role="alert">{error}</p>}
@@ -266,7 +288,7 @@ export function PetSummonScreen({data,run,busy,exit}:{data:ClubData;run:Run;busy
    {sheet&&<section className="ps-sheet" aria-label={sheet==='odds'?'概率公示':sheet==='log'?'我的召唤记录':'灵蛋召唤规则'}>
     <header><h3>{sheet==='odds'?'概率公示':sheet==='log'?'我的召唤记录':'灵蛋召唤规则'}</h3><button type="button" className="ps-ghost" onClick={()=>setSheet(null)}>收起</button></header>
     {sheet==='odds'?<div className="ps-odds">
-     <p>{`先按稀有度分档，再在这一档里平分。连续 ${pity-1} 次没出 SSR 或 SP，第 ${pity} 次必出其一；十连至少一颗 SR 以上。限定灵宠不在池里。`}</p>
+     <p>{`先按稀有度分档，再在这一档里平分。连续 ${pity-1} 次没出 SSR 或 SP，第 ${pity} 次必出其一；十连至少一颗 SR 以上。宗主赠送的限定灵宠不在池里，首领战的能召。`}</p>
      {summon.odds.map(o=><section key={o.rarity} className={'ps-odds-tier r-'+o.rarity.toLowerCase()}>
       <h4><i className="ps-rarity">{o.rarity}</i>{`${o.rate}% · 共 ${o.kinds.length} 种 · 每种 ${pct(o.each)}`}</h4>
       <ul>{o.kinds.map(kind=><li key={kind}><span className="ps-dot" style={{background:eggColor[kind]}} aria-hidden="true"/>{label(kind)}</li>)}</ul>

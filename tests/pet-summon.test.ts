@@ -22,11 +22,12 @@ const grant=(s:State,id:string,amount:number)=>treasureGrant(s,acct(s,'A'),{curr
 const rolls=(...list:number[])=>{let i=0;return ()=>list[i++%list.length]};
 const summon=(s:State,id:string,count:1|10,random?:()=>number,requestId:string=crypto.randomUUID())=>petSummon(s,acct(s,id),{count,expectedPrice:100,requestId},t0,random);
 
-test('蛋池：48 种，不含限定灵宠；每一档和图鉴的稀有度一致',()=>{
- assert.equal(petSummonKinds.length,48);assert.equal(new Set(petSummonKinds).size,48);
- assert.deepEqual(Object.fromEntries(Object.entries(petSummonPool).map(([r,k])=>[r,k.length])),{R:5,SR:21,SSR:19,SP:3});
+test('蛋池：60 种，不含限定灵宠，首领战的能召；每一档和图鉴的稀有度一致',()=>{
+ assert.equal(petSummonKinds.length,60);assert.equal(new Set(petSummonKinds).size,60);
+ assert.deepEqual(Object.fromEntries(Object.entries(petSummonPool).map(([r,k])=>[r,k.length])),{R:5,SR:29,SSR:20,SP:6});
+ for(const k of [...xiongshuiPetKinds,'snowpuff','pinehog','giftcoon','polardeer'])assert.ok(inSummonPool(k),k);
  for(const [r,kinds] of Object.entries(petSummonPool))for(const k of kinds)assert.equal(petRarity[k],r,k);
- const limited=['puni','feifei','starDeer','chaoling','darkfox','pearlcat','crystallion','roselion','axolotl','duck','moon',...xiongshuiPetKinds,'snowpuff','pinehog','giftcoon','polardeer'];
+ const limited=['puni','feifei','starDeer','chaoling','darkfox','pearlcat','crystallion','roselion','axolotl','duck','moon'];
  assert.deepEqual(petKinds.filter(k=>!inSummonPool(k)).sort(),[...limited].sort(),'除了限定的，图鉴里的都能召');
 });
 
@@ -36,12 +37,12 @@ test('概率：62% / 30% / 6.5% / 1.5%，档内平分；一次 100、十连 1000
  const odds=summonOdds();
  assert.deepEqual(odds.map(o=>[o.rarity,o.rate]),[['R',62],['SR',30],['SSR',6.5],['SP',1.5]]);
  assert.ok(Math.abs(odds.reduce((n,o)=>n+o.each*o.kinds.length,0)-100)<1e-9);
- assert.equal(odds[0].each,12.4);assert.equal(odds[3].each,.5);
+ assert.equal(odds[0].each,12.4);assert.equal(odds[3].each,.25);
 });
 
 test('抽取：第一个随机数定档（从 SP 往下数），第二个定种类；保底和十连保 SR',()=>{
  assert.deepEqual(summonDraw(0,1,rolls(0,0)).eggs.map(e=>e.kind),['arceus'],'0 落在 SP');
- assert.deepEqual(summonDraw(0,1,rolls(.0149,.999)).eggs.map(e=>e.kind),['kui']);
+ assert.deepEqual(summonDraw(0,1,rolls(.0149,.999)).eggs.map(e=>e.kind),['polardeer']);
  assert.equal(summonDraw(0,1,rolls(.015,0)).eggs[0].rarity,'SSR');
  assert.equal(summonDraw(0,1,rolls(.0799,0)).eggs[0].rarity,'SSR');
  assert.equal(summonDraw(0,1,rolls(.08,0)).eggs[0].rarity,'SR');
