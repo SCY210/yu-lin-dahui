@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {cleanOrigin,siteInfoFrom} from '../lib/site-mode';
 import {handoffUrl,ticketFromHash} from '../lib/site-handoff';
 import {ClubNavigation,type NavigationMode,type NavigationPort} from '../lib/client/club-navigation';
-import {gardenWorkerConfig,validateGardenSite} from '../scripts/lib/garden-config.mjs';
+import {assertClubUntouched,gardenDeployEnv,gardenWorkerConfig,validateGardenSite} from '../scripts/lib/garden-config.mjs';
 
 const club='https://yu-lin-dahui.example',garden='https://xunling-shu.example';
 
@@ -76,4 +76,13 @@ test('the garden Worker refuses shared builds, other Workers and unexpected sett
  assert.throws(()=>validateGardenSite({...site,vars:{...site.vars,MIGRATION_EXPORT_TOKEN:'x'}}),/Unexpected/);
  assert.throws(()=>validateGardenSite({...site,origin:'http://xunling.example'}),/https/);
  assert.throws(()=>validateGardenSite({...site,vars:{YULIN_CLUB_ORIGIN:club}}),/garden/);
+});
+
+test('the cloud build cannot redirect the garden deployment onto the club Worker',()=>{
+ const env=gardenDeployEnv({WRANGLER_CI_OVERRIDE_NAME:'yu-lin-dahui',WRANGLER_CI_MATCH_TAG:'x',wrangler_ci_generate_preview_alias:'true',CLOUDFLARE_ACCOUNT_ID:'acct',PATH:'p'});
+ assert.equal(Object.keys(env).some(key=>/^wrangler_ci_/i.test(key)),false);
+ assert.equal(env.CLOUDFLARE_ACCOUNT_ID,'acct');assert.equal(env.PATH,'p');assert.equal(env.CI,'1');
+ assert.doesNotThrow(()=>assertClubUntouched(['v1'],['v1']));
+ assert.throws(()=>assertClubUntouched(['v1'],['v2']),/changed the club/);
+ assert.throws(()=>assertClubUntouched([],[]),/changed the club/,'an unknown club state is never treated as safe');
 });

@@ -37,3 +37,20 @@ export function gardenWorkerConfig(built,site){
  config.vars={...vars,...site.vars};
  return config;
 }
+
+/**
+ * 云端构建（Workers Builds）会设 WRANGLER_CI_OVERRIDE_NAME 等变量，把任何一次发布都强行改到它所连接的
+ * 羽林大会 Worker 上。2026-12-21 第一次发布灵宠园站时就因此把羽林大会换成了灵宠园站（已回滚）。
+ * 发布灵宠园站前把这些变量全部去掉。
+ */
+export function gardenDeployEnv(env){
+ const clean={...env,CI:'1'};
+ for(const key of Object.keys(clean))if(/^WRANGLER_CI_/i.test(key))delete clean[key];
+ return clean;
+}
+
+/** 发布灵宠园站前后羽林大会正在服务的版本必须一模一样，否则说明发布落错了地方。 */
+export function assertClubUntouched(before,after){
+ const a=[...before].sort().join(','),b=[...after].sort().join(',');
+ if(!a||a!==b)throw new Error('The garden deployment changed the club Worker; rolling the club back.');
+}
