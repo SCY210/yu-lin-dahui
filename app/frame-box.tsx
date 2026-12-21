@@ -119,7 +119,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  // Each frame is a heavy animated SVG: a shelf of 6–12 moving at once dropped phones well under 30 fps, so the shelf
  // stays still apart from the frame being worn, and the detail dialog plays the chosen one.
  const face=(id:AvatarFrameId,size:string,still=false)=><FramedAvatar frame={id} size={size} still={still}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar>;
- const draw=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币开启一次${box.name}：${goldChance} 开出灵环（只出你还没有的款，抽到后自动佩戴），否则开出灵符、灵宠丹药、羽币或空空如也。${left===1?'这一抽必出灵环。':`再抽 ${left} 次内必出灵环。`}囊中现有 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币（开出羽币另计）。`)};
+ const draw=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币开启一次${box.name}：${goldChance} 开出灵环（只出你还没有的款，抽到后自动佩戴），否则开出灵符、羽币或空空如也。${left===1?'这一抽必出灵环。':`再抽 ${left} 次内必出灵环。`}囊中现有 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币（开出羽币另计）。`)};
  // 十连：同一个请求连抽 10 次，盒价 × 10；服务端事先要求囊中够 10 次，中途集齐就停、只扣已抽的次数。
  const drawTen=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`十连启匣 · ${box.name}`,'frameDraw',{box:box.id,expectedPrice:price,count:TEN},[],v=>({box:v.box,expectedPrice:v.expectedPrice,count:TEN}),`花 ${count(price*TEN)} 羽币（每抽 ${count(price)} 羽币 × ${TEN} 次）连开${box.name} ${TEN} 次，每次和启匣一次的规则相同。连续 ${frameDrawPity-1} 次没出灵环第 ${frameDrawPity} 次必出，所以十连至少开出一款灵环。中途集齐${box.name}就停下，只扣已开的次数。抽到的新灵环依次戴上，最后戴着这一批最后抽到的一款。囊中现有 ${count(balance)} 羽币，十连扣 ${count(price*TEN)} 羽币后剩余 ${count(balance-price*TEN)} 羽币（开出羽币另计）。`)};
  const {wear,sell,upgrade}=frameActions(data,open),act=(go:()=>void)=>{setPicked(null);go()};
@@ -151,7 +151,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
     <div><dt>已收集</dt><dd><strong>{ownedHere.length}</strong> / {shelf.length}</dd></div>
     <div><dt>天道酬勤</dt><dd>{complete?'—':left===1?<strong>本抽必出</strong>:<><strong>{left}</strong> 抽内</>}</dd></div>
    </dl>
-   <p className="fb-rule">每抽 <b className="fb-gold-text">{goldChance}</b> 开出灵环（金），否则开出灵符（紫）、灵宠丹药（蓝 · 绿）、羽币（蓝 · 绿 · 白）或空空如也；连续 {frameDrawPity-1} 次没出灵环，第 {frameDrawPity} 次必出。灵环只出你还没有的款；不想要的可以卖出，每款得 {count(frameSellPrice)} 羽币。</p>
+   <p className="fb-rule">每抽 <b className="fb-gold-text">{goldChance}</b> 开出灵环（金），否则开出灵符（紫）、羽币（蓝 · 绿 · 白）或空空如也；连续 {frameDrawPity-1} 次没出灵环，第 {frameDrawPity} 次必出。灵环只出你还没有的款；不想要的可以卖出，每款得 {count(frameSellPrice)} 羽币。</p>
    <details className="fb-odds"><summary>天机公示</summary>
     <table><thead><tr><th scope="col">档位</th><th scope="col">奖励</th><th scope="col">概率</th></tr></thead><tbody>
      {frameDrawOdds.map((o,i)=><tr key={i} className={'fb-tier-'+o.tier}><td><span className="fb-chip">{tierName(o.tier)}</span></td><td>{prizeLabel(o,price)}</td><td>{percent(o.weight)}</td></tr>)}

@@ -6,7 +6,7 @@ import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
 import type {AvatarFrameId,FrameBoxId} from './avatar-frame-catalog';
 
-import {avatarFrames,frameBase,frameBoxes,frameDrawOdds,framePotionNames,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,type FrameDrawOdd,type FrameDrawRecord} from './avatar-frame-catalog';
+import {avatarFrames,frameBase,frameBoxes,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,type FrameDrawOdd,type FrameDrawRecord} from './avatar-frame-catalog';
 import {talismanName} from './talisman-catalog';
 export {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,framePrizeCoins,framePrizeTiers,type FrameDrawRecord,type FramePrizeTier,frameName,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from './avatar-frame-catalog';
 const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]],boxIds=frameBoxes.map(b=>b.id) as [FrameBoxId,...FrameBoxId[]];
@@ -88,10 +88,6 @@ function drawOnce(s:State,a:Account,p:Player,box:typeof frameBoxes[number],reque
  }else if(odd.tier==='purple'){
   record.talisman=odd.talisman;reason=`${label}：开出${talismanName(odd.talisman)}`;
   p.talismans=[...(p.talismans??[]),{id:crypto.randomUUID(),kind:odd.talisman,at:now,requestId:requestId}];
- }else if('potion' in odd){
-  // 灵宠丹药 go where bought ones are kept (lib/domain/pet-battle.ts petPotionBuy); a prize may go past the buying limit
-  record.potion=odd.potion;reason=`${label}：开出${framePotionNames[odd.potion]}`;
-  const h=p.pets=p.pets??{items:[]};h.potions={...h.potions,[odd.potion]:(h.potions?.[odd.potion]??0)+1};
  }else if(odd.tier==='none')reason=`${label}：空空如也`;
  else{record.coins=framePrizeCoins(price,odd.share);reason=`${label}：开出 ${record.coins} 羽币`}
  appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason,actor:a.id,at:now,requestId:requestId});

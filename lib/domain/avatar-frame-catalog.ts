@@ -69,10 +69,9 @@ export const frameDrawOdds=[
  {tier:'purple',talisman:'streak',weight:45},
  {tier:'purple',talisman:'proxy',weight:50},
  {tier:'purple',talisman:'shield',weight:105},
- {tier:'blue',share:2/3,weight:95},
- {tier:'blue',potion:'revive',weight:40},
- {tier:'green',share:1/3,weight:185},
- {tier:'green',potion:'heal',weight:60},
+ // 灵宠丹药下架（2026-12-21 宗主：灵宠数据拆到寻灵）：还魂丹、回春丹的权重并进同档的羽币，各档概率不变。
+ {tier:'blue',share:2/3,weight:135},
+ {tier:'green',share:1/3,weight:245},
  {tier:'white',share:2/15,weight:50},
  {tier:'none',weight:300},
 ] as const satisfies readonly ({tier:'gold';weight:number}|{tier:'none';weight:number}|{tier:'purple';talisman:string;weight:number}|{tier:'blue'|'green'|'white';share:number;weight:number}|{tier:'blue'|'green';potion:FramePotion;weight:number})[];

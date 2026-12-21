@@ -1,6 +1,6 @@
 'use client';
 import {useId} from 'react';
-import {framePotionNames,framePrizeCoins,type FrameDrawOdd,type FrameDrawRecord,type FramePotion,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
+import {framePrizeCoins,type FrameDrawOdd,type FrameDrawRecord,type FramePotion,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
 import {talismanCatalog,talismanName,type TalismanKind} from '../lib/domain/talisman-catalog';
 import {talismanGlyph} from './talismans';
 import './frame-prize-art.css';
@@ -15,7 +15,6 @@ export function framePrizeItems(odds:readonly FrameDrawOdd[],price:number):Frame
   if(o.tier==='gold')return [];
   if(o.tier==='none')return [{key:'prize:none',tier:'none',name:'空空如也',weight:o.weight}];
   if(o.tier==='purple')return [{key:`prize:${o.talisman as TalismanKind}`,tier:'purple',name:talismanName(o.talisman),talisman:o.talisman as TalismanKind,weight:o.weight}];
-  if('potion' in o)return [{key:`prize:${o.potion}`,tier:o.tier,name:framePotionNames[o.potion],potion:o.potion,weight:o.weight}];
   const coins=framePrizeCoins(price,o.share);
   return [{key:`prize:${o.tier}`,tier:o.tier,name:`${coins} 羽币`,coins,weight:o.weight}];
  });
