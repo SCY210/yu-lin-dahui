@@ -18,8 +18,10 @@ export type PackItemGift={packId:string;title:string;from:string;item:string;qua
 export type ShuttleOption={id:string;name:string;note:string};
 export type ShuttleVote={id:string;voterId:string;playerId:string;optionId:string;at:number};
 export type ShuttlePlan={options:ShuttleOption[];votes:ShuttleVote[];votingOpen:boolean;selectedId?:string};
+/** One AA bill of a dinner: who paid, the total, and the amount each person entered for themselves. */
+export type DinnerBill={id:string;playerId:string;cents:number;note:string;at:number;shares:{playerId:string;cents:number;paid?:true;at:number}[]};
 /** 赛后聚餐接龙 (lib/domain/dinner.ts): entries are in signup order; guests are friends brought along. */
-export type DinnerRelay={createdAt:number;open:boolean;places:{id:string;name:string}[];selectedId?:string;time:number;note:string;entries:{playerId:string;guests:number;placeId?:string;at:number}[]};
+export type DinnerRelay={createdAt:number;open:boolean;places:{id:string;name:string}[];selectedId?:string;time:number;note:string;entries:{playerId:string;guests:number;placeId?:string;at:number}[];bills?:DinnerBill[]};
 export type PointsChoice={votes:{id:string;voterId:string;playerId:string;mode:'rotate'|'fixed';at:number}[];votingOpen:boolean;selectedMode?:'rotate'|'fixed';teams?:string[][]};
 export type PointsPlan={start:number;end:number;roundMinutes:number;seed?:number;generatedAt?:number};
 export type LivePlay={enabled:boolean;paused:boolean;preferences:{playerId:string;avoidConsecutive:boolean}[];completions:{venue:string;count:number}[];rest:{playerId:string;venue:string;after:number;reason?:'win-limit'|'two-wins'}[]};

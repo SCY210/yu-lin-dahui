@@ -1,6 +1,7 @@
 import {sameFrozenRows} from './domain/shared-rows';
 import {historyKeyOf} from './history-key';
 import {googleMapsUrl} from './venues';
+import {dinnerPayers} from './domain/dinner';
 import {canUseSimulation} from './domain/simulation-access';
 import {profileEditMode} from './domain/profile-permissions';
 import {canRecoverEvent,visibleAudits} from './domain/event-privacy';
@@ -123,7 +124,7 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  const historicalIds=new Set(s.events.map(e=>e.id));
  const eventCollections=['bookings','registrations','attendance','rounds','matches','costs','settlements','payments','awardVotes'] as const;
  for(const key of eventCollections)(s[key] as unknown[])=s[key].filter(row=>historicalIds.has(row.eventId));
- const phones=phonePeers(s.settlements.filter(x=>x.revokedAt===undefined),a.playerId),showPhone=(id:string)=>admin||id===a.playerId||phones.has(id);
+ const phones=phonePeers(s.settlements.filter(x=>x.revokedAt===undefined),a.playerId),payers=new Set(dinnerPayers(s.events,a.playerId)),showPhone=(id:string)=>admin||id===a.playerId||phones.has(id)||payers.has(id);
  // Deletion hides an activity's workspace; completed results stay historical facts.
  // Realms, 修为 and strength labels settle per activity, while ranking points stay live.
  const guests=sharedStateValue(base,'guests',now,()=>guestIds(history))??guestIds(history);

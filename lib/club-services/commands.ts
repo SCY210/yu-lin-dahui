@@ -79,7 +79,7 @@ export function createClubWriter(store:WriteStore,seekingDuel:(playerId:string)=
                     await store.reserveCreation(user.userId, body.requestId, creationAction, role === 'admin');
                 }
 
-                if (!rebaseLineup && ![...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'dinnerJoin', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
+                if (!rebaseLineup && ![...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'dinnerJoin', 'dinnerBill', 'dinnerBillRemove', 'dinnerShare', 'dinnerSharePaid', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
                     fail('409: 数据已更新，请刷新后重试');
                 // Domain replay keys come from the authenticated write envelope, never a client-selected payload key.
                 const payload = ['treasureGrant','treasureGiftPack','treasureLottery','treasureRedPacket','treasureRedPacketGrab','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petSupportEggs','petPillBuy','petEggBuy','petSummon','petBattle','petBotBattle','petRaidHit','petRaidShop','petDuelInvite','petPotion','petPotionBuy','petBuff','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell','petSoulRelease'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
@@ -136,7 +136,7 @@ export function createClubWriter(store:WriteStore,seekingDuel:(playerId:string)=
                 // the same request already saved (sent again while the first attempt was still running): answer as a duplicate, not as a conflict
                 if (await store.committed(key))
                     return response({ ok: true, duplicate: true });
-                if (!rebaseLineup && !['acknowledgeActivityNotice', ...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'join', 'initialize', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'dinnerJoin', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action))
+                if (!rebaseLineup && !['acknowledgeActivityNotice', ...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'join', 'initialize', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'dinnerJoin', 'dinnerBill', 'dinnerBillRemove', 'dinnerShare', 'dinnerSharePaid', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action))
                     fail('409: 其他副宗主刚刚保存了变更，请刷新重试');
                 continue;
             }

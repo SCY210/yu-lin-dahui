@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
-import {canJoinDinner,dinnerCounts,dinnerPlaceNames} from '../lib/domain/dinner';
+import {canJoinDinner,dinnerBillState,dinnerCounts,dinnerPlaceNames} from '../lib/domain/dinner';
 import {emptyState,type Account,type Event} from '../lib/domain/types';
 import {projectClubState} from '../lib/club-view';
 
@@ -67,4 +67,42 @@ test('屏蔽词只在显示时遮住，修改时原样提交不会改掉原店�
  const shown=projectClubState(s,account('member'),'2026-12',2026,now).events.find(x=>x.id===e.id)!.dinner!;assert.equal(shown.places[0].name,'**');assert.equal(shown.note,'**');
  assert.deepEqual(shown.entries,[{playerId:'member-player',guests:0,at:now,placeId:id}]);
  await save('creator',{places:['**'],note:'**'});assert.deepEqual(e.dinner!.places,[{id,name:'坏店'}]);assert.equal(e.dinner!.note,'坏店');assert.equal(e.dinner!.entries[0].placeId,id);
+});
+
+async function billed(){
+ const f=fixture();await f.save('creator');for(const who of ['creator','member','second'])await f.join(who);
+ await f.act('member','dinnerBill',{cents:6000,note:'火锅'});const bill=()=>f.e.dinner!.bills![0],id=bill().id;
+ const share=(who:string,cents:number|null)=>f.act(who,'dinnerShare',{billId:id,cents}),paid=(who:string,playerId:string,value=true)=>f.act(who,'dinnerSharePaid',{billId:id,playerId,paid:value});
+ return {...f,bill,id,share,paid};
+}
+test('付钱的人发账单，每个人填自己的金额，显示还差多少和谁没填',async()=>{
+ const {e,bill,share}=await billed();assert.equal(bill().playerId,'member-player');
+ assert.deepEqual(dinnerBillState(e.dinner!,bill()),{entered:0,left:6000,waiting:['creator-player','member-player','second-player']});
+ await share('member',2550);await share('second',1800);await share('second',1950);
+ assert.deepEqual(dinnerBillState(e.dinner!,bill()),{entered:4500,left:1500,waiting:['creator-player']});
+ await share('creator',2000);assert.equal(dinnerBillState(e.dinner!,bill()).left,-500);await share('creator',null);assert.deepEqual(bill().shares.map(x=>x.playerId),['member-player','second-player']);
+});
+test('不在接龙名单里不能发账单或填金额；金额必须大于 0；只能填自己的',async()=>{
+ const {s,e,act,share,id,bill}=await billed();s.accounts.push({id:'late',playerId:'late-player',email:'',role:'member'});s.players.push({...s.players[0],id:'late-player',ownerId:'late',name:'late'});const before=structuredClone(s);
+ await assert.rejects(()=>act('late','dinnerBill',{cents:100}),/403/);await assert.rejects(()=>share('late',100),/403/);await assert.rejects(()=>share('second',0));await assert.rejects(()=>share('second',10.5));await assert.rejects(()=>act('second','dinnerShare',{billId:'x',cents:100}),/已被删除/);
+ assert.deepEqual(s,before);await act('second','dinnerShare',{billId:id,cents:100,playerId:'creator-player'});assert.deepEqual(bill().shares.map(x=>x.playerId),['second-player']);assert.equal(e.dinner!.bills!.length,1);
+});
+test('转账由本人或付钱的人标记；改了金额要重新标记',async()=>{
+ const {bill,share,paid}=await billed();await share('member',2000);await share('second',1800);
+ await assert.rejects(()=>paid('creator','second-player'),/403/);await assert.rejects(()=>paid('member','member-player'),/不用转给自己/);await assert.rejects(()=>paid('creator','creator-player'),/还没填/);
+ await paid('second','second-player');assert.equal(bill().shares[1].paid,true);await paid('member','second-player',false);assert.equal(bill().shares[1].paid,undefined);
+ await paid('member','second-player');await share('second',1800);assert.equal(bill().shares[1].paid,true);await share('second',1900);assert.equal(bill().shares[1].paid,undefined);
+});
+test('只有付钱的人能改账单；删除另外允许活动管理者；有账单时不能删接龙，有记录的人不能退出',async()=>{
+ const {e,act,save,share,bill,id}=await billed();await share('second',1800);
+ await assert.rejects(()=>act('creator','dinnerBill',{billId:id,cents:1}),/403/);await act('member','dinnerBill',{billId:id,cents:6500,note:'火锅和饮料'});assert.equal(bill().cents,6500);assert.equal(bill().note,'火锅和饮料');assert.equal(bill().shares.length,1);
+ await assert.rejects(()=>act('second','dinnerJoin',{joined:false}),/AA 账单/);await assert.rejects(()=>act('member','dinnerJoin',{joined:false}),/AA 账单/);await act('creator','dinnerJoin',{joined:false});
+ await assert.rejects(()=>act('creator','dinnerRemove'),/先删除账单/);await save('creator',{places:['面馆']});assert.equal(e.dinner!.bills!.length,1);
+ await assert.rejects(()=>act('second','dinnerBillRemove',{billId:id}),/403/);await act('creator','dinnerBillRemove',{billId:id});assert.equal(e.dinner!.bills,undefined);await act('second','dinnerJoin',{joined:false});
+});
+test('填了金额的人能看到付钱的人的电话，没填的和别人看不到',async()=>{
+ const {s,account,share}=await billed();for(const p of s.players)p.profile={phone:'600 000 '+p.name.length+'00'} as never;
+ const phone=(who:string,of:string)=>projectClubState(s,account(who),'2026-12',2026,now).players.find(p=>p.id===of)!.profile?.phone;
+ assert.equal(phone('second','member-player'),undefined);await share('second',1800);assert.equal(phone('second','member-player'),'600 000 600');assert.equal(phone('second','creator-player'),undefined);assert.equal(phone('member','second-player'),undefined);assert.equal(phone('creator','member-player'),undefined);
+ await share('second',null);assert.equal(phone('second','member-player'),undefined);
 });

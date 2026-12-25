@@ -30,3 +30,28 @@
 .dinner-list small{margin-left:auto;max-width:45%;text-align:right;font-size:12px;color:var(--muted-foreground);overflow-wrap:anywhere}
 .event-dinner>footer{display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;border-top:1px solid var(--border)}
 .event-dinner>footer button{display:inline-flex;align-items:center;gap:5px;min-height:44px}
+/* AA 账单 */
+.dinner-bills{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--border)}
+.dinner-bills h4{display:flex;align-items:center;gap:6px;margin:0;font-size:15px}
+.dinner-bills h4 svg{color:var(--primary)}
+.dinner-bill{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:10px}
+.dinner-bill>*{margin:0;min-width:0}
+.dinner-bill>header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.dinner-bill>header>div{display:grid;min-width:0}
+.dinner-bill>header strong,.dinner-bill>header small{overflow-wrap:anywhere}
+.dinner-bill>header small{font-size:13px;color:var(--muted-foreground)}
+.dinner-bill>header b{flex:none;font-size:19px;font-variant-numeric:tabular-nums}
+.dinner-left{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;color:var(--primary)}
+.dinner-left.is-even{color:#2f6b45}
+.dinner-left.is-over{color:var(--destructive)}
+.dinner-bill ul{display:grid;padding:0;list-style:none}
+.dinner-bill li{display:flex;align-items:center;gap:8px;min-height:44px;border-top:1px solid var(--border);font-size:14px}
+.dinner-bill li strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.dinner-bill li b{flex:none;font-variant-numeric:tabular-nums}
+.dinner-paid{flex:none;font-size:12px;color:var(--muted-foreground)}
+.dinner-paid.is-paid{color:#2f6b45}
+.dinner-bill button{min-height:44px;padding:0 10px;white-space:nowrap}
+.dinner-phone{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px}
+.dinner-phone button,.dinner-bill-add{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.dinner-bill-add{width:100%;min-height:44px}
+.dinner-bill-actions{display:flex;flex-wrap:wrap;gap:4px}

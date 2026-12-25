@@ -39,8 +39,13 @@ try{
  assert.equal((await post('owner','dinnerOpen',{open:false},seen)).status,409);
  const stored=(await api.load()).events[0].dinner;
  assert.deepEqual(stored.entries.map(({playerId,guests,placeId})=>({playerId,guests,placeId})),[{playerId:'p1',guests:1,placeId:place},{playerId:'p2',guests:0,placeId:undefined}]);
+ // Everyone enters their own amount from the page they already had open.
+ const page=await revision();assert.equal((await post('member','dinnerBill',{cents:4000,note:''},seen)).status,200);const billId=(await api.load()).events[0].dinner.bills[0].id;
+ assert.equal((await post('other','dinnerShare',{billId,cents:1500},page)).status,200);assert.equal((await post('member','dinnerShare',{billId,cents:2500},page)).status,200);
+ assert.equal((await post('owner','dinnerShare',{billId,cents:100},page)).status,403);assert.equal((await post('member','dinnerSharePaid',{billId,playerId:'p2',paid:true},page)).status,200);
+ const billed=(await api.load()).events[0].dinner;assert.deepEqual(billed.bills[0].shares.map(({playerId,cents,paid})=>({playerId,cents,paid})),[{playerId:'p2',cents:1500,paid:true},{playerId:'p1',cents:2500,paid:undefined}]);
  fixture.user={userId:'other',method:'password',displayName:'Fictional other'};
  const view=await (await api.GET(new Request(origin+'/api/club?month=2026-12&year=2026'))).json();
- assert.deepEqual(view.events.find(e=>e.id==='event').dinner,stored);
- console.log('PASS dinner relay API: organiser only, concurrent signups, repeated requests, shared view.');
+ assert.deepEqual(view.events.find(e=>e.id==='event').dinner,billed);
+ console.log('PASS dinner relay API: organiser only, concurrent signups, repeated requests, own amounts on a bill, shared view.');
 }finally{database.close?.()}

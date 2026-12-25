@@ -7,6 +7,7 @@ import {googleMapsUrl} from '../lib/venues';
 import type {Event} from '../lib/domain/types';
 import type {SchedulingContext} from './event-scheduling';
 import {Avatar} from './avatar';
+import EventDinnerBills from './event-dinner-bills';
 import {dt,fmt,halfTimed,hm} from './form-fields';
 import './event-dinner.css';
 
@@ -55,6 +56,7 @@ export default function EventDinner({e,ctx}:{e:Event;ctx:SchedulingContext}){
    <span className="dinner-number">{i+1}</span><Avatar p={data.players.find(p=>p.id===entry.playerId)??{name:name(entry.playerId)}} size="signup-avatar"/><strong>{name(entry.playerId)}</strong>
    {entry.guests>0&&<span className="dinner-extra">+{entry.guests}</span>}{choosing&&entry.placeId&&<small>{placeName(entry.placeId)}</small>}
   </li>)}</ol>:<p className="hint">还没有人接龙。</p>}
+  <EventDinnerBills e={e} relay={relay} ctx={ctx} manager={editable}/>
   {editable&&<footer>
    <button type="button" className="ghost" disabled={busy} onClick={edit}><Pencil size={14} aria-hidden="true"/>修改</button>
    <button type="button" className="ghost" disabled={busy} onClick={()=>send('dinnerOpen',{eventId:e.id,open:!relay.open})}>{relay.open?'截止接龙':'重新开放'}</button>
