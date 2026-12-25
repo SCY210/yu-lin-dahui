@@ -1,0 +1,32 @@
+/* 赛后聚餐接龙 on the activity's signup tab (docs/DINNER_RELAY.md). */
+.event-dinner-start{margin:14px 0}
+.event-dinner-start button,.dinner-mine .primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px}
+.event-dinner{display:grid;gap:10px;margin:14px 0;padding:14px 16px}
+.event-dinner>*{margin:0;min-width:0}
+.event-dinner>header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.event-dinner h3{display:flex;align-items:center;gap:7px;margin:0;font-size:17px}
+.event-dinner h3 svg{flex:none;color:var(--primary)}
+.dinner-when,.dinner-where{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px}
+.dinner-when svg,.dinner-where svg{flex:none;color:var(--muted-foreground)}
+.dinner-where a{font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.dinner-note{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted-foreground)}
+.dinner-places,.dinner-list{display:grid;gap:8px;padding:0;list-style:none}
+.dinner-places li{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border:1px solid var(--border);border-radius:10px}
+.dinner-places li.is-chosen{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 7%,transparent)}
+.dinner-places li>div{flex:1;min-width:0;display:grid}
+.dinner-places a{font-weight:600;overflow-wrap:anywhere}
+.dinner-places small{font-size:12px;color:var(--muted-foreground)}
+.dinner-places button{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:44px;padding:0 12px;white-space:nowrap}
+.dinner-mine{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dinner-guests{display:inline-flex;align-items:center;gap:10px;font-size:14px}
+.dinner-guests b{min-width:1.2em;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.dinner-guests button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:44px;padding:0}
+.dinner-list{gap:0}
+.dinner-list li{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--border)}
+.dinner-list .signup-avatar{flex:none;width:32px;height:32px;font-size:14px;object-fit:cover}
+.dinner-list strong{min-width:0;overflow-wrap:anywhere}
+.dinner-number{min-width:1.4em;text-align:right;font-size:13px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.dinner-extra{flex:none;font-weight:650;color:var(--primary)}
+.dinner-list small{margin-left:auto;max-width:45%;text-align:right;font-size:12px;color:var(--muted-foreground);overflow-wrap:anywhere}
+.event-dinner>footer{display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;border-top:1px solid var(--border)}
+.event-dinner>footer button{display:inline-flex;align-items:center;gap:5px;min-height:44px}

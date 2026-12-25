@@ -62,6 +62,7 @@ import { validScore, replayRating, applyRatingReplay } from './ranking';
 import { eventGamePoints, eventScoreRules } from './game-points';
 import { applySocial, memberSocialActions } from './social-commands';
 import { applyShuttles } from './shuttles';
+import {applyDinner} from './dinner';
 import { applyFeePayments, feeContact, unpaidBills } from './fee-payments';
 import { applyPointsPlan, defaultPointsMinutes } from './points-plan';
 import { defaultRoundMinutes } from './points-window';
@@ -82,7 +83,7 @@ const rulesSchema = z.object({ win: z.number().int().min(0).max(100), loss: z.nu
 export async function digest(v: string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))).map(x => x.toString(16).padStart(2, '0')).join(''); }
 /** Testers manage recorded friends with administrators (docs/TESTER_MEMBER_MANAGEMENT.md). */
 const guestFriendActions = ['guestFriendMerge', 'guestFriendEdit', 'guestFriendHide'];
-export function authorized(a: Account, action: string) { if (!['bonusSeen', 'guestLevel', 'guestGender', 'noShow', 'noShowArrived', 'register', 'cancel', 'courtRegister', 'courtCancel', 'courtMoveQueue', 'friend', 'friendSignup', 'event', 'shuttleVote', 'pointsModeVote', 'feePaid', 'feeTransferPaid', 'feePayeeRemove', 'bountyRespond', 'bountySettings', ...duelActions, ...memberSocialActions].includes(action) && !isTreasureAction(action) && !isFrameAction(action) && !isTalismanAction(action) && !isPetAction(action) && !isBondAction(action) && !isEventAction(action) && !(guestFriendActions.includes(action) && canManageMembers(a)) && a.role !== 'admin')
+export function authorized(a: Account, action: string) { if (!['bonusSeen', 'guestLevel', 'guestGender', 'noShow', 'noShowArrived', 'register', 'cancel', 'courtRegister', 'courtCancel', 'courtMoveQueue', 'friend', 'friendSignup', 'event', 'shuttleVote', 'dinnerJoin', 'pointsModeVote', 'feePaid', 'feeTransferPaid', 'feePayeeRemove', 'bountyRespond', 'bountySettings', ...duelActions, ...memberSocialActions].includes(action) && !isTreasureAction(action) && !isFrameAction(action) && !isTalismanAction(action) && !isPetAction(action) && !isBondAction(action) && !isEventAction(action) && !(guestFriendActions.includes(action) && canManageMembers(a)) && a.role !== 'admin')
     fail('403: 仅副宗主可以执行此操作'); }
 const schemas = {
     grantPoints: pointGrantInput,
@@ -166,6 +167,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
         return null;
     if (await applyPointsPlan(s, a, action, input, now,apply))
         return null;
+    if(applyDinner(s,a,action,input,now)) return null;
     if (await applyShuttles(s, a, action, input, now))
         return null;
     if (await applyFeePayments(s, a, action, input, now))
