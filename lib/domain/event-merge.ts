@@ -65,7 +65,11 @@ export function mergeUpcomingActivities(s:State,a:Account,targetId:string,source
    syncRegistration(r);
   }
   if(!target.pointsChoice&&source.pointsChoice)target.pointsChoice=structuredClone(source.pointsChoice);
-  if(!target.dinner&&source.dinner)target.dinner=structuredClone(source.dinner);
+  if(!target.dinner&&source.dinner){
+   target.dinner=structuredClone(source.dinner);
+   // Pictures follow the bills; the file itself is stored once, so they move instead of being copied.
+   for(const photo of work.photos)if(photo.kind==='bill'&&photo.eventId===source.id)photo.eventId=target.id;
+  }
   if(!target.shuttlePlan&&source.shuttlePlan)target.shuttlePlan=structuredClone(source.shuttlePlan);
   target.start=Math.min(target.start,source.start);target.end=Math.max(target.end,source.end);
   if(source.note&&source.note!==target.note)target.note=[target.note,source.note].filter(Boolean).join('\n');

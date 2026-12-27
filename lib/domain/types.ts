@@ -45,7 +45,7 @@ export type Match={earlyScoreAt?:number;noShow?:string[];id:string;eventId:strin
 export type Challenge={id:string;challengerId:string;targetId:string;sourceMatchId:string;created:number;status:'pending'|'accepted'|'declined'|'cancelled';matchId:string|null};
 export type TagVote={eventId?:string;id:string;voterId:string;playerId:string;tag:string;at:number};
 export type AwardVote={id:string;eventId:string;voterId:string;playerId:string;category:'mvp'|'defense'|'net'|'effort';at:number};
-export type Photo={id:string;eventId:string|null;matchId:string|null;playerIds:string[];ownerId:string;caption:string;created:number;key:string;type:string;size:number;kind:'avatar'|'photo'|'racket'};
+export type Photo={id:string;eventId:string|null;matchId:string|null;playerIds:string[];ownerId:string;caption:string;created:number;key:string;type:string;size:number;kind:'avatar'|'photo'|'racket'|'bill';/** The AA bill this picture belongs to (kind 'bill', docs/DINNER_RELAY.md). */billId?:string};
 export type Mode='equal'|'duration'|'interval';
 /** advancedBy: the member who bought the balls or paid the expense. */
 export type Cost={advancedBy?:string;id:string;eventId:string;type:'ball'|'other';name:string;pricing:'tube'|'unit'|'total';cents:number;tubeCount:number;used:number;start:number|null;end:number|null;bearer:'members'|'subsidy';overrides?:{start:number;end:number;cents:number}[]};

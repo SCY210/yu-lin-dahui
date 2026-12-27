@@ -55,3 +55,13 @@
 .dinner-phone button,.dinner-bill-add{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .dinner-bill-add{width:100%;min-height:44px}
 .dinner-bill-actions{display:flex;flex-wrap:wrap;gap:4px}
+.bill-photos,.bill-photo-send{display:grid;gap:8px}
+.bill-photos>*,.bill-photo-send>*{margin:0;min-width:0}
+.bill-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.bill-photo-grid figure{display:grid;margin:0;min-width:0}
+.bill-photo-grid img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:var(--muted)}
+.dinner-bill .bill-photo-add{position:relative;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;justify-self:start;min-height:44px;padding:0 14px;border:1px dashed var(--border);border-radius:8px;font-size:14px;font-weight:600;color:var(--primary);cursor:pointer}
+.bill-photo-add.is-busy{opacity:.6}
+.bill-photo-add:focus-within{outline:3px solid var(--ring);outline-offset:2px}
+.bill-photo-add input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
+.bill-photo-send .image-rights label{flex-direction:row}

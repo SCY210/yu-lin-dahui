@@ -6,6 +6,7 @@ import { clubReadContext, clubNotModified, clubFullRead, isClubExport } from '..
 import { readViaClubReader, writeViaClubReader } from '../../../lib/club-reader';
 import { clubReceiptHeader } from '../../../lib/contracts/club-parts';
 import { clubWrite } from '../../../lib/club-write';
+import { deleteBillPhotoFiles } from '../../../lib/bill-photo-files';
 import { z } from 'zod';
 export const dynamic = 'force-dynamic';
 const response = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -50,7 +51,9 @@ export async function POST(req: Request) {
             return response({ error: '登录账号已切换，本次操作未保存。请确认当前账号后再操作', actorMismatch: true }, 409);
         // 写入转交（2026-12-12）：登录、限流和请求体检查留在 Worker；保存交给常驻的 ClubReader（宗门数据一直是解码好的），失败时 Worker 自己写
         const result = await writeViaClubReader(user, body, req);
-        if (!result) return await clubWrite(user, body, req.url);
+        const written = result ?? await clubWrite(user, body, req.url);
+        if (body.action === 'dinnerBillRemove' && written.ok) await deleteBillPhotoFiles(body.payload);
+        if (!result) return written;
         const receipt = result.headers.get(clubReceiptHeader);
         if (receipt) {
             // 与写后独立 GET 一样再次核实会话。会话失效或复核失败只能交付写入回执，不能重做写入。

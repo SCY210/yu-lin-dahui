@@ -7,6 +7,7 @@ export function canDeletePhoto(s:State,a:Account,photo:Photo){
  const ownerPlayer=clubOwnerPlayerId(s);
  const protectedTarget=ownerPlayer&&((photo.kind!=='photo'&&photo.playerIds.includes(ownerPlayer))||s.players.some(p=>p.id===ownerPlayer&&p.avatarId===photo.id));
  if(protectedTarget&&!isClubOwner(s,a))return false;
+ if(photo.kind==='bill'&&s.events.some(e=>e.id===photo.eventId&&e.dinner?.bills?.some(bill=>bill.id===photo.billId&&bill.playerId===a.playerId)))return true;
  return a.role==='admin'||photo.ownerId===a.id||(photo.kind!=='photo'&&photo.playerIds.includes(a.playerId));
 }
 
@@ -17,6 +18,6 @@ export function removePhoto(s:State,a:Account,photoId:string,requestId:string,no
  for(const player of s.players)if(player.avatarId===photoId)delete player.avatarId;
  // Keep the private object key in the existing admin audit trail so a retry can
  // finish physical cleanup after the atomic database deletion already committed.
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'photoDelete',reason:photo.kind==='avatar'?'删除头像':photo.kind==='racket'?'删除战拍照片':'删除活动照片',changes:{photoId,requestId,storageKey:photo.key}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'photoDelete',reason:photo.kind==='avatar'?'删除头像':photo.kind==='racket'?'删除战拍照片':photo.kind==='bill'?'删除账单照片':'删除活动照片',changes:{photoId,requestId,storageKey:photo.key}});
  return photo.key;
 }

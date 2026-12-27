@@ -1,9 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
-import {canJoinDinner,dinnerBillState,dinnerCounts,dinnerPlaceNames} from '../lib/domain/dinner';
+import {billForPhoto,canJoinDinner,dinnerBillState,maxBillPhotos,dinnerCounts,dinnerPlaceNames} from '../lib/domain/dinner';
 import {emptyState,type Account,type Event} from '../lib/domain/types';
 import {projectClubState} from '../lib/club-view';
+import {canDeletePhoto} from '../lib/domain/photo-deletion';
+import {shrunkSize} from '../lib/client/shrink-photo';
 
 const now=Date.parse('2026-12-26T18:00:00Z'),hour=3600000;
 function fixture(){
@@ -105,4 +107,34 @@ test('填了金额的人能看到付钱的人的电话，没填的和别人看�
  const phone=(who:string,of:string)=>projectClubState(s,account(who),'2026-12',2026,now).players.find(p=>p.id===of)!.profile?.phone;
  assert.equal(phone('second','member-player'),undefined);await share('second',1800);assert.equal(phone('second','member-player'),'600 000 600');assert.equal(phone('second','creator-player'),undefined);assert.equal(phone('member','second-player'),undefined);assert.equal(phone('creator','member-player'),undefined);
  await share('second',null);assert.equal(phone('second','member-player'),undefined);
+});
+
+async function photographed(){
+ const f=fixture(),{s,e,act,save,join}=f;await save('creator');await join('member');await join('second');await act('member','dinnerBill',{cents:3000,note:''});
+ const billId=e.dinner!.bills![0].id;
+ const picture=(id:string,ownerId:string)=>s.photos.push({id,key:'media/'+id,kind:'bill',eventId:e.id,matchId:null,playerIds:[],ownerId,caption:'',created:now,type:'image/jpeg',size:9,billId});
+ return {...f,billId,picture};
+}
+test('账单照片：接龙名单里的人能加，满了、没接龙或账单没了都不行',async()=>{
+ const {s,e,account,act,billId,picture}=await photographed(),add=(who:string,id=billId)=>billForPhoto(s,account(who),e.id,id);
+ assert.equal(add('member').id,billId);assert.equal(add('second').id,billId);
+ for(const who of ['creator','admin','disabled'])assert.throws(()=>add(who),/403/);
+ assert.throws(()=>add('member','none'),/已被删除/);assert.throws(()=>billForPhoto(s,account('member'),'other-event',billId),/已被删除/);
+ for(let i=0;i<maxBillPhotos;i++)picture('p'+i,'second');assert.throws(()=>add('member'),/最多 6 张/);
+ e.status='cancelled';assert.throws(()=>add('member'),/已取消/);e.status='ended';await act('member','dinnerBillRemove',{billId});assert.throws(()=>add('member'),/已被删除/);
+});
+test('账单照片：上传的人、付钱的人和副宗主能删；大家都能看，不给存储位置',async()=>{
+ const {s,e,account,picture}=await photographed();picture('receipt','second');const photo=s.photos[0];
+ assert.deepEqual(['member','second','admin','creator'].map(who=>canDeletePhoto(s,account(who),photo)),[true,true,true,false]);
+ const seen=projectClubState(s,account('creator'),'2026-12',2026,now).photos.find(p=>p.id==='receipt')!;assert.equal(seen.billId,e.dinner!.bills![0].id);assert.equal(seen.canDelete,false);assert.equal('key' in seen,false);
+});
+test('删账单时照片一起删，别的照片不动',async()=>{
+ const {s,act,billId,picture}=await photographed();picture('one','member');picture('two','second');s.photos.push({...s.photos[0],id:'album',key:'media/album',kind:'photo',billId:undefined});
+ await act('creator','dinnerBillRemove',{billId});assert.deepEqual(s.photos.map(p=>p.id),['album']);
+ assert.deepEqual(s.audits.filter(x=>x.action==='photoDelete').map(x=>x.changes),['one','two'].map(id=>({photoId:id,billId,storageKey:'media/'+id})));
+});
+test('照片缩小后长小票仍然看得清，小图不放大',()=>{
+ assert.deepEqual(shrunkSize(800,600),{width:800,height:600});
+ const phone=shrunkSize(4032,3024);assert.ok(phone.width*phone.height<=5_010_000&&phone.width>2500);
+ const receipt=shrunkSize(1200,6000);assert.ok(receipt.height<=4096&&receipt.width>800);
 });

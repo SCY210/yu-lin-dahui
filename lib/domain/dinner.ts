@@ -8,7 +8,7 @@ import {fail,type Account,type DinnerBill,type DinnerRelay,type Event,type State
 
 /** 赛后聚餐接龙 (docs/DINNER_RELAY.md): who goes to eat after the activity, and where. The activity's creator (or 宗主 /
  * 副宗主) opens it; any enabled member then signs up from their own account. It is stored on the activity itself. */
-export const maxDinnerPlaces=8,maxDinnerGuests=9,maxDinnerBills=10;
+export const maxDinnerPlaces=8,maxDinnerGuests=9,maxDinnerBills=10,maxBillPhotos=6;
 const id=z.string().min(1).max(100),cents=z.number().int().min(1,'金额要大于 0').max(1000000,'金额不能超过 10000 欧元');
 const schemas={
  dinnerSave:z.object({eventId:id,places:z.array(z.string().trim().min(1).max(100,'每家店名最多100个字')).max(maxDinnerPlaces,`最多填 ${maxDinnerPlaces} 家店`),time:businessTimestamp,note:z.string().trim().max(300,'说明最多300个字').default('')}),
@@ -44,6 +44,14 @@ export function dinnerBillState(relay:Pick<DinnerRelay,'entries'>,bill:DinnerBil
 /** The payers of the bills this member entered an amount on: this member may read those payers' phones to transfer (lib/club-view.ts). */
 export function dinnerPayers(events:readonly Pick<Event,'dinner'|'deletedAt'>[],playerId:string){
  return events.flatMap(e=>e.deletedAt===undefined?(e.dinner?.bills??[]).filter(bill=>bill.shares.some(share=>share.playerId===playerId)).map(bill=>bill.playerId):[]);
+}
+/** Where an uploaded receipt goes: a member on the dinner list may add pictures to any of its bills (app/api/photos/route.ts). */
+export function billForPhoto(s:State,a:Account,eventId:string,billId:string){
+ const e=s.events.find(e=>e.id===eventId&&e.deletedAt===undefined&&e.status!=='cancelled')??fail('活动不存在或已取消');
+ const bill=e.dinner?.bills?.find(bill=>bill.id===billId)??fail('这份账单已被删除，请刷新后重试');
+ if(!e.dinner!.entries.some(entry=>entry.playerId===a.playerId)||!s.players.some(p=>p.id===a.playerId&&p.enabled))fail('403: 在聚餐接龙名单里才能加照片，请先接龙');
+ if(s.photos.filter(photo=>photo.billId===billId).length>=maxBillPhotos)fail(`一份账单最多 ${maxBillPhotos} 张照片`);
+ return bill;
 }
 const memberActions=new Set(['dinnerJoin','dinnerBill','dinnerBillRemove','dinnerShare','dinnerSharePaid']);
 export function canJoinDinner(s:{players:Pick<State['players'][number],'id'|'enabled'>[]},a:Pick<Account,'playerId'>,e:Pick<Event,'dinner'|'status'|'deletedAt'>){
@@ -94,6 +102,9 @@ export function applyDinner(s:State,a:Account,action:string,input:unknown,now:nu
    const dinner=relay(),bill=billOf(command.payload.billId);
    if(bill.playerId!==a.playerId&&!canManageEvent({...a,isOwner:isClubOwner(s,a)},e))fail('403: 只有付钱的人或活动管理者可以删除账单');
    dinner.bills=dinner.bills!.filter(x=>x!==bill);if(!dinner.bills.length)delete dinner.bills;
+   // Its pictures go too; the stored files follow once this is saved (lib/bill-photo-files.ts).
+   for(const photo of s.photos.filter(photo=>photo.billId===bill.id))s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'photoDelete',reason:'随账单删除照片',changes:{photoId:photo.id,billId:bill.id,storageKey:photo.key}});
+   s.photos=s.photos.filter(photo=>photo.billId!==bill.id);
    break;
   }
   case 'dinnerShare':{
