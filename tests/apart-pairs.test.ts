@@ -104,6 +104,42 @@ test('live play never starts a game with both, and their games stay close',()=>{
  }
 });
 
+/** A live court of nine players, one of them reported late; returns the game that replaced it, if any. */
+async function reportLate(pair:[string,string],late:number,replacement:'player'|'group',count=9,format?:'singles'){
+ const {s,e}=fixture(count,1),admin=s.accounts[0];e.schedulingMode='live';if(format)e.matchFormat=format;s.settings.apartPairs=[pair];
+ await apply(s,admin,'liveStart',{eventId:e.id},start+60000);
+ const m=s.matches.find(m=>m.status==='playing')!,out=[...m.a,...m.b][late],before=[...m.a,...m.b];
+ await apply(s,admin,'pointsLate',{matchId:m.id,playerId:out,replacement,expectedA:m.a,expectedB:m.b},start+120000);
+ return {s,e,out,before,next:s.matches.find(m=>m.status==='playing')};
+}
+
+test('a late player\'s replacement is never someone kept apart from the players who stay',async()=>{
+ const ids='ABCDEFGHI'.split('');let skipped=0;
+ for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)for(let late=0;late<4;late++)for(const replacement of ['player','group'] as const){
+  const pair:[string,string]=[ids[i],ids[j]],{before,next,out}=await reportLate(pair,late,replacement),label=pair.join('/')+' late '+out+' '+replacement;
+  assert.ok(next,label+': nine players always leave a replacement');
+  assert.ok(!(onCourt(next,pair[0])&&onCourt(next,pair[1])),label+': the two are never in one game');
+  if(replacement==='player'){
+   assert.equal(before.filter(id=>onCourt(next,id)).length,3,label+': the other three stay');
+   const staying=before.filter(id=>id!==out);if(pair.some(id=>staying.includes(id))&&!pair.every(id=>before.includes(id)))skipped++;
+  }
+ }
+ assert.ok(skipped>0,'some replacements had to pass over a kept-apart player');
+ const single=await reportLate(['A','C'],1,'player',3,'singles');
+ if(single.next)assert.ok(!(onCourt(single.next,'A')&&onCourt(single.next,'C')),'singles too');
+});
+
+test('with only a kept-apart player on the bench the court waits, and the late player can come back in',async()=>{
+ const {s:probe}=await reportLate(['Y','Z'],0,'player',5),first=probe.matches[0],bench=['A','B','C','D','E'].find(id=>!onCourt(first,id))!,stays=first.b[0];
+ const {s,e,out,next}=await reportLate([stays,bench],0,'player',5),admin=s.accounts[0],m=s.matches[0];
+ assert.equal(next,undefined);assert.equal(e.id,s.events[0].id);
+ const waiting=()=>s.events[0].pointsSession!.waiting;assert.equal(waiting().length,1);
+ await apply(s,admin,'pointsReplace',{eventId:'event',matchId:m.id,replacement:'player'},start+180000);assert.equal(waiting().length,1,'a retry keeps the rule');
+ await apply(s,admin,'pointsPresence',{eventId:'event',playerId:out,status:'arrived'},start+240000);
+ await apply(s,admin,'pointsReplace',{eventId:'event',matchId:m.id,replacement:'player'},start+300000);
+ const back=s.matches.find(m=>m.status==='playing')!;assert.ok(onCourt(back,out)&&!onCourt(back,bench));assert.equal(waiting().length,0);
+});
+
 test('only the owner and administrators set and see the list; the audit does not name the two',async()=>{
  const {s}=fixture(8);
  await assert.rejects(apply(s,s.accounts[1],'apartPairs',{pairs:[['A','C']]},start),/403/);

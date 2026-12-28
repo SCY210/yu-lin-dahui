@@ -9,8 +9,8 @@ mode/pending-match snapshot; repeated starts do not create extra matches.
 For a current unscored lineup, the manager may explicitly mark a player late.
 The default replaces only that player with a present bench member, retaining the
 other players. An optional whole-group replacement excludes the original lineup.
-Venue participation, signup intervals, occupied courts and rest preferences are
-checked. Single-person substitution may temporarily override fixed partners in
+Venue participation, signup intervals, occupied courts, rest preferences and the
+club's kept-apart list (`docs/APART_PAIRS.md`) are checked. Single-person substitution may temporarily override fixed partners in
 that match; future partner settings stay unchanged.
 
 An unplayed replaced match is cancelled without a score or win/loss. Its successor
