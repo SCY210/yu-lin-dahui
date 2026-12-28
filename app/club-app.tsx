@@ -87,6 +87,7 @@ import {registerClubWebMcp} from '../lib/client/club-webmcp';
 const AccountManager=lazy(()=>import('./account-manager'));
 // 天机战帖 announcement and the four's call to court (docs/DUELS.md); loaded once a duel game has started.
 const DuelAlert=lazy(()=>import('./duel-alert'));
+const DinnerAlert=lazy(()=>import('./dinner-alert'));
 const GuestManager=lazy(()=>import('./guest-manager'));
 const BlockedWordsManager=lazy(()=>import('./blocked-words-manager'));
 const PairingOddsPanel=lazy(()=>import('./pairing-odds-panel'));
@@ -112,6 +113,7 @@ import {achievementCatalog,achievementRanks} from '../lib/achievement-catalog';
 import AchievementCollection from './achievement-collection';
 import {canManageMembers} from '../lib/domain/member-managers';
 import {startedDuels} from '../lib/client/duels';
+import {dinnerSignature} from '../lib/client/dinner-notices';
 import AliasNote from './alias-note';
 const ScoreReminder=lazy(()=>import('./score-reminder'));
 const empty=(t:string)=><div className="empty"><CalendarDays size={30}/><p>{t}</p></div>;
@@ -305,6 +307,9 @@ export default function ClubApp(){
   }catch(e){toast.error((e as Error).message);throw e}
   finally{actionInFlight.current=false;setBusy(false)}
  }
+ // A dinner link followed (a phone notice, the reminder centre) answers the notices sent before it (app/dinner-alert.tsx).
+ const dinnerVisits=useRef(new Map<string,number>());
+ useEffect(()=>{if(route.focus?.section==='dinner')dinnerVisits.current.set(route.eventId,Date.now())},[route]);
  const live=useRef<any>({});live.current={data,refresh,action};
  function usernameChanged(){setChangingUsername(false);navigation?.reset();location.replace('/')}
  async function signOut(){navigation?.reset();try{const pushEndpoint=await disconnectPushForLogout();const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout',...(pushEndpoint?{pushEndpoint}:{})})});if(!response.ok)throw new Error('退出登录未完成，请重试');cacheWriter.stop();await clearClubCache();notifySessionChange();location.replace('/')}catch(e){toast.error(e instanceof Error?e.message:'退出登录未完成，请重试')}}
@@ -349,6 +354,7 @@ export default function ClubApp(){
  // 资格改变时丢弃旧计数、旧卡片和仍在等待的请求，复用正常的提醒加载流程。
  const reminderScope=JSON.stringify([data?.me?.id,!!battle?.banReason]);
  const courtDuel=!!data?.me&&page!=='simulation'&&startedDuels(data,Date.now()).length>0;
+ const dinners=data?.me&&page!=='simulation'?dinnerSignature(data.events,Date.now()):'';
  if(scopePending(data,activityScope))return error?<main className="shell"><p className="error">{error}</p><button className="primary" onClick={()=>void refresh()}>重新加载</button><button className="ghost" onClick={()=>setPage('events')}>返回活动</button></main>:<AppLoading/>;
  const viewedRules=data?.seasons?.find((s:any)=>s.id===period)?.rules??data?.settings?.rules;
  const context={data,refresh,admin,name,open,send,action,setDanger,busy,openEvent,openProfile,regs};
@@ -369,6 +375,7 @@ export default function ClubApp(){
  </header>}
  {data.me&&page!=='simulation'&&<HornBanner horns={data.hornBroadcasts} name={name} onOpen={()=>setPage('treasure')}/>}{data.me&&page!=='simulation'&&<BountyHonorBanner honors={data.bountyHonors} name={name} onOpen={id=>openEvent(id,'overview')}/>}
  {courtDuel&&<Deferred><DuelAlert data={data} blocked={busy||!!popupBounty||visitBonuses.length>0||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername} onOpenMatch={(id:string,matchId:string)=>openMatch(id,matchId)}/></Deferred>}{data.me&&page!=='simulation'&&<Deferred><ScoreReminder key={data.me.id} ctx={context} onOpenMatch={(id,matchId)=>openMatch(id,matchId,true)} hideBar={page==='home'} blocked={busy||visitBonuses.length>0||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername}/>{popupBounty&&!visitBonuses.length&&!busy&&!error&&!form&&!danger&&!preview&&!binding&&!changingPassword&&!changingUsername&&<BountyOffer offer={popupBounty} title={data.events.find((e:Event)=>e.id===popupBounty.eventId)?.title??''} busy={busy} onLater={()=>setLaterBounties(l=>[...l,popupBounty.eventId+'|'+popupBounty.playerId])} onRespond={accept=>{setLaterBounties(l=>[...l,popupBounty.eventId+'|'+popupBounty.playerId]);void action('bountyRespond',{eventId:popupBounty.eventId,playerId:popupBounty.playerId,accept},false).catch(()=>{})}}/>}<BonusPopup notices={visitBonuses} busy={busy} blocked={busy||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername} onDismiss={ids=>setDeferredBonuses(current=>({accountId:data.me.id,ids:[...(current.accountId===data.me.id?current.ids:[]),...ids]}))} acknowledge={ids=>action('bonusSeen',{ids},false)}/></Deferred>}
+ {dinners&&<Deferred><DinnerAlert key={data.me.id} accountId={data.me.id} playerId={data.me.playerId} events={data.events} signature={dinners} visits={dinnerVisits} name={name} blocked={busy||!!popupBounty||visitBonuses.length>0||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername} onOpen={(id:string)=>openEvent(id,'overview',{section:'dinner'})}/></Deferred>}
  {data.me?.playerId&&page!=='simulation'&&<Deferred><GenderPrompt key={data.me.id} gender={myGender} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0} onClose={()=>setGenderAsked(true)} onFill={()=>open('填写性别','profileGender',{playerId:data.me.playerId,gender:myGender??'undisclosed'},[{...choice('gender','性别（排场男女搭配要用）',genderOptions.map(([value,label])=>[value,label])),highlight:true}])}/></Deferred>}
  {data.me?.playerId&&page!=='simulation'&&<Deferred><PhonePrompt key={data.me.id} phone={myPhone} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||(needsGender(myGender)&&!genderAsked)} onClose={()=>setPhoneAsked(true)} onFill={()=>open('填写电话号码','profilePhone',{playerId:data.me.playerId,phone:myPhone??''},[{key:'phone',label:'电话号码（分摊转账用，仅宗主、副宗主和与你互相转账的道友可见）',type:'tel',highlight:true}],(v:{playerId:string;phone:string})=>({playerId:v.playerId,phone:String(v.phone??'').trim()}))}/></Deferred>}
  {data.me&&page!=='simulation'&&<Deferred><NotificationPrompt key={data.me.id} accountId={data.me.id} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||(needsGender(myGender)&&!genderAsked)||(needsPhone(myPhone)&&!phoneAsked)}/></Deferred>}

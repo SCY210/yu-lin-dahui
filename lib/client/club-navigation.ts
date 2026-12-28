@@ -2,10 +2,10 @@ export type ClubPage = 'home'|'events'|'ranking'|'pets'|'me'|'social'|'admin'|'r
 export type EventTab = 'overview'|'signup'|'rounds'|'fees'|'social';
 export type SocialTab = 'players'|'network'|'challenges'|'funny';
 /** What an activity tab brings into view (docs/JUMP_TO_MATCH.md): a match or round on the rounds tab, or one section on
- * another tab: the viewer's own transfers (fees), their court card (signup, a booking when a reminder names it) or the
- * MVP vote (social). Opening a score form is a separate one-shot request (lib/client/score-intent.ts), never part of
+ * another tab: the viewer's own transfers (fees), their court card (signup, a booking when a reminder names it), the
+ * dinner after the activity (signup) or the MVP vote (social). Opening a score form is a separate one-shot request (lib/client/score-intent.ts), never part of
  * the URL or history. */
-export type FocusSection = 'pay'|'mine'|'awards';
+export type FocusSection = 'pay'|'mine'|'awards'|'dinner';
 export type RouteFocus = {matchId?:string; roundId?:string; section?:FocusSection; bookingId?:string};
 export type ClubRoute = {page:ClubPage; eventId:string; tab:EventTab; playerId:string; socialTab:SocialTab; focus?:RouteFocus};
 export const homeRoute:ClubRoute = {page:'home',eventId:'',tab:'overview',playerId:'',socialTab:'players'};
@@ -14,7 +14,7 @@ const eventTabs = new Set(['overview','signup','rounds','fees','social']);
 const socialTabs = new Set(['players','network','challenges','funny']);
 const safeId = (value:unknown)=>typeof value==='string'&&value.length<=150?value:'';
 
-const tabSections:Partial<Record<EventTab,FocusSection>> = {fees:'pay',signup:'mine',overview:'mine',social:'awards'};
+const tabSections:Partial<Record<EventTab,readonly FocusSection[]>> = {fees:['pay'],signup:['mine','dinner'],overview:['mine','dinner'],social:['awards']};
 function normalizeFocus(value:unknown,tab:EventTab):RouteFocus|undefined {
  if(!value||typeof value!=='object')return;
  const v=value as Record<string,unknown>;
@@ -23,8 +23,8 @@ function normalizeFocus(value:unknown,tab:EventTab):RouteFocus|undefined {
   if(!matchId&&!roundId)return;
   return {...(matchId?{matchId}:{}),...(roundId?{roundId}:{})};
  }
- const section=tabSections[tab];
- if(!section||v.section!==section)return;
+ const section=tabSections[tab]?.find(name=>name===v.section);
+ if(!section)return;
  const bookingId=section==='mine'?safeId(v.bookingId):'';
  return {section,...(bookingId?{bookingId}:{})};
 }

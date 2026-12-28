@@ -72,6 +72,11 @@ function inboxItem(row:InboxRow):InboxItem{
  const n=JSON.parse(row.payload) as Reminder;
  return {...base,kind:n.kind,eventId:n.eventId,title:n.title,body:n.body,tab:n.tab};
 }
+/** The unread 赛后聚餐 notices of the last week, for the popup (app/dinner-alert.tsx). */
+export async function unreadDinnerNotices(account:Recipient){
+ const rows=(await raw().prepare(`SELECT id,payload,created_at AS createdAt FROM reminder_inbox WHERE account_id=? AND kind='dinner' AND read_at IS NULL AND created_at>? AND ${visible} ORDER BY created_at DESC,id DESC LIMIT 20`).bind(account.id,Date.now()-7*86400000).all<{id:string;payload:string;createdAt:number}>()).results;
+ return rows.map(row=>{const {eventId,title,placeId,dinnerTime,billId}=JSON.parse(row.payload) as Reminder;return {id:row.id,eventId,title,createdAt:Number(row.createdAt),placeId,dinnerTime,billId}});
+}
 export async function reminderCenter(account:Recipient){
  const now=Date.now(),since=now-inboxAge;
  // Upcoming-start notices were removed at the club's request; any stored ones are cleared.

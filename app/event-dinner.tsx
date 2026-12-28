@@ -8,6 +8,7 @@ import type {Event} from '../lib/domain/types';
 import type {SchedulingContext} from './event-scheduling';
 import {Avatar} from './avatar';
 import EventDinnerBills from './event-dinner-bills';
+import {useSectionFocus} from './section-focus';
 import {dt,fmt,halfTimed,hm} from './form-fields';
 import './event-dinner.css';
 
@@ -18,6 +19,8 @@ type SaveForm={eventId:string;places:string;time:string;note:string};
 export default function EventDinner({e,ctx}:{e:Event;ctx:SchedulingContext}){
  const {data,busy,readOnly,open,send,setDanger,name}=ctx,relay=e.dinner;
  const editable=!readOnly&&e.status!=='cancelled'&&canManageEvent(data.me,e);
+ // A dinner notice brings the bill still waiting for the viewer's amount into view, else the dinner itself.
+ useSectionFocus(e.id,'dinner',()=>{const me=data.me.playerId,bill=relay?.entries.some(entry=>entry.playerId===me)?relay.bills?.find(bill=>bill.playerId!==me&&!bill.shares.some(share=>share.playerId===me)):undefined;return bill?'dinner-bill-'+bill.id:'dinner-'+e.id});
  // Only the scheduling sandbox passes its own live scores; it has no dinners.
  if(!relay&&(!editable||ctx.live))return null;
  const edit=()=>{
@@ -27,7 +30,7 @@ export default function EventDinner({e,ctx}:{e:Event;ctx:SchedulingContext}){
    halfTimed('time','几点吃'),
    {key:'note',label:'说明（可不填）'},
   ],values=>{const v=values as SaveForm;return {eventId:v.eventId,places:dinnerPlaceNames(v.places),time:plannedEpoch(v.time,time),note:v.note}},
-  relay?'改店名会清掉选了原来那家的人的选择，接龙名单不变。':'填了几家店，道友接龙时就能选想去哪家。');
+  relay?'改店名会清掉选了原来那家的人的选择，接龙名单不变。定下的店或时间有改动会发通知。':'只填一家就算定了，会通知报名的道友。填了几家，道友接龙时选，点「定这家」后再通知。');
  };
  if(!relay)return <section className="event-dinner-start"><button type="button" className="secondary full" disabled={busy} onClick={edit}><Utensils size={17} aria-hidden="true"/>发起赛后聚餐接龙</button></section>;
  const counts=dinnerCounts(relay),picked=relay.places.find(p=>p.id===relay.selectedId);
@@ -38,7 +41,7 @@ export default function EventDinner({e,ctx}:{e:Event;ctx:SchedulingContext}){
  // With the place settled there is nothing left to choose; the organiser can still change their mind.
  const choosing=relay.places.length>1&&!picked,placeName=(id?:string)=>relay.places.find(p=>p.id===id)?.name;
  const sameDay=fmt(relay.time,{month:'numeric',day:'numeric'})===fmt(e.start,{month:'numeric',day:'numeric'});
- return <section className="card event-dinner" aria-label="赛后聚餐接龙">
+ return <section className="card event-dinner" id={'dinner-'+e.id} aria-label="赛后聚餐接龙">
   <header><h3><Utensils size={18} aria-hidden="true"/>赛后聚餐接龙</h3><span className="badge">{relay.open?'':'已截止 · '}{counts.total} 人</span></header>
   <p className="dinner-when"><Clock size={15} aria-hidden="true"/>{sameDay?'':fmt(relay.time,{month:'numeric',day:'numeric',weekday:'short'})+' '}{hm(relay.time)}</p>
   {picked?<PlaceLink name={picked.name} label="就去这家"/>:relay.places.length===1?<PlaceLink name={relay.places[0].name}/>:!relay.places.length?<p className="dinner-when"><MapPin size={15} aria-hidden="true"/>地点还没定</p>:null}

@@ -1,0 +1,11 @@
+/* 赛后聚餐 popup (app/dinner-alert.tsx). */
+.dinner-alert{text-align:center}
+.dinner-alert [data-slot="dialog-header"]{align-items:center;text-align:center}
+.dinner-alert [data-slot="dialog-title"]{font-size:21px;line-height:1.35;overflow-wrap:anywhere}
+.dinner-alert-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;color:var(--primary);background:var(--muted)}
+.dinner-alert-fact{display:grid;gap:4px;justify-items:center;margin:4px 0;padding:14px;border:1px solid var(--border);border-radius:12px}
+.dinner-alert-fact b{display:flex;align-items:center;gap:7px;font-size:20px;font-variant-numeric:tabular-nums}
+.dinner-alert-fact span{font-size:14px;color:var(--muted-foreground);overflow-wrap:anywhere}
+.dinner-alert-actions{display:grid;gap:8px}
+.dinner-alert-actions button{min-height:46px}
+.wuxia-theme .dinner-alert-fact{border-radius:4px}

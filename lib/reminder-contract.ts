@@ -4,13 +4,15 @@ import type {State,Event,Registration,Settlement,Bill} from './domain/types';
 import {feeContact,unpaidBills} from './domain/fee-payments';
 import {newlyOpenedSignups} from './push-contract';
 import {duelGameOf} from './domain/duels';
-export const reminderKinds=['signup','registration','changes','matches','fees','awards','upcoming','bounty'] as const;
+import {dinnerOver,settledPlace,type DinnerSubject} from './domain/dinner';
+import {blockedWordMasker} from './domain/blocked-words';
+export const reminderKinds=['signup','registration','changes','matches','fees','awards','upcoming','bounty','dinner'] as const;
 export type ReminderKind=typeof reminderKinds[number];
-export const reminderLabels:Record<ReminderKind,string>={signup:'新活动开放',registration:'我的报名与候补',changes:'活动变更与取消',matches:'比赛上场',fees:'费用确认',awards:'赛后评选',upcoming:'临近开场',bounty:'悬赏令'};
-export const reminderPreferences=z.object({signup:z.boolean(),registration:z.boolean(),changes:z.boolean(),matches:z.boolean(),fees:z.boolean(),awards:z.boolean(),upcoming:z.boolean(),/** Added later: preferences saved before it count as on. */bounty:z.boolean().default(true)}).strict();
+export const reminderLabels:Record<ReminderKind,string>={signup:'新活动开放',registration:'我的报名与候补',changes:'活动变更与取消',matches:'比赛上场',fees:'费用确认',awards:'赛后评选',upcoming:'临近开场',bounty:'悬赏令',dinner:'赛后聚餐'};
+export const reminderPreferences=z.object({signup:z.boolean(),registration:z.boolean(),changes:z.boolean(),matches:z.boolean(),fees:z.boolean(),awards:z.boolean(),upcoming:z.boolean(),/** Added later: preferences saved before it count as on. */bounty:z.boolean().default(true),dinner:z.boolean().default(true)}).strict();
 export type ReminderPreferences=z.infer<typeof reminderPreferences>;
-export const defaultReminderPreferences:ReminderPreferences={signup:true,registration:true,changes:true,matches:true,fees:true,awards:true,upcoming:true,bounty:true};
-export type Reminder={id:string;kind:ReminderKind;eventId:string;title:string;body:string;tab:'overview'|'rounds'|'fees'|'social';accountIds:string[];expires:number;playerId?:string;bookingId?:string;status?:string;roundId?:string;settlementId?:string;settlementVersion?:number;/** Proxied friends whose bills this notice covers. */proxyPlayerIds?:string[];/** An unpaid reminder: repeatable, never deduplicated against the confirmation notice. */due?:boolean;/** The owner and administrators are told that bills are still unpaid after the automatic reminders. */overdue?:boolean;createdAt:number;readAt?:number|null};
+export const defaultReminderPreferences:ReminderPreferences={signup:true,registration:true,changes:true,matches:true,fees:true,awards:true,upcoming:true,bounty:true,dinner:true};
+export type Reminder={id:string;kind:ReminderKind;eventId:string;title:string;body:string;tab:'overview'|'rounds'|'fees'|'social';accountIds:string[];expires:number;playerId?:string;bookingId?:string;status?:string;roundId?:string;settlementId?:string;settlementVersion?:number;/** Proxied friends whose bills this notice covers. */proxyPlayerIds?:string[];/** An unpaid reminder: repeatable, never deduplicated against the confirmation notice. */due?:boolean;/** The owner and administrators are told that bills are still unpaid after the automatic reminders. */overdue?:boolean;createdAt:number;readAt?:number|null}&DinnerSubject;
 export const inboxAge=30*86400000;
 export const petAttackPrefix='pet-attack:';
 /** 只进站内收件箱，不是活动或设备订阅偏好。守方保留自己的称呼，对面只留品种。 */
@@ -19,11 +21,12 @@ export type PetAttackNotice=PetAttackSummary & Pick<Reminder,'id'|'createdAt'|'r
 export type InboxItem=Pick<Reminder,'id'|'createdAt'|'readAt'|'title'|'body'|'eventId'|'tab'|'kind'|'roundId'|'bookingId'>|PetAttackNotice;
 /** What a reminder's link brings into view on its tab (docs/JUMP_TO_MATCH.md): a game notice's round (the member's
  * match), the viewer's open transfer for a fee notice, the MVP vote for the awards notice, their court card (the slot
- * it names) for a registration notice. */
-export function reminderFocus(r:Pick<Reminder,'kind'|'tab'|'roundId'|'bookingId'>):{roundId?:string;section?:'pay'|'mine'|'awards';bookingId?:string}|undefined{
+ * it names) for a registration notice, the dinner for a dinner notice. */
+export function reminderFocus(r:Pick<Reminder,'kind'|'tab'|'roundId'|'bookingId'>):{roundId?:string;section?:'pay'|'mine'|'awards'|'dinner';bookingId?:string}|undefined{
  if(r.tab==='rounds')return r.roundId?{roundId:r.roundId}:undefined;
  if(r.kind==='fees'&&r.tab==='fees')return {section:'pay'};
  if(r.kind==='awards'&&r.tab==='social')return {section:'awards'};
+ if(r.kind==='dinner'&&r.tab==='overview')return {section:'dinner'};
  if(r.kind==='registration'&&r.tab==='overview')return {section:'mine',...(r.bookingId?{bookingId:r.bookingId}:{})};
 }
 const time=new Intl.DateTimeFormat('zh-CN',{timeZone:'Europe/Madrid',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -105,6 +108,19 @@ export function remindersForChange(next:State,previous:State,actor:string,key:st
   // Its game has started: the four are called to the court, like the in-app popup (app/duel-alert.tsx).
   const game=duelGameOf(d,e,next.matches),was=game&&previous.matches.find(m=>m.id===game.id);
   if(game?.status==='playing'&&was?.status!=='playing'&&four.every(id=>d.accepted.includes(id))){const court=next.bookings.find(b=>b.id===game.courtId)?.name??'场地';add(e,'matches','duel-start:'+d.id,'天机战帖开战',`${name(d.a[0])} / ${name(d.a[1])} 对 ${name(d.b[0])} / ${name(d.b[1])} 在${court}斗法开场，道友速速登场！`,to(four),'rounds',{roundId:game.roundId});}
+ }
+ // 赛后聚餐 (docs/DINNER_RELAY.md): a settled place, a change to it or to its time, and each new AA bill. Places and bills are
+ // looked up across every activity before, so a merge or a restored activity repeats nothing.
+ for(const e of next.events){const relay=e.dinner;if(!relay||e.deletedAt!==undefined||['draft','cancelled'].includes(e.status))continue;
+  const listed=relay.entries.map(entry=>entry.playerId),eaters=next.accounts.filter(a=>listed.includes(a.playerId)).map(a=>a.id);
+  const place=settledPlace(relay),old=before.get(e.id)?.dinner,was=old&&settledPlace(old);
+  if(place&&relay.time+dinnerOver>now&&!previous.events.some(x=>x.dinner&&settledPlace(x.dinner)?.id===place.id&&x.dinner.time===relay.time)){
+   const where=blockedWordMasker(next.settings.blockedWords)(place.name),same=was?.id===place.id;
+   // While the list is open, those signed up for the activity hear it too, so they can still join.
+   add(e,'dinner','place:'+place.id,(same?'聚餐改时间了':(was?'聚餐改到 ':'聚餐定在 ')+where).slice(0,80),(same?where+' · ':'')+time.format(relay.time)+' · '+e.title,[...(relay.open?participantIds(next,e):[]),...eaters].filter(id=>id!==actor),'overview',{placeId:place.id,dinnerTime:relay.time,expires:Math.min(now+86400000,relay.time+dinnerOver)});
+  }
+  for(const bill of relay.bills??[])if(!previous.events.some(x=>x.dinner?.bills?.some(b=>b.id===bill.id)))
+   add(e,'dinner','bill:'+bill.id,(next.players.find(p=>p.id===bill.playerId)?.name??'道友')+' 发了聚餐账单',e.title+' · 点开填你那份',next.accounts.filter(a=>eaters.includes(a.id)&&a.playerId!==bill.playerId&&a.id!==actor).map(a=>a.id),'overview',{billId:bill.id});
  }
  for(const bill of next.settlements){if(!bill.confirmed||previous.settlements.some(b=>b.id===bill.id&&b.confirmed))continue;result.push(...feeReminders(next,bill,now));}
  return result;

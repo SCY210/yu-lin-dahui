@@ -46,7 +46,7 @@ test('a game notice opens the rounds tab at its round, so the member\u2019s matc
  await sw.dispatch('push',{data:{json:()=>({title:'x',body:'y',eventId:'fixture-event',kind:'matches',tab:'rounds',roundId:'bad id/../',tag:'t'})}});
  assert.equal((sw.notifications[1].options.data as {path:string}).path,'/?page=events&event=fixture-event&tab=rounds','an unsafe round id is dropped');
 });
-test('a fee, MVP or registration notice opens its tab at the section it is about',async()=>{
+test('a fee, MVP, registration or dinner notice opens its tab at the section it is about',async()=>{
  const sw=worker(),path=(i:number)=>(sw.notifications[i].options.data as {path:string}).path;
  const push=(message:Record<string,unknown>)=>sw.dispatch('push',{data:{json:()=>({title:'x',body:'y',eventId:'fixture-event',tag:'t',...message})}});
  await push({kind:'fees',tab:'fees',section:'pay'});assert.equal(path(0),'/?page=events&event=fixture-event&tab=fees&goto=pay');
@@ -54,7 +54,8 @@ test('a fee, MVP or registration notice opens its tab at the section it is about
  await push({kind:'registration',tab:'overview',section:'mine',bookingId:'court-2'});assert.equal(path(2),'/?page=events&event=fixture-event&goto=mine&booking=court-2');
  await push({kind:'fees',tab:'fees',section:'awards'});assert.equal(path(3),'/?page=events&event=fixture-event&tab=fees','a section of another tab is dropped');
  await push({kind:'registration',tab:'overview',section:'mine',bookingId:'bad id/../'});assert.equal(path(4),'/?page=events&event=fixture-event&goto=mine','an unsafe booking id is dropped');
- for(let i=0;i<5;i++){await sw.dispatch('notificationclick',{notification:{close:()=>{},data:{path:path(i)}}});assert.equal(sw.navigated[i],'https://club.example'+path(i),'the click opens the link it built')}
+ await push({kind:'dinner',tab:'overview',section:'dinner'});assert.equal(path(5),'/?page=events&event=fixture-event&goto=dinner');
+ for(let i=0;i<6;i++){await sw.dispatch('notificationclick',{notification:{close:()=>{},data:{path:path(i)}}});assert.equal(sw.navigated[i],'https://club.example'+path(i),'the click opens the link it built')}
 });
 test('clicking a game notice opens its round instead of falling back to the me page',async()=>{
  const sw=worker();await sw.dispatch('notificationclick',{notification:{close:()=>{},data:{path:'/?page=events&event=fixture-event&tab=rounds&round=round-1'}}});

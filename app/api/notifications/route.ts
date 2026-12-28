@@ -9,7 +9,7 @@ import {pushEndpoint,pushSubscriptionInput,testPushMessage} from '../../../lib/p
 import {pushConfiguration,sendWebPush,verifySubscriptionKeys} from '../../../lib/push-crypto';
 import {pushSubscriptionId,removePushSubscription} from '../../../lib/push-subscriptions';
 import {reminderPreferences} from '../../../lib/reminder-contract';
-import {markRemindersRead,reminderCenter,reminderUnread} from '../../../lib/reminder-store';
+import {markRemindersRead,reminderCenter,reminderUnread,unreadDinnerNotices} from '../../../lib/reminder-store';
 import {notificationPointsPolicy} from '../../../lib/domain/notification-points';
 import {changeNotificationEnrollment,notificationIncentiveFor} from '../../../lib/notification-enrollment';
 import {newNotificationDeviceToken,notificationDeviceCookie,notificationDeviceFor,notificationDeviceStatement} from '../../../lib/notification-device';
@@ -38,6 +38,8 @@ export async function GET(req?:Request){try{
  if(req&&new URL(req.url).searchParams.get('unread')==='1'){
   return reply({accountId:account.id,unread:await reminderUnread(account)});
  }
+ if(req&&new URL(req.url).searchParams.get('dinner')==='1')
+  return reply({accountId:account.id,notices:await unreadDinnerNotices(account)});
  const config=pushConfiguration(env);
  // 仅发现推送配置时，不读取积分、偏好和通知列表。账号、启用状态与限流检查保持一致。
  if(req&&new URL(req.url).searchParams.get('setup')==='1')

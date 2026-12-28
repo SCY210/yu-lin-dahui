@@ -49,6 +49,8 @@ test('a section focus travels in the URL only on its own tab and is forgotten li
  const pay=readClubRoute('https://club.example/?page=events&event=E&tab=fees&goto=pay');assert.deepEqual(pay.focus,{section:'pay'});assert.equal(clubRouteUrl('https://club.example/',pay),'/?page=events&event=E&tab=fees&goto=pay');
  assert.deepEqual(readClubRoute('https://club.example/?page=events&event=E&tab=social&goto=awards').focus,{section:'awards'});
  const mine=readClubRoute('https://club.example/?page=events&event=E&goto=mine&booking=B1');assert.deepEqual(mine.focus,{section:'mine',bookingId:'B1'});assert.equal(clubRouteUrl('https://club.example/',mine),'/?page=events&event=E&goto=mine&booking=B1');
+ const dinner=readClubRoute('https://club.example/?page=events&event=E&goto=dinner&booking=B1');assert.deepEqual(dinner.focus,{section:'dinner'});assert.equal(clubRouteUrl('https://club.example/',dinner),'/?page=events&event=E&goto=dinner');
+ assert.equal(readClubRoute('https://club.example/?page=events&event=E&tab=social&goto=dinner').focus,undefined);
  assert.equal(readClubRoute('https://club.example/?page=events&event=E&tab=fees&goto=awards').focus,undefined,'a section belongs to one tab');
  assert.equal(readClubRoute('https://club.example/?page=events&event=E&tab=rounds&goto=pay').focus,undefined,'the rounds tab takes only a match or round');
  assert.equal(readClubRoute('https://club.example/?page=events&event=E&tab=fees&goto=pay&booking=B1').focus?.bookingId,undefined,'only the signup focus names a booking');

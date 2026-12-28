@@ -35,6 +35,22 @@ export function dinnerCounts(relay:Pick<DinnerRelay,'entries'|'places'>){
  for(const entry of relay.entries){const people=1+entry.guests;total+=people;if(entry.placeId!==undefined&&Object.hasOwn(places,entry.placeId))places[entry.placeId]+=people}
  return {total,places};
 }
+/** Where dinner is: the place the organiser settled on, or the only one named. */
+export function settledPlace(relay:Pick<DinnerRelay,'places'|'selectedId'>){
+ return relay.places.find(place=>place.id===relay.selectedId)??(relay.places.length===1?relay.places[0]:undefined);
+}
+/** A notice about where and when is of no use this long after the dinner's time. */
+export const dinnerOver=3*3600000;
+/** What a dinner notice is about: a settled place at a time, or one bill (lib/reminder-contract.ts). */
+export type DinnerSubject={placeId?:string;dinnerTime?:number;billId?:string};
+/** Whether a dinner notice still tells this member something: the place and time are still those, or the bill is there
+ * and waits for their amount. Checked when a phone notice is sent and before the popup opens. */
+export function dinnerNoticeStands(relay:DinnerRelay|undefined,about:DinnerSubject,playerId:string,now:number){
+ if(!relay)return false;
+ const listed=relay.entries.some(entry=>entry.playerId===playerId);
+ if(about.billId!==undefined){const bill=relay.bills?.find(bill=>bill.id===about.billId);return !!bill&&listed&&!bill.shares.some(share=>share.playerId===playerId)}
+ return about.placeId!==undefined&&settledPlace(relay)?.id===about.placeId&&relay.time===about.dinnerTime&&(relay.open||listed)&&relay.time+dinnerOver>now;
+}
 /** What a bill still lacks: the entered amounts, the difference to the total (negative when they exceed it), and who on
  * the dinner list has not entered theirs. */
 export function dinnerBillState(relay:Pick<DinnerRelay,'entries'>,bill:DinnerBill){
