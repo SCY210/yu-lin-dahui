@@ -6,7 +6,7 @@ import {clubLeaderboards,doublesLeaderboard,singlesQuarterlyLeaderboard,annualLe
 import {gamePoints,scoreSeasonGames,seasonGameScope,winningStreakBonus} from '../lib/domain/season-points';
 import {projectClubState} from '../lib/club-view';
 import {clubViewValidUntil} from '../lib/club-read-cache';
-import {nextQuarterStart} from '../lib/ranking-quarter';
+import {nextMonthStart,nextQuarterStart,rollPeriod,rollYear} from '../lib/ranking-quarter';
 
 const now=Date.parse('2028-01-01T00:00:00Z');
 function fixture(){
@@ -158,4 +158,10 @@ test('ordinary activities neither award streak points nor ignite avatars even wi
  }
  const view=projectClubState(s,s.accounts[0],'2026-10',2026,at);
  assert.deepEqual(view.players.find(p=>p.id==='A')!.winningStreak,{singles:0,doubles:0});assert.equal(view.quarterlyLeaderboard.find(r=>r.playerId==='A')!.streakPoints,0);assert.equal(view.quarterlyLeaderboard.find(r=>r.playerId==='A')!.points,0);
+});
+
+test('新月份和新季度都从马德里零点开始，看着当季和当年的跟着换',()=>{
+ assert.equal(nextMonthStart('2026-12'),Date.parse('2026-12-31T23:00:00Z'));assert.equal(nextMonthStart('2027-03'),Date.parse('2027-03-31T22:00:00Z'));
+ for(const [period,from,to,expected] of [['2026-12','2026-12','2027-01','2027-01'],['2026-10','2026-12','2027-01','2027-01'],['2026-09','2026-12','2027-01','2026-09'],['2027-01','2027-01','2027-02','2027-02'],['2026-10','2027-01','2027-02','2026-10'],['2026-10','2026-12','2026-12','2026-10']])assert.equal(rollPeriod(period,from,to),expected);
+ assert.equal(rollYear(2026,'2026-12','2027-01'),2027);assert.equal(rollYear(2025,'2026-12','2027-01'),2025);assert.equal(rollYear(2027,'2027-01','2027-02'),2027);
 });

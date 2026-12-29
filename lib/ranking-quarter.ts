@@ -9,8 +9,13 @@ export function quarterMonths(quarter:string){
  return Array.from({length:3},(_,i)=>match[1]+'-'+String(first+i).padStart(2,'0'));
 }
 export function quarterLabel(quarter:string){const months=quarterMonths(quarter);return quarter.slice(0,4)+'年第'+quarter.slice(-1)+'季度（'+Number(months[0].slice(5))+'–'+Number(months[2].slice(5))+'月）'}
-/** Madrid midnight at the next quarter, including summer/winter UTC offsets. */
-export function nextQuarterStart(period:string){
- const last=quarterMonths(rankingQuarter(period)).at(-1)!;
- return madridEpoch(new Date(Date.UTC(Number(last.slice(0,4)),Number(last.slice(5)),1)).toISOString().slice(0,16));
+/** Madrid midnight at the next month, including summer/winter UTC offsets. */
+export function nextMonthStart(period:string){
+ return madridEpoch(new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5)),1)).toISOString().slice(0,16));
 }
+/** Madrid midnight at the next quarter. */
+export function nextQuarterStart(period:string){return nextMonthStart(quarterMonths(rankingQuarter(period)).at(-1)!)}
+/** 月份从 from 走到 to 以后，正看着「当时这一季」的换到新一季，正在翻看的旧季度不动。 */
+export function rollPeriod(period:string,from:string,to:string){return from!==to&&rankingQuarter(period)===rankingQuarter(from)?to:period}
+/** 年度榜同理：看着当年的换到新一年，翻看往年的不动。 */
+export function rollYear(year:number,from:string,to:string){return from!==to&&year===Number(from.slice(0,4))?Number(to.slice(0,4)):year}

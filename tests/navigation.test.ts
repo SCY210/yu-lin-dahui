@@ -175,6 +175,22 @@ test('旧月榜历史记录升级为所属季度，季度筛选返回球友档�
  const b=browser('https://club.example/?page=ranking',state);assert.deepEqual(b.navigation.rankingSelection,{period:'2025-08',year:2025,rankingPeriod:'quarterly'});
  const selection={period:'2024-10',year:2024,rankingPeriod:'quarterly' as const};b.navigation.openPlayer('peer',selection);b.navigation.returnFromProfile();b.flush();assert.deepEqual(b.navigation.rankingSelection,selection);
 });
+test('换季以后，当时的本季度和当年换到新的，特意翻看的旧季度不动，刷新后也一样',t=>{
+ const december=Date.parse('2026-12-31T22:59:00Z'),january=Date.parse('2026-12-31T23:00:00Z');t.mock.timers.enable({apis:['Date'],now:december});
+ const b=browser();b.navigation.navigate({page:'ranking'});
+ // 季度选择器给的是这一季的第一个月。
+ b.navigation.updateRankingSelection({period:'2026-10',year:2026,rankingPeriod:'quarterly',format:'singles'});
+ assert.deepEqual(b.navigation.rankingSelection,{period:'2026-10',year:2026,rankingPeriod:'quarterly',format:'singles'});
+ b.navigation.openPlayer('peer',{period:'2026-10',year:2026,rankingPeriod:'annual'});
+ t.mock.timers.setTime(january);const rolled={period:'2027-01',year:2027,rankingPeriod:'annual'};
+ assert.deepEqual(b.navigation.rankingSelection,rolled);
+ const reloaded=new ClubNavigation(b.port,'member-A','session-two');assert.deepEqual(reloaded.rankingSelection,rolled);
+ b.navigation.returnFromProfile();b.flush();assert.deepEqual(b.navigation.rankingSelection,rolled);
+ // 元旦以后特意翻回去看四季度，要一直停在四季度。
+ const old={period:'2026-10',year:2026,rankingPeriod:'quarterly' as const};b.navigation.updateRankingSelection(old);assert.deepEqual(b.navigation.rankingSelection,old);
+ t.mock.timers.setTime(Date.parse('2027-04-02T10:00:00Z'));assert.deepEqual(b.navigation.rankingSelection,old);
+ assert.deepEqual(new ClubNavigation(b.port,'member-A','session-three').rankingSelection,old);
+});
 test('保存中的弹窗拒绝手机返回时恢复原历史位置，完成后可正常返回且不重复关闭',()=>{
  const b=browser();let busy=true,closed=0;b.navigation.navigate({page:'events'});
  b.navigation.openDialog('saving',()=>{if(busy)return false;closed++;return true});

@@ -100,6 +100,8 @@ import MyRealmCard from './my-realm-card';
 import {ClubNavigationContext,useClubNavigation} from '../lib/client/club-navigation-react';
 import EdgeBackSwipe from './swipe-gestures';
 import {usePageTransition} from '../lib/client/page-transition';
+import {useMonthChange} from '../lib/client/month-change';
+import {rollPeriod,rollYear} from '../lib/ranking-quarter';
 import {type ClubPage,type EventTab,type RouteFocus,type SocialTab} from '../lib/client/club-navigation';
 import Deferred from './deferred';
 import {FrameBackpackEntry} from './frame-backpack';
@@ -129,6 +131,8 @@ export default function ClubApp(){
  const [rankingPeriod,setRankingPeriod]=useState('quarterly'),[rankingFormat,setRankingFormat]=useState<'all'|'singles'>('all');
  const [year,setYear]=useState(Number(month(Date.now()).slice(0,4))),[data,setData]=useState<any>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[period,setPeriod]=useState(month(Date.now())),[form,setForm]=useState<Form|null>(null),[danger,setDanger]=useState<any>(null),[preview,setPreview]=useState<any>(null);
  const {route,navigation}=useClubNavigation(data?.me?.id??data?.user?.id);
+ // 页面一直开着也会换季（docs/QUARTERLY_RANKING.md）。
+ useMonthChange((from,to)=>{setPeriod(value=>rollPeriod(value,from,to));setYear(value=>rollYear(value,from,to))});
  // 旧的灵宠园链接（?page=pets）回约场首页。
  useEffect(()=>{if(route.page==='pets'&&navigation)navigation.replaceRoute({page:'home'})},[route.page,navigation]);
  const {page,eventId,tab,playerId:profilePlayerId,socialTab}=route;

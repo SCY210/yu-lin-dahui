@@ -1,15 +1,23 @@
-# Quarterly leaderboard
+# 季度榜
 
-The default leaderboard now uses Madrid calendar quarters: Q1 January–March, Q2 April–June, Q3 July–September, Q4 October–December. The selector provides previous/next quarters, year browsing and four labelled quarter choices. Annual ranking remains available.
+排行榜默认按马德里日历季度显示：第 1 季度 1–3 月、第 2 季度 4–6 月、第 3 季度 7–9 月、第 4 季度 10–12 月。选择器可以翻上一季、下一季，按年份浏览，也可以直接点四个季度。年度榜仍然保留。
 
-Quarter points are season points, separate from the realm rating: every rated game in the quarter gives 3 for a win and −1 for a loss, plus 1 or 2 when the winners' average realm rating before the game was at least 50 or 150 below the opponents'; owner grants are added on the doubles board (see [REALM_PROGRESSION.md](REALM_PROGRESSION.md)). There is no monthly board; doubles and singles have separate quarterly boards. The stored monthly `win`/`loss`/`cap` season values are kept but no longer drive points, and there is no game cap; historical quarters are recomputed from the existing matches. Points stay live: games of a running activity count immediately and are flagged as pending, while visible realms wait for the activity to end. Match records and stored seasons are unchanged. The internal `monthly` and `elo` match flags remain the eligibility flags.
+季度积分就是赛季积分，和修为分开：这一季每个计分小局赢 3 分、输扣 1 分；赢的一方赛前平均修为比对手低 50 分以上另加 1 分，低 150 分以上另加 2 分；宗主手动调整的积分计入双打榜（见 [REALM_PROGRESSION.md](REALM_PROGRESSION.md)）。没有月榜，双打和单打各有自己的季度榜。各月赛季里存的 `win` / `loss` / `cap` 仍保留，但不再决定积分，也没有局数上限；历史季度从现有比赛重新计算。积分是即时的：进行中活动的小局立刻计入并标为待确认，境界要等活动结束后才结算。比赛记录和已存的赛季不改。内部的 `monthly` 和 `elo` 仍是比赛是否计分的标记。
 
-Only completed matches count, using actual start time in Europe/Madrid; ending in another quarter does not move the result. Friendly and applied-handicap matches remain in actual-match totals but not scored totals. Rate and average margin are calculated from the whole quarter's scored games, rather than averaging monthly rates. Ties preserve the existing points/rate/margin comparison and competition ranks. All enabled players appear, including those with no scored games.
+只统计已完成的比赛，按马德里时间的实际开赛时间归季；打完时已经到了下一季，成绩也不会挪过去。友谊赛和已应用让分的比赛只计入实际比赛数，不计入计分数。胜率和场均净胜用整季的计分小局计算，不是各月平均。同分仍按积分、胜率、净胜依次比较，并列的名次相同。所有启用的球友都在榜单里，包括还没有计分小局的。
 
-The authenticated club response adds `quarterlyLeaderboard` and `rankingQuarter`. Its existing selected-month and annual fields remain compatible with historical-rule and social-summary consumers. Quarter selection uses a representative month internally. Conditional-read scope already includes that month and year, so different quarter selections cannot reuse a stale validator. Members continue to receive no raw rating numbers.
+登录后的俱乐部接口另外返回 `quarterlyLeaderboard` 和 `rankingQuarter`。原有的所选月份和年度字段不变，历史规则和社交统计仍可使用。选季度时内部用其中一个月代表这一季；条件读取本来就包含月份和年份，所以选不同季度不会误用旧的校验值。普通道友仍然拿不到原始分数。
 
-Ranking, home sidebar and My points now display quarter results. Profile navigation preserves quarter selection and scroll; legacy monthly history markers map to the corresponding quarterly view. The calculation panel explains the realm rating rule (the old per-month rule list was removed).
+排名页、首页侧栏和“我的积分”都显示季度成绩。从球友档案返回时保留所选季度和滚动位置；旧的月榜浏览记录会对应到所属季度。计算说明里解释修为规则，旧的逐月规则列表已去掉。
 
-A combined/singles switch sits below the quarterly/annual switch. The combined board is this unchanged leaderboard (all website matches plus owner grants); the singles board applies the same quarter/annual aggregation to 1v1 matches only, through `singlesQuarterlyLeaderboard` and `singlesAnnualLeaderboard`. See [SINGLES_RANKING.md](SINGLES_RANKING.md).
+季度 / 年度切换下面还有双打 / 单打切换。综合榜就是上面这份榜单（网站上的全部比赛加宗主调整）；单打榜用同样的季度 / 年度算法，只统计一对一比赛，数据来自 `singlesQuarterlyLeaderboard` 和 `singlesAnnualLeaderboard`。见 [SINGLES_RANKING.md](SINGLES_RANKING.md)。
 
-Validation covers all quarter mappings, Madrid midnight/year boundaries, cross-quarter endings, ignored historical caps/rules, friendly/uncounted games, weighted rates/margins, ties and disabled/empty players, annual-versus-four-quarter totals, and profile/history restoration. No database migration is required.
+## 换季
+
+积分不需要手动清零：榜单每次都按季度从比赛记录算出来，到马德里新季度的零点，新榜单自然从 0 分开始，旧成绩在选择器里翻回去就能看到。修为和境界不随季度重置。
+
+一直开着的页面也会换季（2026-12-29）：到马德里新月份的零点，或者手机切回页面时，`useMonthChange`（`lib/client/month-change.ts`）核对月份。正看着本季度或当年的自动换到新的，特意翻看的旧季度、往年不动。浏览历史里的榜单选择记着是几月选的（`on`），返回和刷新后也按这条换。
+
+## 测试
+
+覆盖全部季度的月份对应、马德里零点和跨年边界、跨季才打完的比赛、不再生效的旧上限和规则、友谊赛和不计分小局、加权胜率和净胜、并列、停用和没有成绩的球友、年度与四个季度之和，以及档案返回和浏览记录恢复。换季另有 `tests/month-change-ui.mjs`：零点到时、锁屏后回来、翻看旧季度三种情况。不需要数据库迁移。

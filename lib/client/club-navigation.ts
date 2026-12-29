@@ -1,3 +1,6 @@
+import {month} from '../domain/types';
+import {rollPeriod,rollYear} from '../ranking-quarter';
+
 export type ClubPage = 'home'|'events'|'ranking'|'pets'|'me'|'social'|'admin'|'reminders'|'simulation'|'treasure'|'achievements'|'money';
 export type EventTab = 'overview'|'signup'|'rounds'|'fees'|'social';
 export type SocialTab = 'players'|'network'|'challenges'|'funny';
@@ -51,9 +54,11 @@ export function clubRouteUrl(href:string,route:ClubRoute):string {
 }
 export const sameRoute = (a:ClubRoute,b:ClubRoute)=>JSON.stringify(a)===JSON.stringify(b);
 export type RankingSelection={period:string;year:number;rankingPeriod:'quarterly'|'annual';format?:'singles'};
-export type ProfileSource={route:ClubRoute;scrollY:number;ranking?:RankingSelection};
-type Frame = {route:ClubRoute;dialog:string|null;scrollY:number;profileSource?:ProfileSource;ranking?:RankingSelection};
-type Marker = {session:string;owner:string;index:number;route:ClubRoute;dialog:string|null;scrollY?:number;profileSource?:ProfileSource;ranking?:RankingSelection};
+/** `on`：选的时候是几月。换季以后凭它分清「当时的本季度」和特意翻看的旧季度。 */
+type SavedRanking=RankingSelection&{on?:string};
+export type ProfileSource={route:ClubRoute;scrollY:number;ranking?:SavedRanking};
+type Frame = {route:ClubRoute;dialog:string|null;scrollY:number;profileSource?:ProfileSource;ranking?:SavedRanking};
+type Marker = {session:string;owner:string;index:number;route:ClubRoute;dialog:string|null;scrollY?:number;profileSource?:ProfileSource;ranking?:SavedRanking};
 export type NavigationPort = {href:()=>string; state:()=>unknown; push:(state:unknown,url:string)=>void; replace:(state:unknown,url:string)=>void; go:(delta:number)=>void; scrollY:()=>number; scrollTo:(y:number)=>void};
 const objectOf=(value:unknown):Record<string,unknown>|undefined=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:undefined;
 const markerOf = (state:unknown):Marker|undefined => {
@@ -63,11 +68,18 @@ const markerOf = (state:unknown):Marker|undefined => {
  return {session:marker.session,owner:marker.owner,index:marker.index,route:normalizeRoute(route),dialog:typeof marker.dialog==='string'&&marker.dialog.length<=150?marker.dialog:null,scrollY:safeScroll(marker.scrollY),...(source?{profileSource:source}:{}),...(ranking?{ranking}:{})};
 };
 const safeScroll=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(2000000,value)):0;
-const rankingOf=(value:unknown):RankingSelection|undefined=>{
+const monthPattern=/^\d{4}-(0[1-9]|1[0-2])$/;
+const rankingOf=(value:unknown):SavedRanking|undefined=>{
  const v=objectOf(value);if(!v)return;
- if(typeof v.period!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(v.period)||typeof v.year!=='number'||!Number.isInteger(v.year)||v.year<2000||v.year>2100||typeof v.rankingPeriod!=='string'||!['quarterly','monthly','annual'].includes(v.rankingPeriod))return;
- return {period:v.period,year:v.year,rankingPeriod:v.rankingPeriod==='annual'?'annual':'quarterly',...(v.format==='singles'?{format:'singles' as const}:{})};
-
+ if(typeof v.period!=='string'||!monthPattern.test(v.period)||typeof v.year!=='number'||!Number.isInteger(v.year)||v.year<2000||v.year>2100||typeof v.rankingPeriod!=='string'||!['quarterly','monthly','annual'].includes(v.rankingPeriod))return;
+ return {period:v.period,year:v.year,rankingPeriod:v.rankingPeriod==='annual'?'annual':'quarterly',...(v.format==='singles'?{format:'singles' as const}:{}),...(typeof v.on==='string'&&monthPattern.test(v.on)?{on:v.on}:{})};
+};
+/** 刚选的榜单记下当月；取出来时若已换季，当时的本季度就换成现在的。 */
+const savedNow=(value:unknown):SavedRanking|undefined=>{const v=rankingOf(value);return v&&{...v,on:month(Date.now())}};
+const rankingNow=(value:SavedRanking|undefined):RankingSelection|undefined=>{
+ if(!value)return;
+ const {on,...selection}=value;if(!on)return selection;
+ const now=month(Date.now());return {...selection,period:rollPeriod(selection.period,on,now),year:rollYear(selection.year,on,now)};
 };
 const sourceOf=(value:unknown):ProfileSource|undefined=>{
  const v=objectOf(value),sourceRoute=objectOf(v?.route);if(!v||!sourceRoute||typeof sourceRoute.page!=='string'||!pages.has(sourceRoute.page))return;
@@ -105,9 +117,9 @@ export class ClubNavigation {
   for(let i=this.index-1;i>=0;i--)if(!this.frames[i].dialog)return this.frames[i].route.page;
  }
  get profileSource(){return this.frames[this.index].profileSource}
- get rankingSelection(){const frame=this.frames[this.index];return frame.ranking??frame.profileSource?.ranking}
+ get rankingSelection(){const frame=this.frames[this.index];return rankingNow(frame.ranking??frame.profileSource?.ranking)}
  updateRankingSelection(value:RankingSelection){
-  const selection=rankingOf(value),frame=this.frames[this.index];
+  const selection=savedNow(value),frame=this.frames[this.index];
   if(!selection||frame.route.page!=='ranking')return;
   frame.ranking=selection;this.write(false);
  }
@@ -125,7 +137,7 @@ export class ClubNavigation {
   if(this.moving){this.afterMove=()=>this.openPlayer(playerId,selection);return}
   const id=safeId(playerId);if(!id)return;
   const current=this.frames[this.index];if(current.route.page==='social'&&current.route.playerId===id)return;
-  const ranking=rankingOf(selection);
+  const ranking=savedNow(selection);
   if(current.route.page==='ranking'&&ranking)current.ranking=ranking;
   const source=current.route.page==='social'&&current.route.playerId?current.profileSource:{route:current.route,scrollY:safeScroll(this.port.scrollY()),...(current.route.page==='ranking'&&current.ranking?{ranking:current.ranking}:{})};
   this.closeCurrentDialog();this.push({route:normalizeRoute({page:'social',playerId:id}),dialog:null,scrollY:0,...(source?{profileSource:source}:{})});this.port.scrollTo(0);

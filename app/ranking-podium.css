@@ -172,6 +172,9 @@
 /* Compact mobile geometry; names keep two equal-height lines in every theme. */
 @media(max-width:600px) {
  .rp-root .rp-stage { min-height:0; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+ /* 新季度还没人上榜时台子很矮，说明放在台子上方，不被中间的柱子盖住。 */
+ .rp-root .rp-empty-status { position:static; margin:6px 0 16px; font-size:14px; color:var(--muted-foreground); }
+ .rp-root .rp-empty-line { display:none; }
  .rp-root .rp-person { height:auto; min-height:200px; padding:0 0 28px; display:flex; flex-direction:column; justify-content:flex-end; }
  .rp-root .rp-profile { flex-shrink:0; padding-inline:0; }
  .rp-root .rp-person .rp-name { font-size:14px; line-height:1.4; min-height:2.8em; max-height:2.8em; text-wrap:balance; letter-spacing:0; }
