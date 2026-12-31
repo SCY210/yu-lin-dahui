@@ -1,0 +1,278 @@
+/* 球场主题。深浅场景分别定义画面与阅读区，避免给既有浅色弹窗套上白字。 */
+html.starflight-theme {
+  --scene-page:#0c142b; --scene-ink:#f7f8ff; --scene-muted:#c1d3ed;
+  --scene-sky:radial-gradient(ellipse at 80% 6%,#20457790,transparent 46%),radial-gradient(ellipse at 13% 98%,#3d356460,transparent 35%);
+  --scene-card:#152645; --scene-edge:#425b83; --scene-accent:#ffe1a3; --scene-on:#122142;
+  --scene-date:#243f67; --scene-date-ink:#ffe1a6; --scene-mark:#8ce7fc;
+  --scene-nav:#162644; --scene-nav-ink:#c2d4f1; --scene-selected:#ffe098;
+  --scene-shadow:0 6px 16px #02061a30; --scene-radius:20px; --scene-button:13px;
+  --scene-paper:#f0f5ff; --scene-text:#162848; --scene-caption:#455976;
+  --scene-strong:#214e92; --scene-tint:#e1ecff; --scene-line:#bdcce6; --scene-field:#547099;
+  --scene-shade:#08112c84; --scene-title:#fff6d8;
+}
+html.citrus-theme {
+  --scene-page:#fff8e6; --scene-ink:#173f32; --scene-muted:#384e3a;
+  --scene-sky:radial-gradient(ellipse at 80% 0%,#ffe8b7,transparent 55%),radial-gradient(#9c75191c .8px,transparent 1px) 0 0/12px 12px;
+  --scene-card:#fffef6; --scene-edge:#dfbf85; --scene-accent:#18553e; --scene-on:#fffef3;
+  --scene-date:#ffefbd; --scene-date-ink:#903308; --scene-mark:#a14009;
+  --scene-nav:#fffdf1; --scene-nav-ink:#384e3a; --scene-selected:#14533d;
+  --scene-shadow:0 3px 0 #e7c99266; --scene-radius:22px; --scene-button:999px;
+  --scene-paper:#fff8e6; --scene-text:#173f32; --scene-caption:#445a45;
+  --scene-strong:#18553e; --scene-tint:#e1f3df; --scene-line:#dfc596; --scene-field:#64816a;
+  --scene-shade:#fff1bc85; --scene-title:#12452e;
+}
+html.coast-theme {
+  --scene-page:#fff4e4; --scene-ink:#102e51; --scene-muted:#3f5064;
+  --scene-sky:repeating-linear-gradient(0deg,#a3581207 0 1px,transparent 1px 3px),linear-gradient(180deg,#ffecd1,#fff5e3 50%,#ffecd3);
+  --scene-card:#fffaf0; --scene-edge:#1b3853; --scene-accent:#b83115; --scene-on:#112f4f;
+  --scene-date:#12345b; --scene-date-ink:#fff2cb; --scene-mark:#006475;
+  --scene-nav:#102d4d; --scene-nav-ink:#fff4e4; --scene-selected:#ffbc74;
+  --scene-shadow:2px 3px 0 #183a51; --scene-radius:10px; --scene-button:6px;
+  --scene-paper:#fff4e4; --scene-text:#102e51; --scene-caption:#40536a;
+  --scene-strong:#b83115; --scene-tint:#ffdfba; --scene-line:#d8b696; --scene-field:#566a7e;
+  --scene-shade:#ffc99891; --scene-title:#0a2749;
+}
+
+html:is(.starflight-theme,.citrus-theme,.coast-theme) {
+  --background:var(--scene-paper); --foreground:var(--scene-text); --card:#fff; --card-foreground:var(--scene-text);
+  --primary:var(--scene-strong); --primary-foreground:#fff; --secondary:var(--scene-tint); --secondary-foreground:var(--scene-text);
+  --muted:var(--scene-paper); --muted-foreground:var(--scene-caption); --accent:var(--scene-tint);
+  --accent-foreground:var(--scene-text); --border:var(--scene-line); --input:var(--scene-field);
+  --ring:var(--scene-strong); --radius:14px; --popover:#fff; --popover-foreground:var(--scene-text);
+  body{min-height:100vh;min-height:100dvh;background:var(--scene-sky),var(--scene-page);color:var(--scene-ink);font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif}
+  .app-loading{--al-top:var(--scene-strong);--al-bottom:var(--scene-on);--al-glow:var(--scene-selected);--al-white:#fff;--al-shade:var(--scene-tint);--al-accent:var(--scene-date-ink);--al-title:var(--scene-ink);--al-message:var(--scene-muted);--al-track:var(--scene-accent);background:var(--scene-page)}
+  .brand,.heading h1,.section-title h2{color:inherit;letter-spacing:.02em;font-weight:800}
+  .brand span,.shell>.hint,.shell>.muted,.event-group>.hint,.legal-footer,.legal-footer a{color:var(--scene-muted)}
+  .brand-logo img{border-radius:min(13px,var(--scene-radius))}
+  body main.shell.app-compact .club-header{background:none;margin-bottom:14px}
+  .club-header .top-icon-row>:is(.visual-theme-picker.is-compact,.treasure-icon,.reminder-button):not(.is-on,.has-unread){
+    background:var(--scene-card);border:1px solid var(--scene-edge);color:var(--scene-ink);border-radius:min(12px,var(--scene-radius));
+  }
+  .club-header .visual-theme-picker.is-compact:focus-within,.club-header button:focus-visible{outline:3px solid var(--scene-accent);outline-offset:2px}
+  .ui-theme-toolbar .visual-theme-picker{color:var(--scene-ink)}
+  .visual-theme-picker :is(select,.app-select-trigger),.app-select-panel{color:var(--scene-text);background:var(--card)}
+  .app-select-panel [aria-selected=true]{background:var(--scene-tint);color:var(--scene-text)}
+  .app-dialog,.auth-card,.card,.match-card,.pp-card,.rv-table-card,.app-disclosure,.feature-guide-panel{
+    border-color:var(--scene-line);border-radius:var(--scene-radius);background:var(--card);color:var(--scene-text);box-shadow:0 4px 16px #3024380a;
+  }
+  .app-dialog,.auth-card,.feature-guide-panel{
+    :is(h1,h2,h3,label){color:var(--scene-text)}
+    :is(.hint,.muted,.auth-help,.legacy-login){color:var(--scene-caption)}
+  }
+  .primary,.secondary,.ghost,.rv-locate-me,.pl-back,.pp-edit,.pp-rename{border-radius:var(--scene-button)}
+  .primary{background:var(--scene-strong);border-color:transparent;color:#fff;box-shadow:none}
+  .primary:hover:not(:disabled){background:var(--scene-strong);filter:brightness(.93);box-shadow:none}
+  .secondary,.rv-locate-me,.pl-back,.pp-edit,.pp-rename{border:1px solid var(--scene-field);color:var(--scene-text);background:var(--scene-tint);box-shadow:none}
+  .secondary:hover:not(:disabled),.ghost:hover,.rv-locate-me:hover{background:var(--scene-tint);border-color:var(--scene-strong);color:var(--scene-strong)}
+  .ghost,.rv-breakdown-toggle{color:var(--scene-strong)}
+  :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select,.app-select-trigger):not([aria-invalid=true]){border-color:var(--scene-field)}
+  :is(input,textarea)::placeholder{color:var(--scene-caption);opacity:1}
+  :is(button,input,textarea,select,a,summary):focus-visible{outline-color:var(--ring)}
+  .badge:not(.event-status-badge,.points-match-badge),.pp-tier,.pp-state,.rv-realm-badge{color:var(--scene-text);background:var(--scene-tint);border-radius:min(12px,var(--scene-button))}
+  .heading-actions button{font-weight:700}
+  .home-quiet{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .home-quiet .secondary{min-height:44px;padding:8px 13px;font-size:14px}
+  .home-quiet p{font-size:15px}
+  .shell>.hint{font-size:clamp(13px,3.35vw,15px);text-wrap:balance}
+  .home-todos h2,.home-live-activity h2,.home-ended h2{font-weight:750}
+  .home-todo>svg{width:37px;height:37px;padding:8px;border-radius:min(12px,var(--scene-radius));background:var(--scene-tint);color:var(--scene-strong)}
+  .section-title{border-color:var(--scene-line)}
+  .event-group .section-title h2,.home-todos h2{display:flex;align-items:center;gap:8px}
+  .event-group .section-title h2::before,.home-todos h2::before{content:'';flex:none;width:17px;height:17px;background:var(--scene-mark)}
+  .event-card,.card.home-quiet,.card.home-todos,.card.home-ended,.card.home-live-activity,.me-profile,.me-stats .card,.rv-my-ranking{
+    background:var(--scene-card);border:1px solid var(--scene-edge);border-radius:var(--scene-radius);color:var(--scene-ink);box-shadow:var(--scene-shadow);
+  }
+  .card.home-live-activity,.card.home-ended.needs-vote{border-inline-start:4px solid var(--scene-mark)}
+  .event-card:hover{border-color:var(--scene-accent)}
+  .event-card .date-box{
+    background:var(--scene-date);color:var(--scene-date-ink);border:1px solid var(--scene-edge);
+    align-self:flex-start;border-radius:min(14px,var(--scene-radius));padding:10px 6px;min-width:60px;
+  }
+  .date-box b{color:inherit;line-height:1.13;font-weight:750}
+  .date-box :is(small,span){color:inherit;font-weight:600}
+  .event-info h3{color:inherit;font-weight:750;line-height:1.5}
+  .event-info :is(p,small,.muted,.event-capacity-slots),.event-card .event-capacity-breakdown>span{color:var(--scene-muted)}
+  .event-info>small{display:block;text-wrap:pretty}
+  .event-card .event-capacity-count{max-width:100%;flex-wrap:wrap;row-gap:0}
+  .event-card .event-capacity-slots{font-size:12px}
+  .event-card .event-capacity-count strong,.event-info :is(.event-capacity-count,.event-card-time)>svg{color:var(--scene-mark)}
+  .event-info .event-capacity-row{border-top:1px dashed var(--scene-edge);margin-top:11px;padding-top:10px;gap:6px 10px}
+  .event-info .event-capacity-row .muted{margin-left:0}
+  .rv-period-switch,.month-panel,.month-picker,.rv-calculation,.rv-breakdown,.pp-header,.pp-style,.pp-equipment-note,.pp-stat,.pp-fact{
+    background:var(--scene-paper);color:var(--scene-text);border-color:var(--scene-line);
+  }
+  .rv-my-ranking :is(.rv-my-ranking-label,.rv-my-ranking-stats,.rv-my-ranking-empty)>span,
+  .me-profile p,.home-todo small,.home-live-head small,.home-live-courts em,.home-live-activity>.hint,.home-ended>.hint{
+    color:var(--scene-muted);
+  }
+  .rv-my-ranking-stats>strong,.me-stats .card strong,.me-profile h1{color:var(--scene-accent)}
+  .rv-calculation :is(strong,b,summary),.pp-section-title,.rv-name-link:hover{color:var(--scene-strong)}
+  .rv-progress,.pp-section-note,.pp-eyebrow,.pp-fact dt,.pp-style>span,.pp-equipment-note>span,.pp-stat p,.pp-card .pp-unfilled{color:var(--scene-caption)}
+  .rv-period-switch button,.month-current,.month-arrow,.month-grid button,.player-pill{color:var(--scene-text);background:var(--scene-paper)}
+  .rv-period-switch button[aria-pressed=true],.month-grid button.selected,.player-pill.selected{background:var(--scene-strong);color:#fff}
+  .leaderboard-row.is-me,.me-label,.points-mode-option.is-selected,.auth-modes button.active{background:var(--scene-tint);color:var(--scene-text)}
+  .score-team.is-my-team,.simple-score-pair label.is-my-team input{border-color:var(--scene-strong);box-shadow:0 0 0 1px var(--scene-strong)}
+  .score-team-label,.score-team-vs,.simple-score-pair::after{color:var(--scene-caption)}
+  .event-tabs,.social-tabs{background:var(--scene-paper)!important;border-color:var(--scene-line)}
+  :is(.event-tabs,.social-tabs) button[data-state=active]{color:var(--scene-strong);border-color:var(--scene-strong)}
+  .bottom-nav{
+    bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 32px),610px);gap:4px;padding:6px;
+    background:var(--scene-nav);color:var(--scene-nav-ink);border:1px solid var(--scene-edge);border-radius:var(--scene-radius);box-shadow:var(--scene-shadow),0 6px 22px #1119361a;
+  }
+  .bottom-nav button{justify-content:center;min-height:55px;gap:4px;color:inherit;font-size:13px;border-radius:calc(var(--scene-radius) - 5px)}
+  .bottom-nav button:not(.active):hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+  .bottom-nav button.active{background:var(--scene-selected);color:var(--scene-on);box-shadow:none}
+  .bottom-nav button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+}
+
+@media(max-width:480px){
+  html:is(.starflight-theme,.citrus-theme,.coast-theme){
+    .event-card{padding:16px 13px;gap:11px}
+    .event-card .date-box{min-width:52px;padding:9px 5px}
+    .event-card .date-box b{font-size:25px}
+    .event-info .event-status-badge[data-status]{padding:4px 8px;font-size:12px}
+    .event-info .event-capacity-row{margin-top:8px;padding-top:8px}
+  }
+}
+@media(max-width:350px){
+  html:is(.starflight-theme,.citrus-theme,.coast-theme){
+    body main.shell.app-compact .club-header .brand{font-size:19px}
+    body main.shell.app-compact .club-header .brand span{letter-spacing:0;font-size:9px}
+    body main.shell.app-compact .club-header .brand-lockup{gap:5px}
+    .club-header .brand-logo{width:32px;height:32px}
+    body main.shell.app-compact .club-header .top-icon-row{gap:4px}
+    .home-quiet .secondary{flex:1 0 100%}
+  }
+}
+
+/* 夜场的主卡片、导航和页眉使用深蓝色，表单和密集的明细保持浅色纸面。 */
+html.starflight-theme {
+  .club-header .brand,.court-copy h1,.section-title h2,.home-todos h2{font-family:'Noto Serif SC','Songti SC',SimSun,serif}
+  .event-group .section-title h2::before,.home-todos h2::before{background:#ffe5a7;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+  .event-card,.card.home-quiet,.card.home-todos,.card.home-live-activity,.me-profile,.me-stats .card,.rv-my-ranking{
+    background:radial-gradient(circle at 97% 88%,#abdbff55 0 1px,transparent 1.5px),radial-gradient(circle at 92% 93%,#fffff954 0 1px,transparent 1.5px),linear-gradient(120deg,#1b3153,#12223e 77%);
+  }
+  .event-card .date-box{background:linear-gradient(145deg,#2c4b77,#203355)}
+  .event-card .event-status-badge[data-status=open]{color:#a7f9ec;background:#0d494e;border-color:#257376}
+  .home-quiet .secondary,.home-live-activity>.primary,.home-ended>.primary,.heading-actions .primary,.rv-my-ranking .rv-locate-me{
+    color:var(--scene-on);background:var(--scene-accent);border-color:transparent;
+  }
+  .home-live-mine{color:var(--scene-text);background:#f1f7ff}
+  .home-todo,.me-stats .card span,.rv-my-ranking-label,.rv-my-ranking-stats,.me-profile .ghost{color:var(--scene-ink)}
+  .me-profile .ghost:hover{color:var(--scene-text)}
+  .home-todo{border-color:var(--scene-edge)}
+  .home-todo>svg{color:var(--scene-mark);background:#1b3d60}
+  .home-todo:hover{background:#233e62}
+  .shell>:is(.heading,.event-heading,.section-title) :is(.ghost,.muted,.hint,.eyebrow),.shell>.ghost{color:var(--scene-muted)}
+  .shell>:is(.heading,.event-heading,.section-title) .ghost:hover,.shell>.ghost:hover{color:var(--scene-text)}
+  .shell>.heading .feature-guide,.me-profile .feature-guide{color:var(--scene-accent)}
+  .club-header .reminder-button.has-unread{background:#fff1df}
+  .shell>:is(.heading,.card.home-quiet,.card.home-todos,.card.home-live-activity,.me-profile) button:focus-visible,
+  .event-card:focus-visible,.court-friends:focus-visible{outline-color:var(--scene-accent)}
+  /* 细节页含若干独立组件和硬编码浅底，保留其成对的文字颜色。 */
+  body:not(:has(.club-header,.shell>.event-group,.rv-heading,.me-profile,.app-loading,.welcome)){
+    background:linear-gradient(#dbe7fd,#f0f5ff 440px);color:var(--scene-text);
+    .shell>.heading :is(.ghost,.muted,.hint,.eyebrow),.shell>.event-heading :is(.ghost,.muted,.hint,.eyebrow),
+    .shell>.ghost,.shell>.hint,.shell>.muted,.legal-footer,.legal-footer a{color:var(--scene-caption)}
+    .shell>.heading button:focus-visible{outline-color:var(--ring)}
+  }
+}
+html.citrus-theme {
+  .event-group .section-title h2::before,.home-todos h2::before{
+    width:19px;height:20px;
+    background:radial-gradient(ellipse at 68% 13%,#27744b 0 15%,transparent 18%),radial-gradient(circle at 50% 59%,#ff962d 0 48%,#ac4e18 51% 55%,transparent 57%);
+  }
+  .club-header .top-icon-row>.visual-theme-picker:first-child{background:#ffdf8a}
+  .event-card .date-box{
+    position:relative;background:linear-gradient(#ffca62 0 6px,#fff0c5 6px);border-color:#e8ad51;
+  }
+  .date-box::before{
+    content:'';position:absolute;top:-4px;left:25%;width:4px;height:9px;border-radius:4px;
+    background:#35513d;box-shadow:24px 0 #35513d;
+  }
+  .home-quiet .secondary,.court-friends{background:#18553e;color:white;box-shadow:0 2px 0 #0c3625}
+  .me-stats .card,.card.home-todos{
+    background:repeating-linear-gradient(90deg,#f3982630 0 7px,transparent 7px 14px) 0 100%/100% 9px no-repeat,
+      linear-gradient(0deg,#f3982630 0 4px,transparent 4px 9px) 0 100%/100% 9px no-repeat,var(--scene-card);
+  }
+}
+html.coast-theme {
+  .event-group .section-title h2::before,.home-todos h2::before{background:linear-gradient(90deg,#d84120 0 41%,transparent 41% 58%,#006579 58%);width:13px;transform:skew(-19deg)}
+  .court-copy h1{transform:skew(-6deg)}
+  .court-friends{background:#102e52;color:#fff4db}
+  .home-quiet .secondary{background:var(--scene-accent);color:white;border-color:transparent}
+  .me-stats .card,.card.home-todos{background:linear-gradient(120deg,transparent 35%,#e24924 35% 51%,transparent 51% 59%,#163855 59% 75%,transparent 75%) right 10px top/40px 10px no-repeat,var(--scene-card)}
+  .bottom-nav button:focus-visible{outline-color:var(--scene-selected)}
+  .bottom-nav button.active:focus-visible{outline-color:var(--scene-on)}
+}
+
+/* 欢迎区文字和交互控件均为原生元素。宽屏保留原画比例，左侧用同色背景延展。 */
+.court-welcome{
+  position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;
+  background:var(--court-fill);color:var(--scene-title);border:1px solid var(--scene-edge);
+  border-radius:var(--scene-radius);box-shadow:var(--scene-shadow);margin:14px 0 18px;
+}
+.starflight-theme .court-welcome{--court-fill:#0a1435}
+.citrus-theme .court-welcome{--court-fill:#fff0bd}
+.coast-theme .court-welcome{--court-fill:#ffb877}
+.court-art,.court-sky,.court-welcome::after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;z-index:-1}
+.court-art{object-fit:fill}
+.court-welcome::after{content:'';background:linear-gradient(90deg,var(--scene-shade),transparent 47%)}
+.court-copy{
+  width:44%;padding:clamp(14px,5cqw,42px) 0 clamp(14px,5cqw,42px) clamp(14px,5cqw,46px);
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:clamp(178px,56.25cqw,324px);
+}
+.court-greeting{margin:0;display:flex;align-items:baseline;white-space:nowrap;max-width:100%;font-size:clamp(12px,3.55cqw,18px);font-weight:600;line-height:1.55}
+.court-greeting bdi{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.court-copy h1{color:inherit;margin:clamp(6px,2.1cqw,14px) 0 clamp(10px,3.6cqw,24px);font-size:clamp(20px,7.8cqw,44px);line-height:1.19;letter-spacing:.025em;white-space:nowrap;font-weight:850}
+.court-friends{
+  display:inline-flex;align-items:center;justify-content:center;gap:clamp(4px,1.35cqw,8px);
+  border:0;border-radius:var(--scene-button);min-height:44px;background:var(--scene-accent);color:var(--scene-on);
+  padding:7px clamp(8px,3.1cqw,20px);font-size:clamp(13px,3.65cqw,16px);font-weight:700;white-space:nowrap;
+}
+.court-friends:hover{filter:brightness(.94)}
+.court-friends:active{transform:translateY(1px)}
+@container (min-width:565px){
+  .court-art{width:auto;max-width:100%;right:0;left:auto;mask-image:linear-gradient(90deg,transparent,#000 22%)}
+  .court-copy{min-height:clamp(295px,46cqw,340px)}
+}
+@container(max-width:322px){
+  .court-friends{padding-inline:10px}
+  .court-copy h1{font-size:7.45cqw}
+}
+
+/* 星光、树叶与海面的反光只在欢迎区内活动。插画本身不变形。 */
+.court-sky{overflow:hidden}
+.court-sky i{position:absolute;display:block}
+.starflight-theme .court-sky i{top:12%;left:37%;background:#fff0bf;width:3px;height:3px;box-shadow:0 0 6px 2px #fff3bd9e;border-radius:50%}
+.starflight-theme .court-sky i:nth-child(2){left:51%;top:60%}
+.starflight-theme .court-sky i:last-child{left:60%;top:5%;height:1px;width:13%;background:linear-gradient(90deg,white,transparent);transform:rotate(-26deg);opacity:0}
+.citrus-theme .court-sky i{top:0;right:11%;width:12px;height:7px;background:#629436;border-radius:90% 0;opacity:0}
+.citrus-theme .court-sky i:nth-child(2){right:43%;width:8px;background:#fff2b0}
+.citrus-theme .court-sky i:last-child{right:28%;background:#f8bf37}
+.coast-theme .court-sky i{bottom:18%;left:41%;width:14px;height:2px;background:#fff8df;border-radius:100%}
+.coast-theme .court-sky i:nth-child(2){left:55%;bottom:21%;width:8px}
+.coast-theme .court-sky i:last-child{left:26%;bottom:15%;width:22px}
+@media(prefers-reduced-motion:no-preference){
+ .starflight-theme .court-sky i,.coast-theme .court-sky i{animation:court-spark 2.8s ease-in-out infinite alternate}
+ .starflight-theme .court-sky i:last-child{animation:court-star 8s linear infinite}
+ .citrus-theme .court-sky i{animation:court-leaf 9s ease-in-out infinite}
+ .court-welcome .court-sky i:nth-child(2){animation-delay:-1.6s}
+ .court-welcome .court-sky i:nth-child(3){animation-delay:-4s}
+}
+@keyframes court-spark{from{opacity:.15;transform:scale(.7)}to{opacity:1;transform:scale(1.3)}}
+@keyframes court-star{0%,20%,100%{opacity:0}4%,13%{opacity:1}0%{transform:rotate(-26deg)}20%,100%{transform:rotate(-26deg) translateX(-170%)}}
+@keyframes court-leaf{0%,85%,100%{opacity:0}12%,66%{opacity:.9}0%{transform:translateY(-10px) rotate(0)}40%{transform:translate(-5cqw,25cqw) rotate(120deg)}85%,100%{transform:translate(1cqw,57cqw) rotate(270deg)}}
+
+/* 节日只放一套共享挂件。保留节日开关，让出贺词与球友圈按钮。 */
+.court-festival,.court-festival>*{position:absolute;inset:0;pointer-events:none}
+.court-festival:empty{display:none}
+.court-festival{left:44%;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%)}
+.court-festival :is(.xmas-tree,.xmas-snowbank,.xmas-mist,.cny-plum,.cny-zodiac,.cny-clouds,.zq-moon,.zq-mooncakes,.zq-osmanthus,.zq-cloud,.ny-glow,.ny-sky-lantern,.ny-year,.dw-boat,.dw-waves){display:none}
+.court-festival :is(.xmas-garland,.ny-bunting,.ny-streamer,.ny-star,.cny-cord,.cny-hang,.zq-cord,.fest-hang,.dw-cord){scale:1 .65;transform-origin:top}
+.court-festival :is(.xmas-ornament,.cny-hang,.fest-hang){scale:.6;transform-origin:top}
+html .court-festival :is(.xmas-snow-switch,.cny-fx-switch,.fest-fx-switch){
+  top:auto;left:auto;right:9px;bottom:9px;width:40px;height:40px;
+  pointer-events:auto;border:1px solid #fff9;border-radius:50%;background:#0b1c36e8;color:#fff8d9;
+}
+html .court-festival :is(.xmas-snow-switch,.cny-fx-switch,.fest-fx-switch):not(.is-on){background:#fff9eaea;color:#1b314d;border-color:#1b314d}
