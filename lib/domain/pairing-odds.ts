@@ -70,8 +70,8 @@ export const mustPercent=(percent:number)=>percent===0||percent===100;
 export function hasMustWish(odds:PairingOdds|undefined,four:string[]){return courtWishes(odds,four).some(w=>mustPercent(w.percent))}
 
 /** 萌新来宾和带他来的人 (owner's request, 2026-12-06; no page describes it, docs/PAIRING_ODDS.md): a guest whose chosen
- * level is 炼气 · 萌新 should not end up as a stranger's partner when the newbies present cannot fill a doubles game of
- * their own. So when fewer than three of the others present are newbies (guests at 萌新, members below 850, 练气), and
+ * level is 凡人 or 炼气 should not end up as a stranger's partner when the newbies present cannot fill a doubles game of
+ * their own. So when fewer than three of the others present are newbies (guest level or member rating below 850), and
  * the guest's host is present too, the pair gets an extra 20% chance to be partners whenever they share a court. A
  * drawn chance holds even when the game becomes lopsided; only gender protection still comes first (owner's choice). */
 export const NEWBIE_GUEST_HOST_PERCENT=20;

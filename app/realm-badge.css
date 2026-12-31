@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
-   修行段位徽记 · 炼气至炼虚
+   修行段位徽记 · 凡人至炼虚
    A pigment seal on a paper tag. The tag takes its paper from the active
-   theme (--card), so it reads as part of every theme; only the six realm
+   theme (--card), so it reads as part of every theme; only the seven realm
    pigments stay fixed.
    Every realm moves, and each adds splendour: 金丹 gold leaf, 元婴 a
    starlit sky, 化神 thunderclouds with drifting mist and lightning, 炼虚 a starry void edged in moonlight.
@@ -127,10 +127,10 @@
 
 /* Every realm's orbit turns, faster with each realm. */
 .rb-orbit { animation: rb-turn 60s linear infinite; }
-.realm-badge-1 .rb-orbit { animation-duration: 45s; }
-.realm-badge-2 .rb-orbit { animation-duration: 32s; }
-.realm-badge-3 .rb-orbit { animation-duration: 22s; }
-.realm-badge-4 .rb-orbit { animation-duration: 14s; }
+.realm-badge-2 .rb-orbit { animation-duration: 45s; }
+.realm-badge-3 .rb-orbit { animation-duration: 32s; }
+.realm-badge-4 .rb-orbit { animation-duration: 22s; }
+.realm-badge-5 .rb-orbit { animation-duration: 14s; }
 
 /* ── 炼气 · 筑基: quiet paper tags, living seals ─────────────────── */
 /* 炼气: qi spirals inward over a faint trace while the core breathes. */
@@ -153,7 +153,7 @@
 }
 
 /* ── 金丹: gold leaf ──────────────────────────────────────────── */
-.realm-badge-2 {
+.realm-badge-3 {
   background: linear-gradient(115deg,
     color-mix(in srgb, var(--rb-c) 8%, var(--rb-paper)),
     color-mix(in srgb, var(--rb-l) 42%, var(--rb-paper)) 55%,
@@ -174,7 +174,7 @@
 }
 
 /* A warm golden glow breathes on the name. */
-.realm-badge-2 .rb-name {
+.realm-badge-3 .rb-name {
   animation: rb-gold-glow 3.2s ease-in-out infinite;
 }
 
@@ -184,7 +184,7 @@
 }
 
 /* ── 元婴: a starlit sky ──────────────────────────────────────── */
-.realm-badge-3 {
+.realm-badge-4 {
   background:
     radial-gradient(1.4px 1.4px at 56% 26%, #fff 55%, transparent 100%),
     radial-gradient(1.2px 1.2px at 74% 72%, #fff 55%, transparent 100%),
@@ -201,7 +201,7 @@
 }
 
 /* The name glows violet, breathing. */
-.realm-badge-3 .rb-name {
+.realm-badge-4 .rb-name {
   animation: rb-violet-glow 3.2s ease-in-out infinite;
 }
 
@@ -210,12 +210,12 @@
   50%      { text-shadow: 0 0 4px #fff, 0 0 9px color-mix(in srgb, var(--rb-l) 100%, transparent), 0 0 18px color-mix(in srgb, var(--rb-c) 85%, transparent); }
 }
 
-.realm-badge-3 .rb-stage {
+.realm-badge-4 .rb-stage {
   color: color-mix(in srgb, var(--rb-d) 95%, var(--rb-paper)) !important;
 }
 
 /* The lotus seat revolves beneath the nascent soul. */
-.realm-badge-3 .rb-spinr { animation-duration: 30s; }
+.realm-badge-4 .rb-spinr { animation-duration: 30s; }
 .rb-lotus { animation: rb-turn 48s linear infinite; }
 
 /* Spirit ripples spread from the seal. */
@@ -271,7 +271,7 @@
   animation: rb-sheen 7s ease-in-out infinite;
 }
 
-.realm-badge-3 .rb-sheen::after { animation-duration: 5.5s; }
+.realm-badge-4 .rb-sheen::after { animation-duration: 5.5s; }
 
 @keyframes rb-sheen {
   0%, 55%  { transform: translateX(0); }
@@ -302,7 +302,7 @@
 .rb-motes i:nth-child(3) { right: -10%; bottom: -4%; animation-delay: -2.2s; }
 .rb-motes i:nth-child(4) { left: -6%; bottom: -8%; animation-delay: -0.55s; }
 
-.realm-badge-2 .rb-motes i {
+.realm-badge-3 .rb-motes i {
   background: #ffe1a0;
   box-shadow: 0 0 4px #e3962c;
   animation-duration: 3s;
@@ -315,8 +315,8 @@
 }
 
 /* 元婴 and 化神: an aura breathes around the tag. */
-.realm-badge-3::before,
-.realm-badge-4::before {
+.realm-badge-4::before,
+.realm-badge-5::before {
   content: '';
   position: absolute;
   inset: -1px;
@@ -337,7 +337,7 @@
 
 /* ── 化神: ink thunderclouds lit with gold ────────────────────── */
 /* One palette drives the whole storm: ink sky, pale ink clouds, silver bolts, gold light. */
-.realm-badge-4 {
+.realm-badge-5 {
   --rb-sky: linear-gradient(115deg, #45423a 0%, #27251f 42%, #36332b 72%, #1c1b17 100%);
   --rb-cloud: 236, 230, 214;
   --rb-wisp: 128, 118, 98;
@@ -356,7 +356,7 @@
     0 2px 8px rgba(30, 26, 18, 0.3) !important;
 }
 
-.realm-badge-4::before {
+.realm-badge-5::before {
   box-shadow:
     0 0 6px 1px rgba(var(--rb-glow), 0.6),
     0 0 18px 4px rgba(var(--rb-glow), 0.25);
@@ -477,7 +477,7 @@
 }
 
 /* The name glows gold and flares bright when the first bolt strikes. */
-.realm-badge-4 .rb-name {
+.realm-badge-5 .rb-name {
   text-shadow: 0 0 4px rgba(var(--rb-glow), 0.8), 0 0 10px rgba(var(--rb-glow), 0.5);
   animation: rb-thunder-name 4.8s linear infinite;
 }
@@ -488,13 +488,13 @@
   65%      { text-shadow: 0 0 4px rgba(var(--rb-flash), 0.9), 0 0 12px rgba(var(--rb-glow), 0.8); }
 }
 
-.realm-badge-4 .rb-stage {
+.realm-badge-5 .rb-stage {
   color: var(--rb-stage-c) !important;
   text-shadow: 0 0 6px rgba(var(--rb-glow), 0.5);
 }
 
-.realm-badge-4 .rb-arc-glow { stroke: var(--rb-bolt-halo); }
-.realm-badge-4 .rb-arc-core { stroke: var(--rb-bolt); }
+.realm-badge-5 .rb-arc-glow { stroke: var(--rb-bolt-halo); }
+.realm-badge-5 .rb-arc-core { stroke: var(--rb-bolt); }
 
 /* The heavenly eye pulses, rays wheel and lightning arcs crackle round the seal. */
 .rb-rays { animation: rb-turn 50s linear infinite; }
@@ -663,23 +663,23 @@
     stroke-dashoffset: 0;
   }
   .rb-glow,
-  .realm-badge-3::before,
   .realm-badge-4::before,
+  .realm-badge-5::before,
   .rb-storm i,
   .rb-mist i {
     opacity: 0.7;
   }
-  .realm-badge-2 .rb-name {
+  .realm-badge-3 .rb-name {
     text-shadow: 0 0 4px color-mix(in srgb, #fff 70%, var(--rb-l)), 0 0 8px color-mix(in srgb, var(--rb-c) 45%, transparent);
   }
-  .realm-badge-3 .rb-name {
+  .realm-badge-4 .rb-name {
     text-shadow: 0 0 4px #fff, 0 0 8px color-mix(in srgb, var(--rb-l) 100%, transparent), 0 0 14px color-mix(in srgb, var(--rb-c) 65%, transparent);
   }
 }
 
 /* ── 炼虚: a starry void edged in moonlight ───────────────────── */
 /* Deep indigo space, a slowly drifting nebula, stars that twinkle and specks of light drawn into the void. */
-.realm-badge-5 {
+.realm-badge-6 {
   --rb-moon: 227, 236, 247;
   --rb-nebula: 120, 150, 205;
   --rb-ink: #eef4fc;
@@ -703,7 +703,7 @@
   50%      { background-position: 0 0, 0 0, 0 0, 0 0, 100% 50%, 0 0; }
 }
 
-.realm-badge-5::before {
+.realm-badge-6::before {
   content: '';
   position: absolute;
   inset: -1px;
@@ -719,7 +719,7 @@
 
 /* The name is iridescent moonlight flowing through ice and violet, glowing and flaring when the void pulses.
    The glow is a drop shadow so it never covers the gradient letters. */
-.realm-badge-5 .rb-name {
+.realm-badge-6 .rb-name {
   color: #f4f8ff !important;
   background: linear-gradient(100deg, #fff 0%, #d6e5ff 22%, #e9dcff 42%, #fff 58%, #c8f1ff 78%, #fff 100%);
   background-size: 220% 100%;
@@ -742,10 +742,10 @@
   to   { background-position: 220% 50%; }
 }
 
-.realm-badge-5 .rb-stage { color: #c9d6ea !important; }
-.realm-badge-5 .rb-orbit { animation-duration: 10s; }
-.realm-badge-5 .rb-txt { position: relative; z-index: 1; }
-.realm-badge-5 .rb-motes i { background: #e3ecf7 !important; box-shadow: 0 0 4px #9fb8d6 !important; }
+.realm-badge-6 .rb-stage { color: #c9d6ea !important; }
+.realm-badge-6 .rb-orbit { animation-duration: 10s; }
+.realm-badge-6 .rb-txt { position: relative; z-index: 1; }
+.realm-badge-6 .rb-motes i { background: #e3ecf7 !important; box-shadow: 0 0 4px #9fb8d6 !important; }
 
 /* Stars wheel round the ring, a comet sweeps past and specks inside the void twinkle. */
 .rb-void-stars { animation: rb-turn 40s linear infinite; }
@@ -793,13 +793,13 @@
   100% { transform: translateX(-60px) scale(0.3); opacity: 0; }
 }
 
-.realm-badge[data-motion='paused'].realm-badge-5 { animation-play-state: paused !important; }
+.realm-badge[data-motion='paused'].realm-badge-6 { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .realm-badge-5 { animation: none !important; }
+  .realm-badge-6 { animation: none !important; }
   .rb-galaxy { display: none !important; }
-  .realm-badge-5::before { opacity: 0.7; }
-  .realm-badge-5 .rb-name { text-shadow: 0 0 4px #fff, 0 0 10px rgba(227, 236, 247, 1), 0 0 16px rgba(120, 150, 205, 0.8); }
+  .realm-badge-6::before { opacity: 0.7; }
+  .realm-badge-6 .rb-name { text-shadow: 0 0 4px #fff, 0 0 10px rgba(227, 236, 247, 1), 0 0 16px rgba(120, 150, 205, 0.8); }
 }
 
 /* ── 炼虚 above 化神: void pulse, shockwave, shooting stars and starlight spikes ── */
@@ -978,7 +978,7 @@
   inherits: false;
   initial-value: 0deg;
 }
-.realm-badge-5::after {
+.realm-badge-6::after {
   content: '';
   position: absolute;
   inset: -1px;
@@ -997,5 +997,5 @@
 @media (prefers-reduced-motion: reduce) {
   .rb-rifts, .rb-rift-flash { display: none !important; }
   .rb-cosmos i, .rb-aurora i { opacity: 0.7; }
-  .realm-badge-5 .rb-name { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px rgba(178, 150, 255, 0.9)); }
+  .realm-badge-6 .rb-name { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px rgba(178, 150, 255, 0.9)); }
 }

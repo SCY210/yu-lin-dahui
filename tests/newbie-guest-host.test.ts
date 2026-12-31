@@ -5,7 +5,7 @@ import {propose} from '../lib/domain/grouping';
 import {newbieGuestHostPairs,oddsDraw,type PairingOdds} from '../lib/domain/pairing-odds';
 import {emptyState,type Event,type State} from '../lib/domain/types';
 
-// 萌新来宾和带他来的人 (docs/PAIRING_ODDS.md): when few newbies are present, a guest at 炼气 · 萌新 gets an extra 20%
+// 萌新来宾和带他来的人 (docs/PAIRING_ODDS.md): when few newbies are present, a guest at 凡人 or 炼气 gets an extra 20%
 // chance to partner the member who brought them. Fictional data only.
 const now=Date.parse('2030-10-10T17:00:00Z');
 type Person={id:string;rating:number;female?:boolean;guestOf?:string;level?:number};
@@ -30,9 +30,10 @@ const usual:Person[]=[{id:'host',rating:1000},{id:'guest',rating:700,guestOf:'ho
 const rating=(s:State)=>(id:string)=>s.players.find(p=>p.id===id)!.rating;
 const planned=(s:State,e:Event,runs=400)=>{let n=0;for(let seed=1;seed<=runs;seed++)if(partners(propose(s,e,e.start,15,seed).courts[0],'guest','host'))n++;return n/runs};
 
-test('萌新来宾：只在场上其他萌新或练气不到 3 人、带他来的人也在场时才有加成',()=>{
+test('凡人和炼气来宾只在其他萌新不到 3 人、带他来的人也在场时才有加成',()=>{
  const pairs=(people:Person[],present=people.map(p=>p.id))=>{const {s}=club(people);return newbieGuestHostPairs(s,present,rating(s),now)};
  assert.deepEqual(pairs(usual),[['guest','host']]);
+ assert.deepEqual(pairs(usual.map(p=>p.id==='guest'?{...p,level:550}:p)),[['guest','host']]);
  assert.deepEqual(pairs(usual,['guest','strong','other']),[],'the host is not here');
  assert.deepEqual(pairs(usual.map(p=>p.id==='guest'?{...p,level:850}:p)),[],'a guest at 筑基 is not a 萌新');
  const newbies=(n:number):Person[]=>[...usual,...Array.from({length:n},(_,i)=>i%2?{id:'m'+i,rating:800}:{id:'g'+i,rating:700,guestOf:'strong'})];

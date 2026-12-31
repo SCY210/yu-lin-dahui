@@ -1,49 +1,35 @@
-# Animated cultivation badges
+# 修仙境界徽章
 
-Profiles, social player cards, the personal page and ranking rows share the five realm insignia from `app/realm-badge.tsx`. The badge reads the existing realm and stage; it does not change strength, progress, points or the 修为 realm rules. Realm order comes from `lib/domain/realm-rating.ts`.
+球友档案、道友卡片、「我的」和排行榜使用同一套徽章（`app/realm-badge.tsx`）。境界与阶段由 [修为规则](REALM_PROGRESSION.md) 决定，徽章只负责展示。修为详情的「全部境界与阶段」和功能说明里的境界表按 `lib/domain/realm-rating.ts` 的顺序展示七个境界。
 
-## Placement: 定级中
+## 定级中
 
-Everyone starts at 1000, so during placement almost everyone would show 金丹. Until a player has `realmPolicy.placementGames` (10) settled rated games, every member-facing place (profile, social card, My page, ranking rows) shows `PlacementBadge` instead of a realm: `定级中 · N/10 局`, with no stage and no realm progress bar. Profile and My page add the 修为, the games still needed and any pending games of a running activity; detailed ranking rows show only the 修为. Only settled games count, the same settle-after-activity rule as the realm. After the 10th settled game the realm badge appears directly at the realm and stage of the 修为 at that point. The feature guide's realm table still shows all five realm badges.
+前 10 个计分小局结算完之前，球友看到的是「定级中 · N/10 局」。无论开账号时选择哪种起始水平，定级中都隐藏境界、阶段和进度条。档案与「我的」还会显示修为、还需结算的局数和进行中活动的待结算局数。排行榜详细模式只补充修为。定级只计已结算小局，活动结束后才更新。
 
-The placement chip is a plain paper tag (the theme's `--card` with no pigment wash) edged with a quiet dashed line, holding an uncarved seal in neutral ink: a dashed outline, ten beads (one per placement game, filled once settled) and a small centre. The name uses a lighter weight than the realms, and the count uses tabular figures. 水墨江湖 squares the corners and sets 定级中 in brush script, like the realm badges. Motion stays gentle: the dashed outline turns slowly (40s), the next bead pulses and the centre breathes. It uses the same offscreen pause and `prefers-reduced-motion` rules as every realm (static seal, no motion).
+定级徽章用素纸和中性墨色，虚线外圈每 40 秒转一圈。内圈十颗珠子随已结算局数依次填实，下一颗珠子轻轻闪动，中心随之明暗变化。定级完成后显示对应境界与阶段。
 
-The My page shows this badge (or the placement chip) through `app/my-realm-card.tsx`, using the existing 修为 realm, stage and progress. On phones its realm card spans both statistic columns so the badge keeps its full row layout; points and attendance remain below it. This preserves the compact account panels and does not change 修为 calculations.
+「我的」通过 `app/my-realm-card.tsx` 展示徽章和进度。手机上境界卡横跨两列，积分和出勤排在下方。
 
-## Look
+## 七种印记
 
-Each badge is a pigment seal on a paper tag. The tag takes its paper from the active theme's `--card` colour and is only lightly washed with the realm pigment, so it sits inside each theme instead of floating above it. 水墨江湖 squares the tag corners and sets the realm name in brush script; the stage keeps the page font for legibility.
+徽章纸底取自主题的 `--card` 色，叠加一层淡淡的境界色。水墨江湖使用方角和书法字，阶段沿用页面字体。排行榜里境界名为 14 像素，阶段为 12 像素，以深色墨字保证可读性。窄屏下进度百分比整体换行。
 
-| 境界 | Pigment | Seal | Core art |
-| --- | --- | --- | --- |
-| 炼气 | 黛青 slate | octagonal stone | qi spiral drawing inward |
-| 筑基 | 松翠 jade | hexagonal altar | three foundation courses settling in turn |
-| 金丹 | 赤金 gold | twelve-ray sun | breathing golden core in a turning ring |
-| 元婴 | 紫棠 violet | eight-petal lotus | nascent soul seated in the lotus |
-| 化神 | 墨金 ink and gold | round medallion, gold rim | golden heavenly eye with 24 shimmering rays and crackling arcs |
-| 炼虚 | 虚空靛 void indigo and moon silver | ring around an open void, silver rim | a seed star breathing in a dark void with twinkling dust, nine stars wheeling round the ring, a comet sweeping past, a pulse ring leaving the void and sixteen shimmering starlight spikes |
+凡人尚未引气入体，木印外没有灵珠。炼气起每升一境增加一颗灵珠，炼虚共六颗。徽章按境界名称匹配，兼容「练气」的写法。样式编号与灵珠数一致。
 
-The orbit around each seal carries one node per realm (1–6; 炼虚's are moon-silver beads), so the tier stays readable even at 22px.
+| 境界 | 色彩与印形 | 图案与动效 |
+| --- | --- | --- |
+| 凡人 | 暖褐色圆角木印 | 一株双叶新芽破土，随呼吸轻轻起伏 |
+| 炼气 | 黛青八角石印 | 螺旋灵气向内汇聚，印心呼吸，一颗灵珠沿外圈缓行 |
+| 筑基 | 松翠六角台 | 三层道基依次升起，灵柱明灭，外圈转动 |
+| 金丹 | 赤金十二芒日轮 | 金箔扫光，丹环旋转，金丹和暖色光晕一起呼吸，金字发亮，两点余烬升起 |
+| 元婴 | 紫棠八瓣莲 | 莲台中的元婴随光晕呼吸，外圈与莲台转动，涟漪散开，四颗微光上浮，星空纸面扫光 |
+| 化神 | 墨金圆印 | 天眼四周有 24 道神光和雷弧。云雾飘动，两道闪电交错照亮云层和金字。雷云配色集中在 `.realm-badge-5` |
+| 炼虚 | 靛蓝虚空环，月银边 | 道种、星尘、九星、彗光与十六道星芒围绕暗色印心。极光和裂隙交替照亮夜空，每 4.6 秒扩散双重波纹，边框泛彩，流星划过，星点向印心汇聚 |
 
-Stage text uses the deep realm ink with a small paper wash, preserving contrast on the light surfaces. Ranking names remain 14px and stage metadata 12px; the pigment wash must not replace the stage's deeper ink.
+## 动效与检查
 
-Every realm moves, and each realm adds splendour, so a higher realm is always visibly grander than a lower one:
+所有徽章共用一个 `IntersectionObserver`。离开可视区或切到后台时暂停，卸载时移除观察与监听。服务端初始输出暂停状态，坐标取整到十分之一，避免不同引擎渲染不一致。浏览器不支持观察器时，只要页面可见即可播放。
 
-| 境界 | Look and motion |
-| --- | --- |
-| 炼气 | plain paper tag; the qi spiral draws inward, the core breathes, the single orbit node drifts |
-| 筑基 | plain paper tag; foundation courses rise in turn, the spirit pillar pulses, the orbit turns |
-| 金丹 | gold-leaf tag; the sun seal turns, the pill ring and core move, the halo pulses with heat; the name glows warm gold; two embers rise; light passes over the tag |
-| 元婴 | starlit violet tag; the name glows and breathes violet; orbit and lotus seat turn; spirit ripples spread and four motes rise beside the seal; light passes more often; violet aura |
-| 化神 | ink thunderclouds lit with gold: pale ink clouds drift irregularly inside the tag and smoke wreathes its edges; two silver-gold bolts strike on unrelated rhythms with a double flicker and light the clouds; the gold name glows and flares with the strike; lightning arcs crackle round the heavenly-eye seal while its rays wheel; gold aura. One set of CSS variables on `.realm-badge-4` holds the whole storm palette |
-| 炼虚 | a starry void edged in moonlight, grander than 化神: aurora clouds in violet, cyan, rose and bright indigo drift through deep indigo space while cosmic dust swirls outside the edges; two white-violet rifts tear the void open on unrelated rhythms with a double flicker and light the aurora; every 4.6s the void pulses, a ring leaves the seal, a double shockwave sweeps the tag and the sky lights up; iridescent light runs round the border; the name flows in moonlight, ice and violet and flares with each pulse; two shooting stars, twinkling stars with a four-point glint, specks drawn into the seal and sixteen shimmering starlight spikes complete it |
+系统启用减少动态效果（`prefers-reduced-motion: reduce`）后，保留完整静态印记和各境界的底色与文字光晕，停止旋转、扫光、涟漪、雷电和粒子动效。新芽与炼气螺旋保持完整，道基和神光保持清晰。
 
-Ranking-row progress bars follow the 水墨江湖 progress colours, and narrow progress labels wrap the percentage as a whole.
-
-## Motion
-
-The decorations pause when a badge leaves the viewport or the document is hidden. One shared IntersectionObserver serves all badges; observers and visibility listeners are removed on unmount. Without IntersectionObserver, visible-page animations remain available. Server-rendered badges start paused until visibility is known. SVG coordinates are rounded so server and browser markup match.
-
-`prefers-reduced-motion: reduce` removes decorative animation completely, keeping the full static insignia visible: the spiral fully drawn, every foundation course and ray at full strength, no passing light, ripples, rising motes, lightning or arcs. 金丹 and 元婴 keep a static glowing name, and 化神 keeps its ink sky, still clouds and glowing gold name, so the ranking of ornament survives without motion. This follows the viewer's own system setting; everyone else sees every realm animated. Foundation courses and rays use per-element CSS delays so their staggered effects survive the animation declarations.
-
-The dependency lock matches the unchanged main-branch package manifest; no dependency upgrade is needed for the badges. Verify a clean `npm ci`, unit/API regressions, type checking and production build. Browser verification covers 320px and 390px layouts in each theme, normal and reduced-motion CSS, staggered delays, and offscreen animation pauses using fictional data.
+验证时用虚构球友检查 320 和 390 像素宽度下的徽章、进度及阶段范围，覆盖正常动效、减少动态效果和移出可视区。运行 `npm ci` 和 `npm run verify` 核对单元测试、接口测试、类型及生产构建。

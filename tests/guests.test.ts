@@ -65,10 +65,13 @@ test('only the registrant, an administrator or the activity organiser can change
  await apply(s,s.accounts[3],'guestLevel',{playerId:'g',level:850},start);
  await apply(s,s.accounts[0],'guestLevel',{playerId:'g',level:1150},start+1);
  assert.equal(guestLevelAt(s.players.find(p=>p.id==='g')!),1150);
- // 萌新 (700, the 炼气 band) is the lowest level a friend can be given.
+ // 旧的炼气档仍是 700，只有新选凡人的来宾从 550 起步。
  await apply(s,s.accounts[0],'guestLevel',{playerId:'g',level:700},start+2);assert.equal(guestLevelAt(s.players.find(p=>p.id==='g')!),700);
- await assert.rejects(()=>apply(s,s.accounts[0],'guestLevel',{playerId:'g',level:550},start+3),'only listed levels');
- assert.deepEqual(guestLevels.map(([v,label])=>[v,label]),[[700,'炼气 · 萌新'],[850,'筑基 · 刚入门'],[1000,'金丹 · 一般'],[1150,'元婴 · 较强'],[1300,'化神 · 很强']]);
+ await apply(s,s.accounts[0],'guestLevel',{playerId:'g',level:550},start+3);
+ const guest=s.players.find(p=>p.id==='g')!;
+ assert.equal(guestLevelAt(guest,start+2),700);assert.equal(guestLevelAt(guest),550);
+ await assert.rejects(()=>apply(s,s.accounts[0],'guestLevel',{playerId:'g',level:549},start+4),'only listed levels');
+ assert.deepEqual(guestLevels.map(([v,label])=>[v,label]),[[550,'凡人 · 零基础'],[700,'炼气 · 萌新'],[850,'筑基 · 刚入门'],[1000,'金丹 · 一般'],[1150,'元婴 · 较强'],[1300,'化神 · 很强']]);
  for(const [value,label] of guestLevels)assert.ok(label.startsWith(realmByScore(value)),label+' matches the realm of '+value);
 });
 

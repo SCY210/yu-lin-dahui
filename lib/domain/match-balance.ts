@@ -21,7 +21,7 @@ export const RECENT_PARTNER_COST = 60;
 /** Planned rounds: a court taking three or more players straight from one earlier game costs more than any court wait. */
 export const BLOCK_COST = 120;
 export type BalanceCost = { score?:number; mismatches:number; crush:number; together:number; newbieExposure:number; liveMixedRepeats:number; liveTypeMismatch:number; worstExcess:number; totalExcess:number; variety:number; rematches:number; cohorts:number; partnerPenalty:number; courtWaits:number; blocks:number; recentPartners:number };
-/** 萌新 (docs/MATCH_GROUPING_NEWBIES.md): a player whose strength is below 850, 炼气 members and friends signed up as 萌新. */
+/** 萌新避让按当前排场分判断，低于 850 分的道友和来宾都算萌新（docs/NEWBIE_GROUPING.md）。 */
 export const NEWBIE_BELOW=850;
 /** How much a game puts 萌新 with stronger players: for each 萌新, every other player at 850 or above adds one per 50
  * points above 850, so the stronger they are the more it costs. A women's doubles game costs half: a 萌新 woman may go

@@ -1,10 +1,10 @@
 'use client';
 import {useEffect,useId,useRef,useState,type CSSProperties,type RefObject,type SVGProps} from 'react';
-import {realmPolicy, realms} from '@/lib/domain/realm-rating';
+import {realmPolicy, type RealmName} from '@/lib/domain/realm-rating';
 import './realm-badge.css';
 
 export interface RankInfo {
-  n: string;
+  n: RealmName;
   p: string;
   /** Main pigment, its light wash and deep ink. */
   c: string;
@@ -19,6 +19,7 @@ export interface RankInfo {
 /** Mineral pigments chosen to sit on rice paper, lavender and pink surfaces alike; 化神 is ink and gold,
  * 炼虚 deep void indigo edged in moonlit silver. */
 export const RANKS: RankInfo[] = [
+  {n: '凡人', p: 'FÁN RÉN', c: '#996547', l: '#deb68a', d: '#573928', r: '#714933', t: '新芽破土，初入球场', k: 0},
   {n: '炼气', p: 'LIÀN QÌ', c: '#5b7684', l: '#a9bcc4', d: '#34474f', r: '#34474f', t: '一缕灵气入体', k: 1},
   {n: '筑基', p: 'ZHÙ JĪ', c: '#3c8564', l: '#93ccac', d: '#24563f', r: '#24563f', t: '层层夯实道基', k: 2},
   {n: '金丹', p: 'JĪN DĀN', c: '#b9862c', l: '#f1d28a', d: '#7d5314', r: '#7d5314', t: '灵力凝结成丹', k: 3},
@@ -29,9 +30,8 @@ export const RANKS: RankInfo[] = [
 
 export function getRankByRealm(realm: string): {rank: RankInfo; level: number} {
   const norm = realm.trim().replace(/^练气$/, '炼气');
-  const index = realms.findIndex(r => r.name === norm);
-  const level = index >= 0 ? index : 0;
-  return {rank: RANKS[level] ?? RANKS[0], level};
+  const rank = RANKS.find(r => r.n === norm) ?? RANKS[0];
+  return {rank, level: rank.k};
 }
 
 const PAPER = '#fffaf0';
@@ -52,11 +52,15 @@ function lotus(scale: number) {
 type SealPaint = Pick<SVGProps<SVGElement>, 'fill' | 'stroke' | 'strokeOpacity' | 'strokeWidth' | 'strokeLinejoin'>;
 /** Each realm has its own seal silhouette, echoing the reference medallions. */
 function Seal({level, scale = 1, ...paint}: {level: number; scale?: number} & SealPaint) {
-  if (level === 0) return <polygon points={polygon(8, 76 * scale, 22.5)} {...paint} />;
-  if (level === 1) return <polygon points={polygon(6, 79 * scale, -90)} {...paint} />;
-  if (level === 2) return <polygon points={star(12, 80 * scale, 69 * scale)} {...paint} />;
-  if (level === 3) return <path d={lotus(scale)} {...paint} />;
-  if (level === 4) return <circle cx="100" cy="100" r={f(74 * scale)} {...paint} />;
+  if (level === 0) {
+    const side = f(150 * scale), edge = f((200 - side) / 2);
+    return <rect x={edge} y={edge} width={side} height={side} rx={f(38 * scale)} {...paint} />;
+  }
+  if (level === 1) return <polygon points={polygon(8, 76 * scale, 22.5)} {...paint} />;
+  if (level === 2) return <polygon points={polygon(6, 79 * scale, -90)} {...paint} />;
+  if (level === 3) return <polygon points={star(12, 80 * scale, 69 * scale)} {...paint} />;
+  if (level === 4) return <path d={lotus(scale)} {...paint} />;
+  if (level === 5) return <circle cx="100" cy="100" r={f(74 * scale)} {...paint} />;
   return <path d={voidRing(scale)} fillRule="evenodd" {...paint} />;
 }
 
@@ -72,11 +76,11 @@ function voidRing(scale: number) {
 function Orbit({level, rank}: {level: number; rank: RankInfo}) {
   return (
     <>
-      <circle cx="100" cy="100" r="93" fill="none" stroke={level === 5 ? rank.l : level === 4 ? rank.r : rank.c} strokeOpacity={level >= 4 ? 0.7 : 0.32} strokeWidth="2.5" />
+      <circle cx="100" cy="100" r="93" fill="none" stroke={level === 6 ? rank.l : level === 5 ? rank.r : rank.c} strokeOpacity={level >= 5 ? 0.7 : 0.32} strokeWidth="2.5" />
       <g className="rb-o rb-orbit">
         {Array.from({length: rank.k}, (_, i) => {
           const [cx, cy] = polar(93, -90 + i * 360 / rank.k);
-          return <circle key={i} cx={cx} cy={cy} r="7.5" fill={level >= 4 ? rank.r : rank.c} stroke={level === 5 ? rank.c : PAPER} strokeWidth="3" />;
+          return <circle key={i} cx={cx} cy={cy} r="7.5" fill={level >= 5 ? rank.r : rank.c} stroke={level === 6 ? rank.c : PAPER} strokeWidth="3" />;
         })}
       </g>
     </>
@@ -85,15 +89,27 @@ function Orbit({level, rank}: {level: number; rank: RankInfo}) {
 
 /**
  * Core art, drawn in paper colour on the pigment seal. Every realm moves:
- * 0 · 炼气: 灵气入体螺旋
- * 1 · 筑基: 逐层夯实的道基
- * 2 · 金丹: 缓转丹环 + 呼吸金丹
- * 3 · 元婴: 莲台中的元婴法相
- * 4 · 化神: 万丈神光 + 天眼 + 雷弧
- * 5 · 炼虚: 虚空之眼里一点道种，星辰绕环流转，彗光扫过
+ * 0 · 凡人: 新芽破土
+ * 1 · 炼气: 灵气入体螺旋
+ * 2 · 筑基: 逐层夯实的道基
+ * 3 · 金丹: 缓转丹环 + 呼吸金丹
+ * 4 · 元婴: 莲台中的元婴法相
+ * 5 · 化神: 万丈神光 + 天眼 + 雷弧
+ * 6 · 炼虚: 虚空之眼里一点道种，星辰绕环流转，彗光扫过
  */
 function Core({level, rank}: {level: number; rank: RankInfo}) {
   if (level === 0) {
+    return (
+      <g fill={PAPER}>
+        <path d="M56 146 Q100 118 144 146Z" />
+        <g className="rb-breathe">
+          <path d="M101 134 Q96 107 116 83" fill="none" stroke={PAPER} strokeWidth="9" strokeLinecap="round" />
+          <path d="M104 101 Q99 64 145 56 Q143 98 104 101Z M99 116 Q62 118 55 80 Q94 80 99 116Z" />
+        </g>
+      </g>
+    );
+  }
+  if (level === 1) {
     const spiral = 'M100 100 A5 5 0 0 1 110 100 A10 10 0 0 1 90 100 A15 15 0 0 1 120 100 A20 20 0 0 1 80 100 A25 25 0 0 1 130 100 A30 30 0 0 1 70 100';
     return (
       <>
@@ -104,7 +120,7 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
     );
   }
 
-  if (level === 1) {
+  if (level === 2) {
     const bars = [{w: 72, y: 119}, {w: 56, y: 102}, {w: 40, y: 85}];
     return (
       <>
@@ -116,7 +132,7 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
     );
   }
 
-  if (level === 2) {
+  if (level === 3) {
     return (
       <>
         <circle cx="100" cy="100" r="42" fill="none" stroke={PAPER} strokeOpacity="0.85" strokeWidth="4.5" strokeDasharray="11 7" className="rb-o rb-spinr" />
@@ -129,7 +145,7 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
     );
   }
 
-  if (level === 3) {
+  if (level === 4) {
     return (
       <>
         <circle cx="100" cy="100" r="47" fill="none" stroke={PAPER} strokeOpacity="0.55" strokeWidth="3.5" strokeDasharray="4 8" strokeLinecap="round" className="rb-o rb-spinr" />
@@ -142,7 +158,7 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
     );
   }
 
-  if (level === 5) {
+  if (level === 6) {
     return (
       <>
         <g className="rb-o rb-void-spikes">
@@ -217,17 +233,17 @@ export function RealmInsigniaSvg({level, rank}: {level: number; rank: RankInfo})
           <stop offset="0.5" stopColor={rank.c} />
           <stop offset="1" stopColor={rank.d} />
         </linearGradient>
-        {level >= 2 && (
+        {level >= 3 && (
           <radialGradient id={glow}>
-            <stop offset="0.6" stopColor={level >= 4 ? rank.r : rank.c} stopOpacity="0.55" />
-            <stop offset="1" stopColor={level >= 4 ? rank.r : rank.c} stopOpacity="0" />
+            <stop offset="0.6" stopColor={level >= 5 ? rank.r : rank.c} stopOpacity="0.55" />
+            <stop offset="1" stopColor={level >= 5 ? rank.r : rank.c} stopOpacity="0" />
           </radialGradient>
         )}
       </defs>
-      {level >= 2 && <circle cx="100" cy="100" r="100" fill={`url(#${glow})`} className="rb-glow" />}
-      <Orbit level={level} rank={rank} />
-      <g className={level === 2 ? 'rb-o rb-sun' : level === 3 ? 'rb-o rb-lotus' : undefined}>
-        <Seal level={level} fill={`url(#${gradient})`} stroke={rank.r} strokeWidth={level >= 4 ? 5 : 4} strokeLinejoin="round" />
+      {level >= 3 && <circle cx="100" cy="100" r="100" fill={`url(#${glow})`} className="rb-glow" />}
+      {level > 0 && <Orbit level={level} rank={rank} />}
+      <g className={level === 3 ? 'rb-o rb-sun' : level === 4 ? 'rb-o rb-lotus' : undefined}>
+        <Seal level={level} fill={`url(#${gradient})`} stroke={rank.r} strokeWidth={level >= 5 ? 5 : 4} strokeLinejoin="round" />
         <Seal level={level} fill="none" scale={0.86} stroke={PAPER} strokeOpacity="0.45" strokeWidth="2.5" strokeLinejoin="round" />
       </g>
       <Core level={level} rank={rank} />
@@ -275,7 +291,7 @@ function useOnScreenMotion(ref: RefObject<Element | null>) {
   return moving;
 }
 
-const moteCount = [0, 0, 2, 4, 0, 4];
+const moteCount = [0, 0, 0, 2, 4, 0, 4];
 const dots = (count: number) => Array.from({length: count}, (_, i) => <i key={i} />);
 
 /** 化神's storm: drifting clouds inside the tag, two lightning bolts and the light they cast. */
@@ -386,11 +402,11 @@ export default function RealmBadge({realm, stage, className = ''}: {realm: strin
       className={`realm-badge realm-badge-${level}${className ? ' ' + className : ''}`}
       style={{'--rb-c': rank.c, '--rb-l': rank.l, '--rb-d': rank.d, '--rb-r': rank.r} as CSSProperties}
     >
-      {(level === 2 || level === 3) && <span className="rb-sheen" aria-hidden="true" />}
-      {level === 4 && <Storm />}
-      {level === 5 && <VoidSky />}
+      {(level === 3 || level === 4) && <span className="rb-sheen" aria-hidden="true" />}
+      {level === 5 && <Storm />}
+      {level === 6 && <VoidSky />}
       <span className="rb-insignia-wrap" aria-hidden="true">
-        {level === 3 && <span className="rb-ripple" />}
+        {level === 4 && <span className="rb-ripple" />}
         <RealmInsigniaSvg level={level} rank={rank} />
         {moteCount[level] > 0 && <span className="rb-motes">{dots(moteCount[level])}</span>}
       </span>

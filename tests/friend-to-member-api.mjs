@@ -59,5 +59,9 @@ try{
  const invalid=await post({action:'createAccount',name:'Fictional newcomer',username:'newcomer0',password,requestId:crypto.randomUUID(),level:999});assert.equal(invalid.status,400,'only the listed levels');
  const newcomer=await post({action:'createAccount',name:'Fictional newcomer',username:'newcomer1',password,requestId:crypto.randomUUID(),level:700});assert.equal(newcomer.status,200,await newcomer.clone().text());
  const created=(await api.load()).players.find(p=>p.name==='Fictional newcomer');assert.equal(created.startScore,700);assert.equal(created.rating,700);
+ const novice=await post({action:'createAccount',name:'初次拿拍',username:'newcomer2',password,requestId:crypto.randomUUID(),level:550});
+ assert.equal(novice.status,200,await novice.clone().text());
+ const mortal=(await api.load()).players.find(p=>p.name==='初次拿拍');
+ assert.deepEqual([mortal.startScore,mortal.rating,mortal.ratedGames],[550,550,0]);
  console.log('PASS friend to member API: administrator only, one member from every record of the friend, rated history, audit, login, retry, second claim refused and the starting level of a new member');
 }finally{database.close?.()}
