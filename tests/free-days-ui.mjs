@@ -9,7 +9,7 @@ import renderer from 'react-test-renderer';
 
 mkdirSync('.test-output',{recursive:true});const out=resolve('.test-output/free-days-ui.mjs');
 const shell=`import {createElement as h} from 'react';const box=({children})=>h('section',null,children);`;
-await build({stdin:{contents:`export {default as Entry} from './app/free-days-entry';export {default as Page} from './app/free-days-page';export {default as Alert} from './app/free-days-alert';export {freeNow,addDays,lastDay,hoursOf,freeDays,weekdayOf} from './lib/domain/free-days';`,loader:'ts',resolveDir:process.cwd()},outfile:out,bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*','lucide-react'],loader:{'.css':'empty'},plugins:[{name:'stubs',setup(b){
+await build({stdin:{contents:`export {default as Entry} from './app/free-days-entry';export {default as Page} from './app/free-days-page';export {default as Alert} from './app/free-days-alert';export {freeNow,addDays,lastDay,hoursOf,freeDays,freeMonths,weekdayOf} from './lib/domain/free-days';`,loader:'ts',resolveDir:process.cwd()},outfile:out,bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*','lucide-react'],loader:{'.css':'empty'},plugins:[{name:'stubs',setup(b){
  b.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'free-ui'}));b.onResolve({filter:/^(\.\/automatic-modal|sonner)$/},a=>({path:a.path,namespace:'free-ui'}));
  b.onLoad({filter:/.*/,namespace:'free-ui'},a=>({loader:'js',contents:a.path==='sonner'?'const say=kind=>text=>globalThis.__freeToasts.push([kind,text]);export const toast={success:say("ok"),error:say("error")};':a.path==='dialog'?shell+`export const Dialog=({open,children})=>open?h('div',{role:'dialog'},children):null;export const DialogContent=box,DialogHeader=box,DialogTitle=box,DialogDescription=box;`:'export const useOtherInteractiveDialog=()=>globalThis.__freeOther??false;'}));
 }}]});
@@ -32,7 +32,7 @@ const page=(extra={})=>({all:false,manager:false,members,events:[],onBack:noop,o
 try{
  // 新道友：入口请他填；选几点、点日子、存
  views.new={accountId:'new',playerId:'p-new'};const opened=[];await mount(Entry,'new',{members:ids,onOpen:all=>opened.push(all)});assert.ok(shown().includes('哪天有空？'));await press('意向时间表');assert.deepEqual(opened,[false]);
- await mount(Page,'new',page());assert.ok(shown().includes('只有宗主和副宗主看得到你填的'));assert.ok(shown().includes('19–22 点')&&find('都没空'));
+ await mount(Page,'new',page());assert.ok(shown().includes('只有宗主和副宗主看得到你填的'));assert.ok(shown().includes('19–22 点')&&find('都没空'));const months=d.freeMonths(today).map(m=>m.month+'月'),heads=()=>ui.root.findAllByType('h3').map(text);assert.deepEqual(heads(),months,'日历写明是几月');
  const target=d.addDays(today,3);await press('每个周'+week[d.weekdayOf(target)]);const same=d.freeDays(today).filter(x=>d.weekdayOf(x)===d.weekdayOf(target));assert.ok(shown().includes(same.length+' 天有空，还没存'));
  await press('整个晚上');await press('整个晚上');await press('15 点到');await press('16 点到');await press(dayName(target));assert.ok(shown().includes('15–17'));await press('存好');
  assert.equal(posts.length,1);assert.equal(posts[0].type,'save');assert.equal(posts[0].days[target],d.hoursOf(15,17));assert.equal(posts[0].days[same.find(x=>x!==target)],d.hoursOf(19,22));assert.deepEqual(toasts.pop(),['ok','存好了，填到 '+md(until)]);assert.ok(find('已存好').props.disabled);
@@ -46,8 +46,16 @@ try{
  const row=(id,hours)=>({playerId:'p-'+id,days:{[target]:hours},until,at:0});views.boss={accountId:'boss',playerId:'p-boss',rows:[row('a',d.hoursOf(17,21)),row('b',d.hoursOf(17,21)),row('c',d.hoursOf(18,22)),row('d',d.hoursOf(18,21)),row('new',d.hoursOf(10,12))]};
  await mount(Entry,'boss',{members:ids,onOpen:all=>opened.push(all)});assert.ok(shown().includes(`${dayName(target)} 18–21 点人最多，4 人`));await press('意向时间表');assert.equal(opened.at(-1),true);
  const created=[];await mount(Page,'boss',page({all:true,manager:true,events:[{id:'e',day:target,time:'18:00–20:00',joined:false}],onCreate:(...a)=>created.push(a)}));
- assert.ok(shown().includes('男 2 · 女 2 · 已有活动')&&shown().includes('N-boss'));await press(dayName(target)+' 18–21');assert.ok(shown().includes('已有活动，18:00–20:00')&&shown().includes('N-new 10–12'));await press('再开一场');assert.deepEqual(created,[[target,18,21]]);
- posts=[];await press('提醒他们填');assert.deepEqual(posts,[{type:'nudge'}]);assert.ok(find('今天提醒过了').props.disabled);
+ assert.ok(shown().includes('5 人填了，1 人没填')&&shown().includes('男 2 · 女 2 · 已有活动')&&shown().includes('N-boss'));
+ // 每天直接写是谁，时间对不上的写出自己的钟点
+ const line=ui.root.findAll(n=>n.type==='ul'&&n.props.className==='fd-days').flatMap(n=>n.findAllByType('li')).map(text);assert.equal(line.length,1);for(const part of [md(target),'18–21 点4 人','人最多','已有活动','N-aN-bN-cN-dN-new10–12'])assert.ok(line[0].includes(part),part+' 不在 '+line[0]);
+ // 按人看：各自哪天几点有空
+ await press('谁哪天有空');const people=ui.root.find(n=>n.type==='ul'&&n.props.className==='fd-people').findAllByType('li').map(text);assert.equal(people.length,5);assert.ok(people.includes(`N-a${md(target)} 17–21 点`)&&people.includes(`N-new${md(target)} 10–12 点`));await press('哪天有谁');
+ await press(dayName(target)+' 18–21');assert.ok(shown().includes('已有活动，18:00–20:00'));const bars=ui.root.find(n=>n.props.className==='fd-line').findAllByType('li').map(text);assert.deepEqual(bars,['N-a17–21','N-b17–21','N-c18–22','N-d18–21','N-new10–12']);await press('再开一场');assert.deepEqual(created,[[target,18,21]]);
+ // 填的人少：两个人时间没对上就直说，只有一个人的写出他全部的钟点
+ const lone=d.addDays(today,4);views.pair={accountId:'pair',playerId:'p-boss',rows:[{playerId:'p-a',days:{[target]:d.hoursOf(19,22),[lone]:d.hoursOf(10,12)|d.hoursOf(20,21)},until,at:0},{playerId:'p-b',days:{[target]:d.hoursOf(10,12)},until,at:0}]};
+ await mount(Page,'pair',page({all:true,manager:true}));const sparse=ui.root.findAll(n=>n.type==='ul'&&n.props.className==='fd-days').flatMap(n=>n.findAllByType('li')).map(text);assert.ok(sparse[0].includes('2 人，时间对不上N-a19–22N-b10–12'),sparse[0]);assert.ok(sparse[1].includes('10–12、20–21 点1 人N-a'),sparse[1]);await press('时间对不上');assert.ok(!find('用这个时间创建活动'));
+ await mount(Page,'boss',page({all:true,manager:true}));posts=[];await press('提醒他们填');assert.deepEqual(posts,[{type:'nudge'}]);assert.ok(find('今天提醒过了').props.disabled);
  // 提醒弹窗：没填的人弹一次，别的弹窗在时等着，关掉不再弹；填过的不弹
  const nudge={at:now-1000,by:'p-boss'},filled=[];views.late={accountId:'late',playerId:'p-late',nudge};globalThis.__freeOther='manual';await mount(Alert,'late',{blocked:false,onFill:()=>filled.push(1)});assert.equal(ui.toJSON(),null);
  globalThis.__freeOther=false;await act(async()=>ui.update(React.createElement(Alert,{accountId:'late',now,blocked:true,onFill:noop})));assert.equal(ui.toJSON(),null);await act(async()=>ui.update(React.createElement(Alert,{accountId:'late',now,blocked:false,onFill:()=>filled.push(1)})));assert.ok(shown().includes('道友近来可有闲暇？'));

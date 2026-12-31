@@ -32,10 +32,19 @@ export const weekdayOf=(day:string)=>(new Date(utc(day)).getUTCDay()+6)%7;
 export const weekdayNames=['一','二','三','四','五','六','日'] as const;
 export const lastDay=(today:string)=>addDays(today,freeSpan-1);
 export const freeDays=(today:string)=>Array.from({length:freeSpan},(_,i)=>addDays(today,i));
-/** 日历的几行：周一到周日，不在这 30 天里的日子是 null */
-export function freeWeeks(today:string):(string|null)[][]{
- const start=addDays(today,-weekdayOf(today)),end=lastDay(today),weeks:(string|null)[][]=[];
- for(let monday=start;monday<=end;monday=addDays(monday,7))weeks.push(weekdayNames.map((_,i)=>{const day=addDays(monday,i);return day<today||day>end?null:day}));
+/** 日历按月份分段：每段从周一那一列排起，第一天前面空几格就有几个 null */
+export function freeMonths(today:string):{month:number;days:(string|null)[]}[]{
+ const months:{month:number;days:(string|null)[]}[]=[];
+ for(const day of freeDays(today)){
+  if(!months.length||day.endsWith('-01'))months.push({month:Number(day.slice(5,7)),days:Array<null>(weekdayOf(day)).fill(null)});
+  months[months.length-1].days.push(day);
+ }
+ return months;
+}
+/** 这 30 天按周分开，第一周从今天开始 */
+export function freeWeeks(today:string):string[][]{
+ const weeks:string[][]=[];
+ for(const day of freeDays(today)){if(!weeks.length||weekdayOf(day)===0)weeks.push([]);weeks[weeks.length-1].push(day)}
  return weeks;
 }
 
@@ -85,10 +94,23 @@ export function usualHours(days:FreeDraft):FreeHours|undefined{
  const seen=new Map<FreeHours,number>();for(const value of Object.values(days))if(value)seen.set(value,(seen.get(value)??0)+1);
  return [...seen].sort((a,b)=>b[1]-a[1])[0]?.[0];
 }
+/** 一个人哪天几点有空，合成几句：每周固定的写星期几，其他的写日期 */
+export type FreeHabit={hours:FreeHours;weekdays:number[];days:string[]};
+export function freeHabits(row:FreeRow,today:string):FreeHabit[]{
+ const all=freeDays(today).filter(day=>day<=row.until),groups=new Map<string,FreeHabit>();
+ const into=(kind:string,hours:FreeHours)=>{const key=kind+hours;let g=groups.get(key);if(!g)groups.set(key,g={hours,weekdays:[],days:[]});return g};
+ weekdayNames.forEach((_,weekday)=>{
+  const list=all.filter(day=>weekdayOf(day)===weekday),hours=row.days[list[0]]??0;
+  if(hours&&list.length>=3&&list.every(day=>row.days[day]===hours))into('每周',hours).weekdays.push(weekday);
+  else for(const day of list){const value=row.days[day];if(value)into('日期',value).days.push(day)}
+ });
+ for(const g of groups.values())g.days.sort();
+ return [...groups.values()].sort((a,b)=>Number(!a.weekdays.length)-Number(!b.weekdays.length)||(a.weekdays[0]??0)-(b.weekdays[0]??0)||((a.days[0]??'')<(b.days[0]??'')?-1:1));
+}
 
 export type FreeWindow={from:number;to:number;/** 整段都有空的人 */players:string[]};
-export type FreeDay={day:string;/** 这天有空的人和各自的钟点 */people:{id:string;hours:FreeHours}[];/** 从 freeFrom 起每小时几个人 */counts:number[];/** 人最多的一段，至少连着 freeLeast 小时 */best?:FreeWindow};
-export type FreeSummary={days:FreeDay[];/** 人最多的几天，至少够一局 */top:FreeDay[];filled:string[];missing:string[]};
+export type FreeDay={day:string;/** 这天有空的人和各自的钟点 */people:{id:string;hours:FreeHours}[];/** 人最多的一段，至少连着 freeLeast 小时 */best?:FreeWindow};
+export type FreeSummary={days:FreeDay[];/** 人最多的几天：够一局的；都不够时，至少两个人的 */top:FreeDay[];filled:string[];missing:string[]};
 /** 先比人数，再比长短，最后取早的 */
 function bestWindow(people:FreeDay['people']):FreeWindow|undefined{
  let best:FreeWindow|undefined;
@@ -105,8 +127,8 @@ export function freeSummary(rows:readonly FreeRow[],members:readonly string[],to
  const left=hour<freeFrom?allHours:hour>=freeTo-1?0:hoursOf(hour+1,freeTo);
  const days=freeDays(today).map((day):FreeDay=>{
   const people=live.map(row=>({id:row.playerId,hours:day<=row.until?(row.days[day]??0)&(day===today?left:allHours):0})).filter(p=>p.hours);
-  return {day,people,counts:Array.from({length:freeTo-freeFrom},(_,i)=>people.filter(p=>p.hours&1<<i).length),best:bestWindow(people)};
+  return {day,people,best:bestWindow(people)};
  });
- const size=(d:FreeDay)=>d.best?.players.length??0,filled=live.map(row=>row.playerId),done=new Set(filled);
- return {days,top:days.filter(d=>size(d)>=freeGame).sort((a,b)=>size(b)-size(a)||a.day.localeCompare(b.day)).slice(0,top),filled,missing:members.filter(id=>!done.has(id))};
+ const size=(d:FreeDay)=>d.best?.players.length??0,filled=live.map(row=>row.playerId),done=new Set(filled),enough=days.some(d=>size(d)>=freeGame)?freeGame:2;
+ return {days,top:days.filter(d=>size(d)>=enough).sort((a,b)=>size(b)-size(a)||a.day.localeCompare(b.day)).slice(0,top),filled,missing:members.filter(id=>!done.has(id))};
 }

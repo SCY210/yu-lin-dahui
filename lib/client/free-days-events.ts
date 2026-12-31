@@ -4,9 +4,9 @@ import type {Event,Player,Registration} from '../domain/types';
 import {madridDateTime,madridEpoch} from '../time-planning';
 
 /** 总结里算的人：已启用、不是来宾的道友 */
-export function freeMembers(players:readonly (Pick<Player,'id'|'name'|'enabled'|'guestEventId'|'profile'>&{guest?:boolean})[]){
- const gender=new Map(players.map(p=>[p.id,p.profile?.gender]));
- return feeMembers([...players]).map(([id,name])=>({id,name,gender:gender.get(id)}));
+export function freeMembers(players:readonly (Pick<Player,'id'|'name'|'enabled'|'guestEventId'|'profile'|'avatarId'>&{guest?:boolean})[]){
+ const known=new Map(players.map(p=>[p.id,p]));
+ return feeMembers([...players]).map(([id,name])=>({id,name,gender:known.get(id)?.profile?.gender,avatarId:known.get(id)?.avatarId}));
 }
 /** 日历上的活动标记：那天的日期、时间，和本人接龙了没有 */
 export function freeEventMarks(events:readonly Pick<Event,'id'|'start'|'end'|'status'|'deletedAt'>[],registrations:readonly Pick<Registration,'eventId'|'playerId'|'status'>[],playerId:string){
