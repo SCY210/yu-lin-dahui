@@ -4,8 +4,8 @@ import {fitParts,partsFit,rowParts,type CourtRow} from './court-parts-model';
 import {dt,epoch,choice,halfTimed,number,text,money,type Form} from './form-fields';
 import {gamePointsOptions} from '../lib/domain/game-points';
 /** members: [playerId, name] of members with an account, who can book courts and buy balls. */
-export function newEventForm(now:number,tournament=false,canRank=false,members:string[][]=[]):Form{
- const start=ceilHalfHour(now+86400000),end=start+3*3600000,practice={key:'matchFormat',value:'practice'};
+export function newEventForm(now:number,tournament=false,canRank=false,members:string[][]=[],/** 从意向时间表来：先填好的时间 */at?:{start:number;end:number}):Form{
+ const start=at?.start??ceilHalfHour(now+86400000),end=at?.end??start+3*3600000,practice={key:'matchFormat',value:'practice'};
  return {title:tournament?'创建比赛':'创建活动',action:'event',values:{tournament,ranking:canRank?'ranked':'ordinary',matchFormat:'doubles',gamePoints:'21',...(tournament?{category:'mens-doubles'}:{}),venue:'',address:'',start:dt(start),end:dt(end),capacity:16,cancelDeadline:dt(start-86400000),note:'',status:'open',courts:[{name:'1号场',start:dt(start),end:dt(end),advancedBy:'',...(tournament?{}:{presign:[]})}],courtPrice:6.9,practiceShuttleCents:200,practiceBallCount:0,practiceBallBy:''},
  // A competition picks its category; singles or doubles follows from it (lib/domain/tournament.ts).
  fields:[tournament?choice('category','比赛项目',[['singles','单打 · 不限性别'],['mens-singles','男单'],['mens-doubles','男双 · 固定搭档'],['mixed-doubles','混双 · 一男一女固定搭档']]):choice('matchFormat','活动类型',[['doubles','双打 · 每方2人'],['singles','单打 · 每方1人'],['practice','练球 · 专项练习']]),

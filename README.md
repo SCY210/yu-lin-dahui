@@ -107,6 +107,7 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js de
 ## 功能文档
 
 - [活动流程](docs/ACTIVITY_UI.md)
+- [意向时间表](docs/FREE_DAYS.md)
 - [社交功能与玩法](docs/SOCIAL_FEATURES.md)
 - [球友页面](docs/PLAYER_PAGES.md)和[档案与装备](docs/PLAYER_PROFILES.md)
 - [排名](docs/RANKING.md)、[单打排名](docs/SINGLES_RANKING.md)、[修为与境界](docs/REALM_PROGRESSION.md)和[领奖台](docs/RANKING_PODIUM.md)
