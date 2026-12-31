@@ -29,7 +29,7 @@ html.coast-theme {
   --scene-nav:#102d4d; --scene-nav-ink:#fff4e4; --scene-selected:#ffbc74;
   --scene-shadow:2px 3px 0 #183a51; --scene-radius:10px; --scene-button:6px;
   --scene-paper:#fff4e4; --scene-text:#102e51; --scene-caption:#40536a;
-  --scene-strong:#b83115; --scene-tint:#ffdfba; --scene-line:#d8b696; --scene-field:#566a7e;
+  --scene-strong:#a42d12; --scene-tint:#ffdfba; --scene-line:#d8b696; --scene-field:#566a7e;
   --scene-shade:#ffc99891; --scene-title:#0a2749;
 }
 
@@ -113,8 +113,39 @@ html:is(.starflight-theme,.citrus-theme,.coast-theme) {
   .leaderboard-row.is-me,.me-label,.points-mode-option.is-selected,.auth-modes button.active{background:var(--scene-tint);color:var(--scene-text)}
   .score-team.is-my-team,.simple-score-pair label.is-my-team input{border-color:var(--scene-strong);box-shadow:0 0 0 1px var(--scene-strong)}
   .score-team-label,.score-team-vs,.simple-score-pair::after{color:var(--scene-caption)}
+  .club-header .visual-theme-picker .visual-theme-picker{color:inherit}
+  .club-header .visual-theme-picker.is-compact:first-child{color:var(--scene-accent)}
+  .club-header .visual-theme-picker.eye-care-toggle.is-on{color:#87440f}
+  .me-stats .card>span,.me-stats .card :is(small,.realm-progress,.realm-progress-label>span,.realm-progress>small){color:var(--scene-muted)}
+  .me-stats .card .realm-progress-label b{color:var(--scene-mark)}
+  .me-stats .realm-progress-track{background:color-mix(in srgb,var(--scene-ink) 18%,var(--scene-card))}
+  .me-stats .realm-progress-track>span{background:var(--scene-mark)}
+  .fbp-entry,.pd-item,.ev-court-card{color:var(--scene-text);border-color:var(--scene-line);border-radius:var(--scene-radius)}
+  .fbp-entry-text small,.ev-court-card header :is(p,a),.ev-court-controls>span,.eyebrow{color:var(--scene-caption)}
+  .pd-item .pd-sub,.pl-directory-heading p,.pd-views button[aria-pressed=true]{color:var(--scene-text)}
+  .event-card .points-match-badge.points-match-badge{color:#372205}
+  .bond-stage:not(.bond-tier-10){color:color-mix(in srgb,var(--bond) 60%,#171427)}
+  .booking-claims-head>span.is-pending,.booking-claims-line>li.is-pending b,.booking-claim-state.is-pending{color:#754816}
+  .event-info h3{text-wrap:balance}
+  .event-card .event-status-badge[data-status=open]{color:#145c35}
+  .event-card .event-info>p{color:var(--scene-muted)}
+  .home-todo small,.home-quiet p,.shell>.hint{text-wrap:pretty}
+  .rp-root{
+    background:radial-gradient(ellipse at 50% 0%,#ffe8ab4d,transparent 55%),var(--scene-card);
+    border-color:var(--scene-edge);box-shadow:var(--scene-shadow);border-radius:var(--scene-radius);
+  }
+  .rp-root :is(.rp-name,.rp-score,.rp-name button,.rp-profile){color:var(--scene-ink)}
+  .rp-root :is(.rp-score span,.rp-record,.rp-record span){color:var(--scene-muted)}
+  .rp-metal-1 :is(.rp-number,.rp-place){color:#724c0c}
+  .rp-metal-2 :is(.rp-number,.rp-place){color:#394e6d}
+  .rp-metal-3 :is(.rp-number,.rp-place){color:#714229}
+  .rp-root .rp-empty .rp-pedestal{background:var(--scene-paper)}
+  .rv-period-switch button:focus-visible,.pd-search:focus-within{outline-color:var(--ring)}
   .event-tabs,.social-tabs{background:var(--scene-paper)!important;border-color:var(--scene-line)}
-  :is(.event-tabs,.social-tabs) button[data-state=active]{color:var(--scene-strong);border-color:var(--scene-strong)}
+  /* 文字和底色同时切换，避免切到深色标签时出现短暂的浅字浅底。 */
+  :is(.event-tabs,.social-tabs) button[data-state]{color:var(--scene-caption);opacity:1;transition-property:box-shadow,transform}
+  :is(.event-tabs,.social-tabs) button[data-state=active]{color:white;background:var(--scene-strong);font-weight:700;box-shadow:none}
+  .event-tabs button[data-state=active]::after,.social-tabs button[data-state=active]::after{background:var(--scene-strong)}
   .bottom-nav{
     bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 32px),610px);gap:4px;padding:6px;
     background:var(--scene-nav);color:var(--scene-nav-ink);border:1px solid var(--scene-edge);border-radius:var(--scene-radius);box-shadow:var(--scene-shadow),0 6px 22px #1119361a;
@@ -158,7 +189,7 @@ html.starflight-theme {
     color:var(--scene-on);background:var(--scene-accent);border-color:transparent;
   }
   .home-live-mine{color:var(--scene-text);background:#f1f7ff}
-  .home-todo,.me-stats .card span,.rv-my-ranking-label,.rv-my-ranking-stats,.me-profile .ghost{color:var(--scene-ink)}
+  .home-todo,.rv-my-ranking-label,.rv-my-ranking-stats,.me-profile .ghost{color:var(--scene-ink)}
   .me-profile .ghost:hover{color:var(--scene-text)}
   .home-todo{border-color:var(--scene-edge)}
   .home-todo>svg{color:var(--scene-mark);background:#1b3d60}
@@ -172,7 +203,7 @@ html.starflight-theme {
   /* 细节页含若干独立组件和硬编码浅底，保留其成对的文字颜色。 */
   body:not(:has(.club-header,.shell>.event-group,.rv-heading,.me-profile,.app-loading,.welcome)){
     background:linear-gradient(#dbe7fd,#f0f5ff 440px);color:var(--scene-text);
-    .shell>.heading :is(.ghost,.muted,.hint,.eyebrow),.shell>.event-heading :is(.ghost,.muted,.hint,.eyebrow),
+    .shell :is(.heading,.event-heading,.section-title) :is(.ghost,.muted,.hint,.eyebrow),
     .shell>.ghost,.shell>.hint,.shell>.muted,.legal-footer,.legal-footer a{color:var(--scene-caption)}
     .shell>.heading button:focus-visible{outline-color:var(--ring)}
   }
