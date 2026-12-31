@@ -3,7 +3,7 @@ import {useEffect,useState,type ReactNode} from 'react';
 import Image from 'next/image';
 import {ChevronRight,UsersRound} from 'lucide-react';
 import {courtGreeting,courtScenes,type CourtScene} from '../lib/court-scenes';
-import './court-themes.css';
+// 样式由站点按访问范围加载，避免将未启用的主题随页面下发。
 
 type Props = {
   scene:CourtScene;
