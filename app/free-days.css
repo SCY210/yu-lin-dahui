@@ -26,7 +26,8 @@ span.fd-week{display:grid;place-items:center;min-height:30px;border-color:transp
 .fd-day{position:relative;display:grid;align-content:center;justify-items:center;gap:2px;min-height:56px;padding:4px 0;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);line-height:1.15}
 .fd-day.is-off{border-color:transparent;background:none}
 .fd-day>b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
-.fd-day>small{font-size:12px;line-height:1.1;color:inherit;font-variant-numeric:tabular-nums}
+/* 多写一层：有的主题给 small 统一定了颜色，深色格子里会看不清 */
+.fd-calendar .fd-day>small{font-size:12px;line-height:1.1;color:inherit;font-variant-numeric:tabular-nums}
 .fd-day[aria-pressed=true]{border-color:var(--primary);background:var(--primary);color:var(--primary-foreground)}
 .fd-event{position:absolute;top:-1px;right:-1px;width:0;height:0;border:7px solid transparent;border-top-color:#2f7d5b;border-right-color:#2f7d5b}
 .fd-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:9px 0 0;font-size:13px;color:var(--muted-foreground)}

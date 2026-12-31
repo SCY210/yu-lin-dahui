@@ -38,7 +38,7 @@ export function FreeDaysSummary({rows,members,today,hour,events,busy,nudged,onCr
  const sum=useMemo(()=>freeSummary(rows,members.map(m=>m.id),today,hour),[rows,members,today,hour]),[openDay,setOpenDay]=useState<string|null>(null);
  const size=(d:{best?:{players:string[]}})=>d.best?.players.length??0,most=Math.max(freeGame,...sum.days.map(size)),member=(id:string)=>members.find(m=>m.id===id);
  // 颜色分档，跳过中间那段深浅字都看不清的颜色
- const shade=(n:number)=>{const x=n/most;return n<=0?0:x<.25?9:x<.45?20:x<.65?34:x<.82?50:x<.95?78:94};
+ const shade=(n:number)=>{const x=n/most;return n<=0?0:x<.25?9:x<.45?20:x<.65?34:x<.82?50:x<.95?88:100};
  const eventOn=(day:string)=>events.find(e=>e.day===day),open=openDay?sum.days.find(d=>d.day===openDay):undefined,taken=openDay?eventOn(openDay):undefined;
  const sexes=(ids:string[])=>`男 ${ids.filter(id=>member(id)?.gender==='male').length} · 女 ${ids.filter(id=>member(id)?.gender==='female').length}`;
  const some=open?open.people.filter(p=>!open.best?.players.includes(p.id)):[],peak=open?Math.max(1,...open.counts):1;
