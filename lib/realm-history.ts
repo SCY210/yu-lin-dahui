@@ -35,7 +35,8 @@ export function realmHistoryView(s:State,a:Account,playerId:string,history:Retur
    gameIndex:game.gameIndex,won:game.won,k:game.k,expected:game.expected,team:game.team,opponent:game.opponent};
  }).reverse();
  const fixed=guestIds(s).has(playerId),score=history.settled.scores.get(playerId)??realmPolicy.start,liveScore=history.live.scores.get(playerId)??score;
- return maskClubContent({accountId:a.id,playerId,at:history.at,initial:fixed?score:realmPolicy.start,score,liveScore,pendingChange:liveScore-score,fixed,
+ const initial=fixed?score:s.players.find(p=>p.id===playerId)?.startScore??realmPolicy.start;
+ return maskClubContent({accountId:a.id,playerId,at:history.at,initial,score,liveScore,pendingChange:liveScore-score,fixed,
   settled:entries(history.settled.byPlayer.get(playerId)??[]),live:entries(history.live.byPlayer.get(playerId)??[])},s.settings.blockedWords??[]);
 }
 export type RealmHistoryView=ReturnType<typeof realmHistoryView>;

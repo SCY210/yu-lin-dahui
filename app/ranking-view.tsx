@@ -5,6 +5,7 @@ import {Avatar} from './avatar';
 import {memo,useMemo,useRef,useState,type RefObject} from 'react';
 import {ChevronDown,LocateFixed} from 'lucide-react';
 import RealmBadge,{PlacementBadge} from './realm-badge';
+import {realms} from '../lib/domain/realm-rating';
 import RealmHistoryButton from './realm-history-button';
 import {QuarterPicker,YearPicker} from './month-picker';
 import {rankingQuarter,quarterLabel} from '../lib/ranking-quarter';
@@ -89,7 +90,7 @@ const RankingRows=memo(function RankingRows({rows,players,stats,playerId,...cont
 const RankingRow=memo(function RankingRow({r,player,stat,accountId,mine,count,myRowRef,annual,detailed,opened,setOpened,onProfile}:RowContext&{
  r:BoardRow;player?:Player;stat?:Stat;mine:boolean;count:number;opened:boolean;setOpened:(id:string|null)=>void;
 }){
- const realm=r.realm??stat?.tier??'炼气',score=r.realmScore??stat?.realmScore;
+ const score=r.realmScore??stat?.realmScore,realm=r.realm??stat?.tier??score?.realm??realms[0].name;
  const placing=r.provisional||score?.placement;
  return <div className={'leaderboard-row '+(mine?'is-me ':'')} ref={mine?myRowRef:undefined} id={mine?'rv-my-ranking-row':undefined}
   tabIndex={mine?-1:undefined} role={mine?'group':undefined} aria-label={mine?`我的排名，第 ${r.rank} 名，共 ${count} 位球友`:undefined}>

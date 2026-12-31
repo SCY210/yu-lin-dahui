@@ -16,6 +16,13 @@ function fixture(){
 function match(id:string,eventId='done',end=now-3*hour):Match{return {id,eventId,roundId:'round',courtId:'court',a:['A','B'],b:['C','D'],status:'complete',start:end-60000,end,scoreA:21,scoreB:19,monthly:true,elo:true,locked:false,enteredBy:'A',games:[{a:21,b:19}]}}
 function grant(s:ReturnType<typeof fixture>,id:string,at:number,rating:number){s.audits.push({id,at,actor:'A',action:'grantPoints',reason:'修为调整原因',changes:{playerId:'A',period:'2026-11',points:0,rating,reason:'修为调整原因'}})}
 
+test('凡人开局的修为明细从所选的 550 分起算',()=>{
+ const s=fixture();s.players[0].startScore=550;s.matches=[match('one')];
+ const view=realmHistoryView(s,s.accounts[0],'A',buildRealmHistory(s,now));
+ assert.equal(view.initial,550);assert.equal(view.settled[0].before,view.initial);
+ assert.equal(view.score,view.initial+view.settled[0].delta);
+});
+
 test('修为明细逐笔加总与当前已结算及含待结算修为一致，不改状态',()=>{
  const s=fixture();s.matches=[match('one'),{...match('two','done',now-2.5*hour),games:[{a:21,b:19},{a:19,b:21},{a:21,b:18}]},match('pending','live',now-0.5*hour)];
  grant(s,'before',now-4*hour,100);grant(s,'after',now-2*hour,-20);

@@ -1,7 +1,7 @@
 import './realm-progress.css';
 import {perfectionScore,realmPolicy,realms} from '@/lib/domain/realm-rating';
 const topRealm=realms[realms.length-1].name;
-/** 修为 progress inside the current realm band (100 points per realm). During placement no realm,
+/** 修为 progress inside the current realm band (150 points per realm). During placement no realm,
  * stage or bar is shown, only the 修为 and how many settled rated games remain. */
 type Progress={realm?:string|null;stage?:string|null;progressPercent?:number;nextRealm?:string|null;score?:number;remaining?:number;nextAt?:number|null;pendingGames?:number;pendingChange?:number;placement?:boolean;placementGames?:number;ratedGames?:number;guarded?:boolean;demotionAt?:number|null};
 const signed=(n:number)=>(n>0?'+':'')+n;

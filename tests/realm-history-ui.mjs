@@ -34,8 +34,16 @@ try{
  assert.equal(requests.length,1,'switching the already loaded timeline does not replay or refetch history');
  await act(()=>button('全部境界与阶段').props.onClick());
  const catalog=ui.root.findByProps({'aria-label':'全部修为境界与阶段'});
- assert.equal(catalog.findAllByType('li').length,6);assert.equal(catalog.findAllByType('dt').length,19);
- for(const realm of ['炼气','筑基','金丹','元婴','化神','炼虚'])assert.ok(text(catalog).includes(realm));
+ const badges=catalog.findAllByType('li');
+ assert.equal(badges.length,7);assert.equal(catalog.findAllByType('dt').length,22);
+ assert.deepEqual(badges.map(b=>text(b.findByProps({className:'rb-name'}))),['凡人','炼气','筑基','金丹','元婴','化神','炼虚']);
+ assert.match(text(badges[0]),/凡人699 分及以下初期600 及以下中期601–650后期651–699/);
+ assert.match(text(badges[1]),/炼气700–849 分/);
+ assert.deepEqual(badges.map(b=>b.findAllByProps({className:'rb-o rb-orbit'})[0]?.children.length??0),[0,1,2,3,4,5,6]);
+ assert.ok(badges[0].findByProps({className:'rb-breathe'}));
+ assert.ok(badges[1].findByProps({className:'rb-draw'}));
+ assert.ok(badges[5].findByProps({className:'rb-storm'}));
+ assert.ok(badges[6].findByProps({className:'rb-galaxy'}));
  assert.match(text(catalog),/圆满1600 及以上/);assert.equal(requests.length,1,'stage catalogue needs no extra request');
  await act(()=>button('修为明细').props.onClick());
  replies.push({body:{...data,settled:Array.from({length:25},(_,i)=>({...game,id:'g'+i}))}});

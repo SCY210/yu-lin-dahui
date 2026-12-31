@@ -6,7 +6,7 @@ import {settledMatchFilter} from './event-lifecycle';
 import {scoreRecordedBy} from './score-entry';
 import {ratingAdjustments,type RatingAdjustment} from './point-grants';
 
-/** 修为 (FIDE-style Elo): everyone starts at 1000 and each rated game moves it. */
+/** 修为 (FIDE-style Elo): the default starting score is 1000 and each rated game moves it. */
 export const realmPolicy={start:1000,k:16,provisionalK:32,provisionalGames:20,placementGames:10,demotionBuffer:30,band:150,inactivityMonths:3,doubles:'team'} as const;
 /** team (the club's choice): both partners share the expectation of their team average against the
  * opponents' average, so all four scores enter through the two averages; each partner keeps their own K.
@@ -16,7 +16,8 @@ export type DoublesExpectation='individual'|'team';
 /** Each realm spans `band` (150) points. Promotion happens at the minimum; a held realm is only lost
  * below minimum − demotionBuffer, so a score hovering at a threshold does not flip the realm every week. */
 export const realms=[
- {name:'炼气',minimum:-Infinity,range:'849 分及以下'},
+ {name:'凡人',minimum:-Infinity,range:'699 分及以下'},
+ {name:'炼气',minimum:700,range:'700–849 分'},
  {name:'筑基',minimum:850,range:'850–999 分'},
  {name:'金丹',minimum:1000,range:'1000–1149 分'},
  {name:'元婴',minimum:1150,range:'1150–1299 分'},
@@ -81,7 +82,15 @@ export function isRatedMatch(m:Match,now=Date.now()){
 export type RatedGame={matchId:string;eventId:string;gameIndex:number;playerId:string;side:'a'|'b';won:boolean;before:number;after:number;delta:number;k:number;expected:number;opponent:number;team:number;start:number;end:number;margin:number;settled:boolean;reset:boolean};
 /** Optional, read-only replay trace. Normal rating calculations do not collect a history payload. */
 export type RealmChange={kind:'game'|'adjustment'|'reset';playerId:string;at:number;before:number;after:number;delta:number;game?:RatedGame;adjustmentIndex?:number};
-type Row={score:number;games:number;wins:number;losses:number;held:number;last:number|null};
+type Row={score:number;games:number;wins:number;losses:number;held:number;placed:boolean;last:number|null};
+function settleRow(row:Row){
+ // 首次定级低于炼气门槛时，不能把隐藏的起始境界当成已经取得的炼气。
+ // 其余门槛沿用旧回放方式，避免新增凡人改变原有高境界的保级结果。
+ const placed=row.games>=realmPolicy.placementGames;
+ const canGuard=row.placed||row.score>=realms[1].minimum;
+ row.held=placed&&canGuard?settleRealmIndex(row.held,row.score):rawRealmIndex(row.score);
+ row.placed=placed;
+}
 type Rated={score:number;games:number};
 /** One game, all changes computed from the scores before it. Each player's expectation compares
  * their team's average (or, in individual mode, their own score) with the opponents' average; each
@@ -118,7 +127,7 @@ export function replayRealmScores(s:Pick<State,'players'|'matches'>&Partial<Pick
 }
 
 function replay(s:Pick<State,'players'|'matches'>&Partial<Pick<State,'events'|'accounts'>>,include:(m:Match)=>boolean,settled:(m:Match)=>boolean,doubles:DoublesExpectation,now:number|undefined,adjustments:RatingAdjustment[],onChange?:(change:RealmChange)=>void,split?:Split){
- const fresh=(score:number=realmPolicy.start):Row=>({score,games:0,wins:0,losses:0,held:rawRealmIndex(score),last:null});
+ const fresh=(score:number=realmPolicy.start):Row=>({score,games:0,wins:0,losses:0,held:rawRealmIndex(score),placed:false,last:null});
  const reset=(playerId:string,row:Row)=>{const before=row.score,at=inactivityDeadline(row.last!);Object.assign(row,fresh());onChange?.({kind:'reset',playerId,at,before,after:row.score,delta:row.score-before})};
  // Friends brought by members keep their fixed level: members are rated against it, the friend never changes.
  const guests=guestRatings(s);
@@ -132,7 +141,7 @@ function replay(s:Pick<State,'players'|'matches'>&Partial<Pick<State,'events'|'a
  const last=new Map<string,number>();ordered.forEach((m,i)=>last.set(m.eventId,i));
  const participants=new Map<string,Set<string>>();
  let nextAdjustment=0;
- const adjust=(until:number)=>{for(;nextAdjustment<adjustments.length&&adjustments[nextAdjustment].at<until;nextAdjustment++){const g=adjustments[nextAdjustment],row=rows.get(g.playerId);if(!row)continue;if(row.last!==null&&inactiveAt(row.last,g.at))reset(g.playerId,row);const before=row.score;row.score+=g.delta;row.held=row.games<realmPolicy.placementGames?rawRealmIndex(row.score):settleRealmIndex(row.held,row.score);onChange?.({kind:'adjustment',playerId:g.playerId,at:g.at,before,after:row.score,delta:g.delta,adjustmentIndex:nextAdjustment})}};
+ const adjust=(until:number)=>{for(;nextAdjustment<adjustments.length&&adjustments[nextAdjustment].at<until;nextAdjustment++){const g=adjustments[nextAdjustment],row=rows.get(g.playerId);if(!row)continue;if(row.last!==null&&inactiveAt(row.last,g.at))reset(g.playerId,row);const before=row.score;row.score+=g.delta;settleRow(row);onChange?.({kind:'adjustment',playerId:g.playerId,at:g.at,before,after:row.score,delta:g.delta,adjustmentIndex:nextAdjustment})}};
  const play=(m:Match,i:number)=>{
   adjust(m.end!);
   // A no-show only rates the absent players: one loss each against the other team, from the scores before it.
@@ -161,7 +170,7 @@ function replay(s:Pick<State,'players'|'matches'>&Partial<Pick<State,'events'|'a
    }
   }
   for(const id of counted)rows.get(id)!.last=m.end!;
-  if(last.get(m.eventId)===i)for(const id of participants.get(m.eventId)!){const row=rows.get(id)!;row.held=row.games<realmPolicy.placementGames?rawRealmIndex(row.score):settleRealmIndex(row.held,row.score)}
+  if(last.get(m.eventId)===i)for(const id of participants.get(m.eventId)!)settleRow(rows.get(id)!);
  };
  const finish=()=>{
   adjust(now===undefined?Infinity:now+1);

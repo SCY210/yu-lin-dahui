@@ -66,18 +66,62 @@ test('每局双方合计基本为零，长期全群平均分不漂移',()=>{
 });
 
 test('境界门槛：每境150分，达到即晋升，跌破门槛减30分才降级',()=>{
- assert.deepEqual(realms.map(r=>r.minimum),[-Infinity,850,1000,1150,1300,1450]);assert.equal(realmPolicy.band,150);assert.equal(realmPolicy.demotionBuffer,30);
- for(const [value,realm] of [[849,'炼气'],[850,'筑基'],[999,'筑基'],[1000,'金丹'],[1149,'金丹'],[1150,'元婴'],[1299,'元婴'],[1300,'化神'],[1449,'化神'],[1450,'炼虚']] as const)assert.equal(realmByScore(value),realm);
- assert.equal(settleRealmIndex(2,1150),3,'promotion at the threshold');
- assert.equal(settleRealmIndex(3,1130),3);assert.equal(settleRealmIndex(3,1120),3);assert.equal(settleRealmIndex(3,1119),2);
- assert.equal(settleRealmIndex(4,1130),3,'a fall from 化神 still keeps 元婴 inside its buffer');assert.equal(settleRealmIndex(4,1119),2);
- assert.equal(settleRealmIndex(1,819),0);assert.equal(settleRealmIndex(1,820),1);
- const guarded=realmProgress(1130,3);assert.deepEqual([guarded.realm,guarded.progressPercent,guarded.guarded,guarded.demotionAt],['元婴',0,true,1120]);
+ assert.deepEqual(realms.map(r=>r.minimum),[-Infinity,700,850,1000,1150,1300,1450]);assert.equal(realmPolicy.band,150);assert.equal(realmPolicy.demotionBuffer,30);
+ for(const [value,realm] of [[699,'凡人'],[700,'炼气'],[849,'炼气'],[850,'筑基'],[999,'筑基'],[1000,'金丹'],[1149,'金丹'],[1150,'元婴'],[1299,'元婴'],[1300,'化神'],[1449,'化神'],[1450,'炼虚']] as const)assert.equal(realmByScore(value),realm);
+ for(let i=1;i<realms.length;i++){
+  const threshold=realms[i].minimum,keep=threshold-realmPolicy.demotionBuffer;
+  assert.equal(settleRealmIndex(i-1,threshold-1),i-1);
+  assert.equal(settleRealmIndex(i-1,threshold),i);
+  assert.equal(settleRealmIndex(i,keep),i);
+  assert.equal(settleRealmIndex(i,keep-1),i-1);
+  assert.equal(settleRealmIndex(realms.length-1,keep),i);
+ }
+ const guarded=realmProgress(1130,realms.findIndex(r=>r.name==='元婴'));assert.deepEqual([guarded.realm,guarded.progressPercent,guarded.guarded,guarded.demotionAt],['元婴',0,true,1120]);
  const mid=realmProgress(1075);assert.deepEqual([mid.realm,mid.stage,mid.progressPercent,mid.nextRealm,mid.remaining],['金丹','中期',50,'元婴',75]);
  assert.deepEqual([realmProgress(775).realm,realmProgress(775).progressPercent,realmProgress(700).progressPercent],['炼气',50,0]);
  assert.deepEqual([realmProgress(1300).stage,realmProgress(1375).stage,realmProgress(1449).stage,realmProgress(1449).nextRealm],['初期','中期','后期','炼虚'],'化神 is no longer the top realm');
  assert.deepEqual([realmProgress(1450).realm,realmProgress(1450).stage,realmProgress(1525).stage,realmProgress(1600).stage,realmProgress(1600).progressPercent],['炼虚','初期','中期','圆满',100]);
  for(const bad of [NaN,Infinity])assert.equal(realmProgress(bad).score,1000);
+});
+
+test('凡人进度从 550 分起，700 分入炼气，已有炼气在 670 分时仍保级',()=>{
+ const start=realmProgress(550),mid=realmProgress(625),last=realmProgress(699);
+ assert.deepEqual([realmProgress(-10).progressPercent,start.progressPercent,start.demotionAt,start.guarded],[0,0,null,false]);
+ assert.deepEqual([mid.realm,mid.stage,mid.progressPercent,mid.nextRealm,mid.nextAt,mid.remaining],['凡人','中期',50,'炼气',700,75]);
+ assert.deepEqual([last.stage,last.progressPercent,last.remaining],['后期',99,1]);
+ const guarded=realmProgress(670,settleRealmIndex(1,670));
+ assert.deepEqual([guarded.realm,guarded.guarded,guarded.progressPercent,guarded.demotionAt],['炼气',true,0,670]);
+ assert.equal(realms[settleRealmIndex(1,669)].name,'凡人');
+ const guide=getFeatureGuide('rating');
+ assert.deepEqual(guide.table?.rows.slice(0,2),[['凡人','699 分及以下'],['炼气','700–849 分']]);
+ assert.match(JSON.stringify(guide),/低于 670 分才会降为凡人/);
+});
+
+test('首次结算低于 700 分时定为凡人，晋升后才有炼气缓冲，原有高境界回放不变',()=>{
+ const s=fixture(['A','B']);for(const p of s.players)p.startScore=700;
+ for(let i=0;i<10;i++)s.matches.push(match('m'+i,start+i*120000,i%2===0,['A'],['B']));
+ const initial=score(s,'A');
+ assert.deepEqual([initial.score,initial.realm,initial.guarded,initial.placement],[695,'凡人',false,false]);
+ const replay=(delta:number[])=>replayRealmScores(s,()=>true,()=>true,realmPolicy.doubles,now,delta.map((d,i)=>({playerId:'A',at:start+3600000+i,delta:d}))).rows.get('A')!;
+ for(const [changes,expected] of [[[4],'凡人'],[[5],'炼气'],[[5,-30],'炼气'],[[5,-31],'凡人']] as const){
+  const row=replay([...changes]);assert.equal(realmProgress(row.score,row.held).realm,expected);
+ }
+ for(const p of s.players)p.startScore=1000;
+ const original=score(s,'A');
+ assert.deepEqual([original.score,original.realm,original.guarded],[995,'金丹',true]);
+});
+
+test('零基础起步也要定级，结算后档案和榜单显示同一个凡人境界',()=>{
+ const s=fixture(['A','B']);for(const p of s.players)p.startScore=550;
+ for(let i=0;i<9;i++)s.matches.push(match('m'+i,start+i*120000,i%2===0,['A'],['B']));
+ assert.equal(visibleRealm(score(s,'A')).realm,null);
+ s.matches.push(match('m9',start+9*120000,false,['A'],['B']));
+ const view=projectClubState(s,s.accounts[0],'2026-10',2026,now),stats=view.social.stats.find(p=>p.playerId==='A')!;
+ assert.deepEqual([stats.tier,stats.realmScore.stage,stats.provisional],['凡人','初期',false]);
+ for(const board of [view.quarterlyLeaderboard,view.annualLeaderboard]){
+  const row=board.find(r=>r.playerId==='A')!;
+  assert.equal(row.realm,'凡人');assert.deepEqual(row.realmScore,stats.realmScore);
+ }
 });
 
 test('保级缓冲按活动结算后判断：同一活动中途跌破又回升不降级，下一次活动跌入缓冲区仍保留',()=>{
