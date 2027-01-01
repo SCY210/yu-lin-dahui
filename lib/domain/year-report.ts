@@ -3,6 +3,7 @@ import {gameFacts} from './game-facts';
 import {annualLeaderboard} from './ranking';
 import {realmByScore,realmLedger,realmPolicy,type RealmLedger} from './realm-rating';
 import {measures,playRows,type PlayRow,type PlayTrait} from './season-plays';
+import {relationPicks,relationships} from './social';
 import {month,type State} from './types';
 
 /** 年度总结（docs/YEAR_REPORT.md，宗主 2027-01-01）：每人自己的一年，只有本人看得到。每次打开现算，不存数据、不发奖励。
@@ -15,8 +16,8 @@ export type YearReport={accountId:string;playerId:string;year:number;
  games:number;wins:number;/** 按先后每局一位，1 是赢 */results:string;points:number;minutes:number;mvps:number;partners:number;
  days:YearDay[];weeks:number;/** 打得最多的一天 */busy?:YearDay&{from:number;to:number};
  first?:YearGame;streak?:{length:number;from:number;to:number};
- /** 搭档和对手。坑搭档、克星只在真的输多赢少时才有 */
- best?:YearPair;worst?:YearPair;/** 没有坑搭档：常搭的这几位都至少赢一半 */steady?:number;usual?:YearPair;nemesis?:YearPair;prey?:YearPair;rival?:YearPair;
+ /** 搭档和对手，和档案「搭档与交手」同一套挑法 */
+ best?:YearPair;worst?:YearPair;usual?:YearPair;nemesis?:YearPair;prey?:YearPair;rival?:YearPair;
  tight?:YearGame;sweet?:YearGame;rough?:YearGame;
  realm?:{from:number;to:number;high:number;highAt:number;name:string;line:number[]};
  help:YearHelp[];word:{char:string;why:string}};
@@ -41,21 +42,14 @@ function yearWord(rows:PlayRow[],mine:PlayRow|undefined):YearReport['word']{
  return mine.days.size===1?{char:'新',why:`第一次来，打了 ${mine.games} 局`}:{char:'乐',why:`打了 ${mine.games} 局，赢了 ${mine.wins} 局`};
 }
 
-/** 先看一起打满 8 局的；这样的人不到三位，就放宽到 5 局 */
-function regulars(pairs:Map<string,YearPair>){
- const list=[...pairs.values()],often=list.filter(p=>p.games>=8);
- return often.length>=3?often:list.filter(p=>p.games>=5);
-}
-const rate=(p:YearPair)=>p.wins/p.games;
-const top=(list:YearPair[],score:(p:YearPair)=>number)=>[...list].sort((x,y)=>score(y)-score(x)||y.games-x.games||x.playerId.localeCompare(y.playerId))[0] as YearPair|undefined;
+const pairOf=(r:YearPair|null|undefined):YearPair|undefined=>r&&r.games>=3?{playerId:r.playerId,games:r.games,wins:r.wins}:undefined;
 
 export function yearReport(s:State,accountId:string,year:number,now:number,ledger:RealmLedger=realmLedger(s,now)):YearReport|null{
  const playerId=s.accounts.find(a=>a.id===accountId)?.playerId;if(!playerId)return null;
  const months=Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0')),inYear=new Set(months),events=new Map(s.events.map(e=>[e.id,e]));
  const members=new Set(s.players.filter(p=>!p.guestEventId&&!p.guestFriendId).map(p=>p.id));
  const matches=s.matches.filter(m=>{const e=events.get(m.eventId);return (m.a.includes(playerId)||m.b.includes(playerId))&&m.start!==null&&inYear.has(month(m.start))&&(!e||eventRankingEnabled(e))&&gameFacts(m).length>0}).sort((x,y)=>x.end!-y.end!||x.id.localeCompare(y.id));
- const days=new Map<string,YearDay&{from:number;to:number}>(),mates=new Map<string,YearPair>(),foes=new Map<string,YearPair>(),games:YearGame[]=[];
- const meet=(map:Map<string,YearPair>,id:string,won:boolean)=>{if(!members.has(id))return;const p=map.get(id)??{playerId:id,games:0,wins:0};p.games++;if(won)p.wins++;map.set(id,p)};
+ const days=new Map<string,YearDay&{from:number;to:number}>(),games:YearGame[]=[];
  let wins=0,points=0,minutes=0,run=0,runFrom=0,streak:YearReport['streak'];
  for(const m of matches){
   const side:'a'|'b'=m.a.includes(playerId)?'a':'b',other:'a'|'b'=side==='a'?'b':'a',day=dayFormat.format(m.start!);
@@ -65,8 +59,6 @@ export function yearReport(s:State,accountId:string,year:number,now:number,ledge
   for(const g of gameFacts(m)){
    const won=g.winner===side;d.games++;points+=g[side];
    if(won){wins++;d.wins++;if(!run)runFrom=m.start!;run++;if(run>(streak?.length??0))streak={length:run,from:runFrom,to:m.end!}}else run=0;
-   for(const id of m[side])if(id!==playerId)meet(mates,id,won);
-   for(const id of m[other])meet(foes,id,won);
    games.push({at:m.start!,venue:events.get(m.eventId)?.venue??'',mates:m[side].filter(id=>id!==playerId),foes:[...m[other]],mine:g[side],theirs:g[other],won});
   }
  }
@@ -75,9 +67,8 @@ export function yearReport(s:State,accountId:string,year:number,now:number,ledge
  const pick=(list:YearGame[],order:(x:YearGame,y:YearGame)=>number)=>[...list].sort((x,y)=>order(x,y)||Number(y.won)-Number(x.won)||y.at-x.at)[0] as YearGame|undefined;
  const tight=pick(games.filter(g=>margin(g)<=2),(x,y)=>total(y)-total(x));
  const sweet=pick(games.filter(g=>g.won&&margin(g)>=5),(x,y)=>margin(y)-margin(x)),rough=pick(games.filter(g=>!g.won&&margin(g)>=5),(x,y)=>margin(y)-margin(x));
- const mateList=regulars(mates),foeList=regulars(foes),best=top(mateList,rate),worst=top(mateList,p=>-rate(p)),prey=top(foeList,rate),nemesis=top(foeList,p=>-rate(p));
- const often=(map:Map<string,YearPair>)=>{const p=top([...map.values()],x=>x.games);return p&&p.games>=3?p:undefined};
- const usual=often(mates),rival=often(foes),busy=[...days.values()].sort((x,y)=>y.games-x.games||y.wins-x.wins||x.day.localeCompare(y.day))[0];
+ const rel=relationships(s,playerId,matches),picks=relationPicks(rel),best=pairOf(picks.bestPartner),worst=pairOf(picks.worstPartner),prey=pairOf(picks.dominates),nemesis=pairOf(picks.nemesis),usual=pairOf(rel.partners[0]),rival=pairOf(rel.opponents[0]);
+ const busy=[...days.values()].sort((x,y)=>y.games-x.games||y.wins-x.wins||x.day.localeCompare(y.day))[0];
  const rated=(ledger.byPlayer.get(playerId)??[]).filter(g=>inYear.has(month(g.start)));
  let realm:YearReport['realm'];
  if(rated.length>=realmPolicy.placementGames){
@@ -87,10 +78,10 @@ export function yearReport(s:State,accountId:string,year:number,now:number,ledge
   realm={from:Math.round(rated[0].before),to:Math.round(rated.at(-1)!.after),high:Math.round(high.after),highAt:high.end,name:realmByScore(high.after),line:[...keep].sort((x,y)=>x-y).map(i=>Math.round(line[i]))};
  }
  const help=mine?([['scored',mine.scored],['hosted',mine.hosted],['courts',mine.courts],['balls',mine.balls],['guests',mine.guests]] as const).filter(([,n])=>n>0).map(([kind,times])=>({kind,times})):[];
- return {accountId,playerId,year,games:games.length,wins,results:games.map(g=>g.won?'1':'0').join(''),points,minutes:Math.round(minutes),mvps:mine?.mvps??0,partners:mates.size,
+ return {accountId,playerId,year,games:games.length,wins,results:games.map(g=>g.won?'1':'0').join(''),points,minutes:Math.round(minutes),mvps:mine?.mvps??0,partners:rel.partners.filter(r=>members.has(r.playerId)).length,
   days:[...days.values()].map(({day,games,wins})=>({day,games,wins})).sort((x,y)=>x.day.localeCompare(y.day)),weeks:mine?.weekly??0,
   ...(busy?{busy}:{}),...(games[0]?{first:games[0]}:{}),...(streak&&streak.length>=2?{streak}:{}),
-  ...(best&&rate(best)>=.5?{best}:{}),...(worst&&rate(worst)<.5&&worst.playerId!==best?.playerId?{worst}:{}),...(worst&&rate(worst)>=.5&&mateList.length>=3?{steady:mateList.length}:{}),...(usual?{usual}:{}),
-  ...(nemesis&&rate(nemesis)<.5?{nemesis}:{}),...(prey&&rate(prey)>.5?{prey}:{}),...(rival?{rival}:{}),
+  ...(best?{best}:{}),...(worst&&worst.playerId!==best?.playerId?{worst}:{}),...(usual?{usual}:{}),
+  ...(nemesis?{nemesis}:{}),...(prey?{prey}:{}),...(rival?{rival}:{}),
   ...(tight?{tight}:{}),...(sweet?{sweet}:{}),...(rough?{rough}:{}),...(realm?{realm}:{}),help,word:yearWord(rows,mine)};
 }

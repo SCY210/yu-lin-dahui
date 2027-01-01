@@ -91,8 +91,7 @@ function Page({page,on,ctx,onOpen,onAgain,onClose}:{page:YearPage;on:boolean;ctx
    {(r.streak&&r.streak.length>=3||r.mvps>0)&&<In i={3} className="yr-text">{r.streak&&r.streak.length>=3&&<>最长连赢 {r.streak.length} 局，{dateText(r.streak.to)}。</>}{r.mvps>0&&<><br/>当选 {r.mvps} 次全场 MVP。</>}</In>}
   </div><div className="yr-log"><Dots results={r.results} on={on}/><p>一个点是一局，实心的是赢的</p></div></>;
  if(page==='best'&&r.best)return <Mate kind="best" p={r.best} ctx={ctx} on={on} more={r.usual&&r.usual.playerId!==r.best.playerId?<>搭得最多的是 <b>{name(r.usual.playerId)}</b>，{r.usual.games} 局。</>:undefined}/>;
- if(page==='worst')return r.worst?<Mate kind="worst" p={r.worst} ctx={ctx} on={on}/>
-  :<div className="yr-mid"><In i={0} className="yr-lead">最坑搭档</In><In i={1} as="h2" className="yr-h">没有</In><In i={2} className="yr-text">常搭的 {r.steady} 位，<br/>胜率都不低于一半。</In></div>;
+ if(page==='worst'&&r.worst)return <Mate kind="worst" p={r.worst} ctx={ctx} on={on}/>;
  if(page==='foes')return <div className="yr-mid yr-versus">
   {r.nemesis&&<Foe i={0} title="你的克星" p={r.nemesis} ctx={ctx}/>}
   {/* eslint-disable-next-line @next/next/no-img-element -- 固定尺寸的插图 */}

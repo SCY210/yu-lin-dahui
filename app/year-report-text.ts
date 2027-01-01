@@ -20,7 +20,7 @@ export type YearPage='cover'|'first'|'days'|'games'|'best'|'worst'|'foes'|'three
 /** 每一屏停在长背景的哪个高度：0 是球场，1 是星空。没有的屏跳过，高度不变，画面和内容总对得上 */
 export const altitude:Record<YearPage,number>={cover:0,first:.055,days:.165,games:.235,best:.315,worst:.455,foes:.545,three:.645,realm:.755,help:.85,word:.935,poster:1};
 export function yearPages(r:YearReport):YearPage[]{
- const on:Record<YearPage,boolean>={cover:true,first:!!r.first,days:r.days.length>1,games:r.games>0,best:!!r.best,worst:!!r.worst||r.best!==undefined&&!!r.steady,foes:!!(r.nemesis||r.prey),three:[r.tight,r.sweet,r.rough].filter(Boolean).length>=2,
+ const on:Record<YearPage,boolean>={cover:true,first:!!r.first,days:r.days.length>1,games:r.games>0,best:!!r.best,worst:!!r.worst,foes:!!(r.nemesis||r.prey),three:[r.tight,r.sweet,r.rough].filter(Boolean).length>=2,
   // 一路往下掉的不画，没什么好看的
   realm:!!r.realm&&r.realm.high-r.realm.from>=15,help:r.help.length>0,word:true,poster:true};
  return (Object.keys(on) as YearPage[]).filter(p=>on[p]);

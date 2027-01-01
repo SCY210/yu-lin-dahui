@@ -44,7 +44,7 @@ if (!unitOnly) {
     'points-attendance-api', 'points-attendance-ui', 'tournament-api', 'tournament-ui', 'maintenance-read-cost', 'scheduling-modes-ui', 'live-court-order-ui', 'guest-manager-ui', 'home-today-ui', 'pull-refresh-ui', 'home-fees-reminders-ui', 'home-arrival-ui', 'bounty-ui', 'compact-sections-ui', 'mvp-only-ui', 'home-live-matches-ui', 'season-points-review-api', 'profile-permissions-api', 'profile-permissions-ui', 'simple-forms-ui', 'photo-rights-api', 'score-reminder-ui', 'install-theme-api', 'live-play-api', 'live-winner-api',
 
 
-    'match-formats-api', 'match-scoring-api', 'point-grants-api', 'all-ranked-api', 'award-voting-api', 'year-report-api',
+    'match-formats-api', 'match-scoring-api', 'point-grants-api', 'all-ranked-api', 'award-voting-api', 'year-report-api', 'year-report-alert-ui',
 
     'event-date-repair-api', 'settlement-api', 'requested-thursday-split-api',
     'write-retry-api', 'club-read-api', 'club-read-shared-api', 'club-parts-api', 'requested-event-merge-api',

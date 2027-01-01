@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {yearReport} from '../lib/domain/year-report';
+import {playerStats} from '../lib/domain/social';
 import {reportSeason,reportYear} from '../lib/year-season';
 import {dateText,hoursText,pairText,yearPages} from '../app/year-report-text';
 import {emptyState,type Match} from '../lib/domain/types';
@@ -34,23 +35,32 @@ test('最佳搭档、最坑搭档、克星和手下败将按一起打的胜率�
  assert.equal(r.first!.venue,'虚构球馆');assert.ok(r.realm!.line.includes(r.realm!.high));assert.equal(r.realm!.line.at(-1),r.realm!.to);
  const pages=yearPages(r);assert.equal(pages[0],'cover');assert.equal(pages.at(-1),'poster');for(const p of ['best','worst','foes','three'] as const)assert.ok(pages.includes(p),p);
 });
-test('没有人胜率不到一半时，不硬挑坑搭档和克星',()=>{
- const s=fixture([...times(8,[['me','good'],['prey','foe'],21,10]),...times(8,[['me','bad'],['prey','foe'],21,18]),...times(6,[['me','x'],['prey','foe'],21,18]),...times(2,[['me','x'],['prey','foe'],18,21])]);
- const r=yearReport(s,'a-me',2026,now)!;
- assert.equal(r.worst,undefined);assert.equal(r.steady,3);assert.equal(r.nemesis,undefined);assert.ok(yearPages(r).includes('worst'));
+test('挑的人和档案「搭档与交手」一样，只从搭得最多的几位里挑',()=>{
+ // 五位常搭档各 10 局以上，最好的赢六成；x 只搭 9 局、赢得更多，但不是常搭档
+ const s=fixture([]);for(const id of ['m1','m2','m3'])s.players.push({...s.players[0],id,name:'甲'+id,ownerId:'a-'+id});
+ const set=(mate:string,win:number,lose:number):Game[]=>[...times(win,[['me',mate],['foe','y'],21,15]),...times(lose,[['me',mate],['foe','y'],15,21])];
+ s.matches=fixture([...set('good',6,4),...set('bad',3,8),...set('m1',5,7),...set('m2',5,5),...set('m3',5,6),...set('x',8,1)]).matches;
+ const r=yearReport(s,'a-me',2026,now)!,p=playerStats(s,'me');
+ assert.deepEqual(r.best,{playerId:'good',games:10,wins:6});assert.deepEqual(r.worst,{playerId:'bad',games:11,wins:3});assert.equal(r.usual!.playerId,'m1');
+ for(const a of s.accounts){const mine=yearReport(s,a.id,2026,now)!,file=playerStats(s,a.playerId);assert.equal(mine.best?.playerId,file.bestPartner?.playerId);assert.equal(mine.worst?.playerId,file.worstPartner?.playerId);assert.equal(mine.prey?.playerId,file.dominates?.playerId);assert.equal(mine.nemesis?.playerId,file.nemesis?.playerId)}
+ assert.equal(r.games,p.games);
 });
-test('来宾不算搭档和对手；别的年份和没打完的局不算',()=>{
+test('只有一位常搭档时没有最坑搭档；没输多赢少的对手就没有克星',()=>{
+ const r=yearReport(fixture(times(8,[['me','good'],['prey','foe'],21,10])),'a-me',2026,now)!;
+ assert.equal(r.best!.playerId,'good');assert.equal(r.worst,undefined);assert.equal(r.nemesis,undefined);assert.ok(!yearPages(r).includes('worst'));
+});
+test('别的年份和没打完的局不算；来宾不计入搭过几位',()=>{
  const s=fixture([...times(9,[['me','guest'],['x','y'],21,10]),[['me','good'],['x','y'],21,10]]);
  s.matches.at(-1)!.start=Date.parse('2025-12-30T18:00:00Z');s.matches.at(-1)!.end=Date.parse('2025-12-30T18:10:00Z');
  s.matches.push({...s.matches[0],id:'open',status:'active',end:null,scoreA:null,scoreB:null,games:undefined} as unknown as Match);
  const r=yearReport(s,'a-me',2026,now)!;
- assert.equal(r.games,9);assert.equal(r.best,undefined);assert.equal(r.usual,undefined);assert.equal(r.partners,0);assert.equal(r.rival!.games,9);
+ assert.equal(r.games,9);assert.equal(r.partners,0);assert.equal(r.rival!.games,9);assert.ok(r.worst===undefined&&r.usual!.games===9);
 });
 test('没上过场的人只有封面、年度字和分享图，不认识的账号没有总结',()=>{
  const s=fixture(times(3,[['me','good'],['x','y'],21,10]));const r=yearReport(s,'a-idle',2026,now)!;
  assert.equal(r.games,0);assert.equal(r.word.char,'待');assert.deepEqual(yearPages(r),['cover','word','poster']);
  assert.equal(yearReport(s,'nobody',2026,now),null);
- const few=yearReport(s,'a-me',2026,now)!;assert.equal(few.best,undefined);assert.ok(!yearPages(few).includes('best')&&!yearPages(few).includes('worst'));
+ s.matches.pop();const few=yearReport(s,'a-me',2026,now)!;assert.equal(few.best,undefined);assert.ok(!yearPages(few).includes('best')&&!yearPages(few).includes('worst'));
 });
 test('算的是过完的那一年，横幅只在一月；按马德里时间',()=>{
  assert.equal(reportYear(now),2026);assert.ok(reportSeason(now));

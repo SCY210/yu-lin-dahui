@@ -6,3 +6,4 @@
 @media(max-width:385px){.yre-card{padding-right:33%}.yre-card strong{font-size:17px}}
 /* 宽屏不放大图，左边用底色接上 */
 @media(min-width:520px){.yre-card{background-size:auto 130%}.yre-card::before{background:linear-gradient(90deg,#101d33 0,#101d33 calc(100% - 340px),#101d3300 calc(100% - 170px))}}
+.yre-alert-art{height:112px;border-radius:14px;background:#2b2f3f url('/year/card.webp') right center/cover no-repeat}.yre-alert-actions{display:grid;gap:6px}
