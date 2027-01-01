@@ -17,21 +17,20 @@ export default function RealmRecords({stats,name,onOpen}:{
  onOpen:(id:string)=>void;
 }){
  return <section className="card realm-records">
-  <h2>宗门极境榜 · 历代题名</h2>
-  <p className="hint">自开宗以来，凡有实录的对局皆计入。一场三局按三局算，连胜连败可跨场、跨月。并列者一同题名。</p>
-  <div className="highlights">
+  <h3>宗门极境榜 · 历代题名</h3>
+  <p className="hint">按小局计算，连胜连败可跨场，并列者一同题名。</p>
+  <ul>
    {records.map(({key,title,label})=>{
     const best=stats.reduce((highest,row)=>Math.max(highest,row[key]),0);
     const holders=best?stats.filter(row=>row[key]===best):[];
-    return <section className="mini-stat" key={key}>
-     <span>{label}</span>
-     <strong>{title}</strong>
+    return <li key={key}>
+     <span className="record-title"><strong>{title}</strong><small>{label}</small></span>
      {best>0?<><b>{best} 局</b>
-      <div className="record-holders">{holders.map(({playerId})=>
+      <span className="record-holders">{holders.map(({playerId})=>
        <button type="button" className="ghost" key={playerId} onClick={()=>onOpen(playerId)}>{name(playerId)}</button>
-      )}</div></>:<small>尚待道友题名</small>}
-    </section>;
+      )}</span></>:<small className="record-empty">尚待道友题名</small>}
+    </li>;
    })}
-  </div>
+  </ul>
  </section>;
 }

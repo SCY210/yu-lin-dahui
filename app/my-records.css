@@ -1,6 +1,13 @@
-.realm-records .mini-stat{overflow-wrap:anywhere}
-.realm-records .record-holders{display:flex;flex-wrap:wrap;gap:4px}
-.realm-records .record-holders button{max-width:100%;white-space:normal;min-height:40px;padding:5px 8px}
-@media(max-width:480px){
- .realm-records .highlights{grid-template-columns:1fr}
-}
+/* 一项一行，和「我的」页其他卡片一样紧凑；宽屏自动并排。 */
+body .shell.app-compact .card.realm-records{padding:12px 14px;margin:10px 0}
+body .shell.app-compact .realm-records h3{margin:0;font-size:16px}
+.realm-records .hint{margin:2px 0 6px}
+.realm-records ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));column-gap:24px;margin:0;padding:0;list-style:none}
+.realm-records li{display:grid;grid-template-columns:72px 58px minmax(0,1fr);align-items:center;gap:4px;min-height:46px;border-top:1px solid var(--border)}
+.realm-records .record-title strong,.realm-records .record-title small{display:block;line-height:1.3}
+.realm-records .record-title strong{font-size:15px}
+.realm-records .record-title small,.realm-records .record-empty{color:var(--muted-foreground);font-size:12px}
+.realm-records li>b{font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.realm-records .record-holders{display:flex;flex-wrap:wrap}
+.realm-records .record-holders button{min-height:40px;max-width:100%;padding:4px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.realm-records .record-empty{grid-column:2/-1}
