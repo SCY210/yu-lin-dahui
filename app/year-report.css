@@ -1,0 +1,118 @@
+/* 年度总结（docs/YEAR_REPORT.md）。整屏自成一体，不跟网站主题走；所以颜色都写死，按钮也自己写全 */
+@font-face{font-family:'Yulin Year';src:url('/year/year.woff2') format('woff2');font-weight:900;font-display:swap}
+.yr{--h:100vh;--w:min(100vw,480px);--cream:#fdf3df;--soft:#fdf3dfd6;--gold:#f0c98a;--serif:'Yulin Year','Songti SC','Noto Serif SC',serif;
+ position:fixed;inset:0;z-index:49;display:flex;justify-content:center;background:#060c18;color:var(--cream);font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei',sans-serif;outline:none;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+@supports (height:100dvh){.yr{--h:100dvh}}
+.yr-stage{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#0a1517}
+.yr-sky{position:absolute;left:0;bottom:0;width:100%;height:calc(var(--w)*11.1111);transform:translate3d(0,calc(var(--f)*(var(--w)*11.1111 - var(--h))),0);transition:transform 1.2s ease-out;will-change:transform}
+.yr-sky img{display:block;width:100%;height:25.01%;margin:0;border:0;border-radius:0;object-fit:fill}
+/* 背景只做陪衬：统一压暗，字才看得清 */
+.yr-shade{position:absolute;inset:0;background:linear-gradient(180deg,#08121ab8 0%,#08121a99 50%,#08121ab3 100%)}
+.yr-stage.is-cover .yr-shade{background:linear-gradient(180deg,#08121a8c 0%,#08121a40 45%,#08121aa6 100%)}
+.yr-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* 一屏 */
+.yr-page{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 62px) 30px calc(env(safe-area-inset-bottom,0px) + 74px);visibility:hidden;opacity:0;transition:opacity .38s,transform .7s cubic-bezier(.3,.05,.2,1),visibility 0s .5s}
+.yr-page[data-at=past]{transform:translateY(24px)}.yr-page[data-at=next]{transform:translateY(-24px)}
+.yr-page[data-at=on]{visibility:visible;opacity:1;transform:none;transition:opacity .5s .2s,transform .6s .1s ease-out,visibility 0s}
+.yr-in{opacity:0;margin:0}
+.yr-page[data-at=on] .yr-in{opacity:1;transition:opacity .6s calc(.3s + var(--i)*.12s)}
+.yr-mid{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:min(2.4vh,18px);min-height:0;text-align:center}
+.yr-top{display:grid;gap:min(1.5vh,12px)}
+.yr h2{margin:0;color:inherit;font-family:var(--serif);font-weight:900;letter-spacing:0;text-shadow:none}
+.yr p{margin:0;color:inherit}
+.yr-lead{font-size:18px;font-weight:600;line-height:1.5}
+.yr h2.yr-h{font-size:min(32px,8.2vw);line-height:1.3}
+.yr h2.yr-big{display:flex;align-items:baseline;gap:10px;font-size:min(84px,21vw,13vh);line-height:1.05;font-variant-numeric:tabular-nums}
+.yr-big small{font-size:24px;font-weight:900}
+.yr .yr-text{font-size:17px;line-height:1.75;color:var(--soft);text-wrap:balance}.yr-text b{color:var(--gold);font-size:1.15em}
+.yr .yr-note{font-size:13.5px;color:var(--soft)}
+
+/* 顶上两个按钮、右边的进度、下一屏 */
+.yr-bar{position:absolute;inset:calc(env(safe-area-inset-top,0px) + 10px) 12px auto;display:flex;justify-content:space-between;pointer-events:none}
+.yr button{-webkit-tap-highlight-color:transparent}
+.yr button.yr-icon{display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:50%;background:#050d1466;color:var(--cream);box-shadow:none;cursor:pointer;pointer-events:auto}
+.yr-climb{position:absolute;right:9px;top:50%;width:3px;height:120px;margin-top:-60px;border-radius:2px;background:#fdf3df33;overflow:hidden;pointer-events:none}
+.yr-climb i{position:absolute;inset:0;background:var(--gold);transform-origin:bottom;transition:transform .9s}
+.yr button.yr-next{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;place-items:center;width:52px;height:48px;min-height:0;margin-left:-26px;padding:0;border:0;border-radius:24px;background:none;color:var(--cream);box-shadow:none;cursor:pointer;opacity:.85}
+.yr button.yr-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:0 20px;border:1.5px solid #fdf3df8c;border-radius:24px;background:#050d1459;color:var(--cream);box-shadow:none;font-family:inherit;font-size:16px;font-weight:700;line-height:1.2;cursor:pointer}
+.yr button.yr-btn.is-main{border-color:transparent;background:#fdf3df;color:#17302d}
+.yr button.yr-btn:disabled{opacity:.55;cursor:default}
+.yr button.yr-plain{min-height:44px;padding:0 16px;border:0;background:none;color:var(--soft);box-shadow:none;font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.yr button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.yr-wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:30px;font-size:17px;text-align:center}
+.yr-shuttle{display:block;width:auto;height:min(25vh,205px);margin:auto;border-radius:0;filter:drop-shadow(0 14px 16px #0006)}
+
+/* 封面 */
+.at-cover{justify-content:space-between;text-align:center}.at-cover .yr-top{justify-items:center;gap:min(.8vh,8px);padding-top:2vh}
+.yr-club{font-size:17px;font-weight:600}
+.yr h2.yr-year{font-size:min(104px,26vw,16vh);line-height:1.05;color:var(--cream)}
+.yr .yr-sub{font-family:var(--serif);font-size:min(25px,6.4vw);font-weight:900;line-height:1.3}
+.yr-foot{display:grid;justify-items:center;gap:13px;margin-bottom:-38px}
+.yr-me{display:flex;align-items:center;gap:10px;font-size:18px}
+.yr .avatar{flex:none;width:52px;height:52px;margin:0;border:2px solid #fdf3dfd9;border-radius:12px;object-fit:cover;background:#17302d;box-shadow:none}
+
+/* 比分牌 */
+.yr-board{display:grid;grid-template-columns:1fr 2px 1fr;align-items:stretch;width:min(360px,100vw - 60px);padding:18px 0;border-radius:14px;background:#06121bcc}
+.yr-board>i{background:#fdf3df2e}
+.yr-board>div{display:grid;align-content:space-between;justify-items:center;gap:8px;min-width:0;padding:0 10px;color:#fdf3dfbd}
+.yr-board>div:last-child{grid-template-rows:auto auto}.yr-board>div:last-child b{order:2}
+.yr-board b{font-family:var(--serif);font-size:72px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.yr-board .is-won b{color:var(--gold)}
+.yr-board span{max-width:100%;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.yr-board u{display:inline-block;max-width:100%;margin-right:.3em;text-decoration:none}.yr-board u:last-child{margin-right:0}
+.yr-board.is-small{padding:11px 0}.yr-board.is-small b{font-size:42px}.yr-board.is-small span{font-size:13px;line-height:1.35}
+.yr-three{gap:min(1.9vh,16px)}.yr-three h2.yr-h{font-size:min(32px,8.4vw)}
+.yr .yr-tag{display:flex;justify-content:space-between;margin:0 2px 5px;font-size:15px;font-weight:700}.yr-tag span{font-weight:400;color:var(--soft)}
+
+/* 一扇窗是一天 */
+.yr-blocks{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin:auto 0 0;padding-top:16px}
+.yr-block{flex:0 1 112px;min-width:0;text-align:center}
+.yr-block>div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 3px;padding:12px 9px 16px;border-radius:3px 3px 0 0;background:#0a1a1df2;border-top:3px solid #f0c98a66}
+.yr-block i{aspect-ratio:3/4.4;border-radius:1px;background:#2b4a4b73}
+.yr-block i.is-lit{background:#f0c98a;opacity:var(--g)}
+.yr-page[data-at=on] .yr-block i.is-lit{animation:yr-lamp .5s var(--d) both}
+@keyframes yr-lamp{from{background:#2b4a4b73;opacity:1}}
+.yr-block>span{display:block;margin-top:7px;font-size:14px;color:var(--soft)}
+.yr-blocks.is-many{flex-wrap:wrap;gap:8px}.yr-blocks.is-many .yr-block{flex-basis:calc(25% - 8px)}.yr-blocks.is-many .yr-block>div{gap:2px;padding:6px 5px 8px}
+
+/* 一个点是一局 */
+.yr-log{display:flex;flex:1;flex-direction:column;justify-content:flex-end;min-height:0;padding-top:20px}.yr-dots{display:block;width:100%;height:min(100%,320px);min-height:0;flex:0 1 320px}
+.yr .yr-log p{margin-top:10px;font-size:13.5px;color:var(--soft)}
+
+/* 搭档和对手 */
+.yr-mate{gap:min(1.6vh,13px)}
+.yr-prop img{display:block;width:auto;max-width:min(210px,52vw);height:auto;max-height:24vh;margin:0 auto;border-radius:0;filter:drop-shadow(0 10px 14px #0006)}
+.yr-who{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%}.yr-who h2{font-size:min(29px,7.4vw);line-height:1.3;overflow-wrap:anywhere;text-align:left;font-family:inherit;font-weight:800}
+.yr-who .avatar{width:60px;height:60px}
+.yr-score{display:grid;justify-items:center;gap:9px}.yr-score strong{font-size:18px;color:var(--gold)}
+.yr-pips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:272px}.yr-pips i{width:11px;height:11px;border:1.5px solid #fdf3df99;border-radius:50%}.yr-pips i.is-won{border-color:var(--gold);background:var(--gold)}
+.yr-versus{gap:min(1.8vh,16px)}
+.yr-foe{display:flex;align-items:center;gap:15px;width:min(372px,100%);padding:15px 16px;border-radius:14px;background:#06121bc2;text-align:left}.yr-foe>div{min-width:0}
+.yr-foe span{font-size:14px;font-weight:700;color:var(--gold)}.yr-foe h2{font-family:inherit;font-size:25px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}.yr .yr-foe p{font-size:15px;line-height:1.5;color:var(--soft)}
+.yr-foe .avatar{width:64px;height:64px}
+.yr-duel img{display:block;width:auto;height:min(12vh,104px);border-radius:0;filter:drop-shadow(0 12px 14px #0007)}
+
+/* 一年的修为是一道山脊 */
+.yr-ridge{position:absolute;left:0;right:0;bottom:0;height:48%}.yr-ridge svg{display:block;width:100%;height:100%}
+.yr-flag{position:absolute;transform:translate(-50%,-100%);padding-bottom:12px;color:var(--gold)}.yr-flag::after{content:'';position:absolute;left:50%;bottom:-5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px #ffcb7840}
+.yr-flag b{font-size:19px}.yr-flag.is-left{transform:translate(-100%,-100%);padding-right:10px}.yr-flag.is-left::after{left:auto;right:-5px;margin:0}.yr-flag.is-right{transform:translate(0,-100%);padding-left:10px}.yr-flag.is-right::after{left:-5px;margin:0}
+.yr-ridge em{position:absolute;left:12px;transform:translateY(12px);font-size:14px;font-style:normal;color:#fff3dc;text-shadow:0 1px 4px #10182a}.yr-ridge em.is-end{left:auto;right:20px}
+
+/* 球场外 */
+.yr-help{display:grid;gap:min(1.4vh,12px);margin:min(1vh,8px) 0;padding:0;list-style:none}
+.yr-help li{display:grid;grid-template-columns:6.2em minmax(3.2ch,auto) 1.6em;align-items:baseline;gap:12px;margin:0;padding:0;font-size:18px;text-align:right}.yr-help li span:last-child{text-align:left;color:var(--soft)}
+.yr-help b{font-family:var(--serif);font-size:min(46px,6.4vh);font-weight:900;line-height:1.1;color:var(--gold);font-variant-numeric:tabular-nums}
+
+/* 年度字 */
+.yr .yr-word{font-family:var(--serif);font-size:min(150px,38vw,22vh);font-weight:900;line-height:1.15;color:var(--gold)}
+
+/* 分享图 */
+.yr-page.at-poster{padding:calc(env(safe-area-inset-top,0px) + 58px) 20px calc(env(safe-area-inset-bottom,0px) + 10px)}
+.yr-share{gap:min(1.3vh,11px)}
+.yr-share>.yr-poster{display:grid;place-items:center;height:min(61vh,620px);aspect-ratio:3/5;max-width:100%;border-radius:12px;background:#0b1626;overflow:hidden;box-shadow:0 18px 50px #000a;touch-action:auto;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+.yr-share>.yr-poster img{display:block;width:100%;height:100%;object-fit:contain;border-radius:0;-webkit-touch-callout:default}
+.yr-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+
+@media (max-height:600px){.yr-page{padding-top:calc(env(safe-area-inset-top,0px) + 50px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 62px)}.yr .yr-text{font-size:15.5px;line-height:1.6}.yr-lead{font-size:16px}.yr-board b{font-size:56px}.yr-board.is-small b{font-size:32px}.yr-board.is-small{padding:7px 0}.yr-foe{padding:10px 13px}.yr-foe .avatar{width:50px;height:50px}.yr-foe h2{font-size:21px}.yr-duel img{height:12vh}.yr-prop img{max-height:25vh}.yr-ridge{height:50%}}
+@media (prefers-reduced-motion:reduce){.yr *,.yr *::before,.yr *::after{animation:none!important;transition:none!important}}
