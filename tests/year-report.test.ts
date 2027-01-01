@@ -62,10 +62,12 @@ test('没上过场的人只有封面、年度字和分享图，不认识的账�
  assert.equal(yearReport(s,'nobody',2026,now),null);
  s.matches.pop();const few=yearReport(s,'a-me',2026,now)!;assert.equal(few.best,undefined);assert.ok(!yearPages(few).includes('best')&&!yearPages(few).includes('worst'));
 });
-test('算的是过完的那一年，横幅只在一月；按马德里时间',()=>{
+test('算的是过完的那一年，横幅只放 1 月 1 日到 3 日；按马德里时间',()=>{
  assert.equal(reportYear(now),2026);assert.ok(reportSeason(now));
  assert.equal(reportYear(Date.parse('2026-12-31T22:59:00Z')),2025);assert.equal(reportYear(Date.parse('2026-12-31T23:00:00Z')),2026);
- assert.ok(!reportSeason(Date.parse('2027-02-01T12:00:00Z')));assert.equal(reportYear(Date.parse('2027-12-31T12:00:00Z')),2026);
+ assert.ok(!reportSeason(Date.parse('2026-12-31T22:59:00Z')));assert.ok(reportSeason(Date.parse('2026-12-31T23:00:00Z')));
+ assert.ok(reportSeason(Date.parse('2027-01-03T22:59:00Z')));for(const at of ['2027-01-03T23:00:00Z','2027-01-20T12:00:00Z','2027-02-01T12:00:00Z'])assert.ok(!reportSeason(Date.parse(at)),at);
+assert.equal(reportYear(Date.parse('2027-12-31T12:00:00Z')),2026);
 });
 test('文字里的数字和插图都在',()=>{
  assert.equal(pairText({playerId:'a',games:9,wins:0},'搭'),'搭 9 局，一局没赢');assert.equal(pairText({playerId:'a',games:9,wins:9},'交手'),'交手 9 局，全赢');assert.equal(pairText({playerId:'a',games:9,wins:5},'搭'),'搭 9 局，赢 5 局');

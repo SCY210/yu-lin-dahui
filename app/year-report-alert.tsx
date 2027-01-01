@@ -6,7 +6,7 @@ import {markYearPopped,yearPopped,yearSeen} from '../lib/client/year-report';
 import {useOtherInteractiveDialog} from './automatic-modal';
 import './year-report-entry.css';
 
-/** 一月里打开网站弹一次年度总结（docs/YEAR_REPORT.md）。排在别的弹窗后面；已经看过的不弹 */
+/** 1 月 1 日到 3 日打开网站弹一次年度总结（docs/YEAR_REPORT.md）。排在别的弹窗后面；已经看过的不弹 */
 export default function YearReportAlert({accountId,now,blocked,onOpen}:{accountId:string;now:number;blocked:boolean;onOpen:()=>void}){
  const year=reportYear(now),[due,setDue]=useState(()=>reportSeason(now)&&!yearSeen(accountId,year)&&!yearPopped(accountId,year)),[ready,setReady]=useState(false),[showing,setShowing]=useState(false),other=useOtherInteractiveDialog();
  // 等别的弹窗先出来，免得两个叠在一起

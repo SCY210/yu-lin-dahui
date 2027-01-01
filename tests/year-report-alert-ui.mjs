@@ -15,7 +15,7 @@ await build({stdin:{contents:`export {default as Alert} from './app/year-report-
 const {Alert,Card,markYearSeen}=await import(pathToFileURL(out).href),prior={window:globalThis.window,storage:Object.getOwnPropertyDescriptor(globalThis,'localStorage')},stored=new Map();
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;globalThis.window=new EventTarget();
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)}});
-const january=Date.parse('2027-01-05T12:00:00Z'),february=Date.parse('2027-02-05T12:00:00Z'),opened=[];
+const january=Date.parse('2027-01-03T12:00:00Z'),later=Date.parse('2027-01-04T12:00:00Z'),opened=[];
 let ui;const text=n=>typeof n==='string'?n:(Array.isArray(n)?n:n?.children??[]).map(text).join(''),shown=()=>text(ui.toJSON());
 const wait=ms=>act(()=>new Promise(done=>setTimeout(done,ms))),props=(id,more={})=>({accountId:id,now:january,blocked:false,onOpen:()=>opened.push(id),...more});
 const mount=async(Component,p)=>{if(ui)await act(()=>ui.unmount());await act(async()=>{ui=renderer.create(React.createElement(Component,p))})};
@@ -31,9 +31,10 @@ try{
  // 别的弹窗在就等着；点打开就进去
  globalThis.__yearOther='manual';await mount(Alert,props('b'));await wait(1300);assert.equal(ui.toJSON(),null);globalThis.__yearOther=false;await act(async()=>ui.update(React.createElement(Alert,props('b',{blocked:true}))));assert.equal(ui.toJSON(),null);
  await act(async()=>ui.update(React.createElement(Alert,props('b'))));await press('查看');assert.deepEqual(opened,['b']);assert.equal(ui.toJSON(),null);
- // 过了一月、已经看完的不弹
- await mount(Alert,props('c',{now:february}));await wait(1300);assert.equal(ui.toJSON(),null);markYearSeen('d',2026);await mount(Alert,props('d'));await wait(1300);assert.equal(ui.toJSON(),null);
- console.log('PASS year report popup: once per member in January, waits behind other dialogs, old viewers see it again, banner stays until finished.');
+ // 过了三天横幅和弹窗都没有；已经看完的不弹
+ await mount(Card,props('c',{now:later}));assert.equal(ui.toJSON(),null);
+ await mount(Alert,props('c',{now:later}));await wait(1300);assert.equal(ui.toJSON(),null);markYearSeen('d',2026);await mount(Alert,props('d'));await wait(1300);assert.equal(ui.toJSON(),null);
+ console.log('PASS year report popup: once per member in the first three days, waits behind other dialogs, old viewers see it again, banner stays until finished.');
 }finally{
  if(ui)await act(()=>ui.unmount());if(prior.window===undefined)delete globalThis.window;else globalThis.window=prior.window;if(prior.storage)Object.defineProperty(globalThis,'localStorage',prior.storage);else delete globalThis.localStorage;
 }

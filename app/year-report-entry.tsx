@@ -5,7 +5,7 @@ import {reportSeason,reportYear} from '../lib/year-season';
 import {watchYearSeen,yearSeen} from '../lib/client/year-report';
 import './year-report-entry.css';
 
-/** 首页的横幅（docs/YEAR_REPORT.md）：一月里才有，看完最后一屏就收起来 */
+/** 首页的横幅（docs/YEAR_REPORT.md）：1 月 1 日到 3 日才有，看完最后一屏就收起来 */
 export function YearReportCard({accountId,now,onOpen}:{accountId:string;now:number;onOpen:()=>void}){
  const year=reportYear(now),seen=useSyncExternalStore(watchYearSeen,()=>yearSeen(accountId,year),()=>true);
  if(seen||!reportSeason(now))return null;
