@@ -95,7 +95,7 @@ test('direct profile/detail links replace with a list instead of adding a return
 });
 test('legacy event links and every social/event tab round-trip through the URL',()=>{
  assert.equal(readClubRoute('https://club.example/?event=E').page,'events');assert.equal(readClubRoute('https://club.example/?event=E&tab=matches').tab,'rounds');
- for(const route of [{page:'reminders'},{page:'me'},{page:'admin'},{page:'ranking'},{page:'events',eventId:'event /你好',tab:'fees'},{page:'social',socialTab:'network'},{page:'social',socialTab:'challenges'},{page:'social',socialTab:'funny'},{page:'social',socialTab:'records'},{page:'social',playerId:'player ?你好'}]){
+ for(const route of [{page:'reminders'},{page:'me'},{page:'admin'},{page:'ranking'},{page:'events',eventId:'event /你好',tab:'fees'},{page:'social',socialTab:'network'},{page:'social',socialTab:'challenges'},{page:'social',socialTab:'funny'},{page:'social',playerId:'player ?你好'}]){
   const expected=normalizeRoute(route as any),url=clubRouteUrl('https://club.example/?campaign=friend',expected);assert.deepEqual(readClubRoute(new URL(url,'https://club.example').href),expected);assert.equal(new URL(url,'https://club.example').searchParams.get('campaign'),'friend');
  }
  assert.deepEqual(readClubRoute('https://club.example/?page=bogus&player=P'),homeRoute);

@@ -3,7 +3,7 @@ import {rollPeriod,rollYear} from '../ranking-quarter';
 
 export type ClubPage = 'home'|'events'|'ranking'|'pets'|'me'|'social'|'admin'|'reminders'|'simulation'|'treasure'|'achievements'|'money'|'free'|'freeall'|'year';
 export type EventTab = 'overview'|'signup'|'rounds'|'fees'|'social';
-export type SocialTab = 'players'|'network'|'challenges'|'funny'|'records';
+export type SocialTab = 'players'|'network'|'challenges'|'funny';
 /** What an activity tab brings into view (docs/JUMP_TO_MATCH.md): a match or round on the rounds tab, or one section on
  * another tab: the viewer's own transfers (fees), their court card (signup, a booking when a reminder names it), the
  * dinner after the activity (signup) or the MVP vote (social). Opening a score form is a separate one-shot request (lib/client/score-intent.ts), never part of
@@ -14,7 +14,7 @@ export type ClubRoute = {page:ClubPage; eventId:string; tab:EventTab; playerId:s
 export const homeRoute:ClubRoute = {page:'home',eventId:'',tab:'overview',playerId:'',socialTab:'players'};
 const pages = new Set(['home','events','ranking','pets','me','social','admin','reminders','simulation','treasure','achievements','money','free','freeall','year']);
 const eventTabs = new Set(['overview','signup','rounds','fees','social']);
-const socialTabs = new Set(['players','network','challenges','funny','records']);
+const socialTabs = new Set(['players','network','challenges','funny']);
 const safeId = (value:unknown)=>typeof value==='string'&&value.length<=150?value:'';
 
 const tabSections:Partial<Record<EventTab,readonly FocusSection[]>> = {fees:['pay'],signup:['mine','dinner'],overview:['mine','dinner'],social:['awards']};
@@ -123,7 +123,7 @@ export class ClubNavigation {
   if(!selection||frame.route.page!=='ranking')return;
   frame.ranking=selection;this.write(false);
  }
- get profileBackLabel(){const source=this.profileSource?.route;if(!source)return '返回球友列表';if(source.page==='events')return source.tab==='signup'?'返回接龙':'返回活动';if(source.page==='ranking')return '返回榜单';if(source.page==='me')return '返回我的';if(source.page==='achievements')return '返回我的成就';if(source.page==='home')return '返回首页';if(source.page==='admin')return '返回宗门事务';return source.socialTab==='network'?'返回关系图':source.socialTab==='challenges'?'返回复仇局':source.socialTab==='records'?'返回极境榜':source.socialTab==='funny'?'返回趣味榜':'返回球友列表'}
+ get profileBackLabel(){const source=this.profileSource?.route;if(!source)return '返回球友列表';if(source.page==='events')return source.tab==='signup'?'返回接龙':'返回活动';if(source.page==='ranking')return '返回榜单';if(source.page==='me')return '返回我的';if(source.page==='achievements')return '返回我的成就';if(source.page==='home')return '返回首页';if(source.page==='admin')return '返回宗门事务';return source.socialTab==='network'?'返回关系图':source.socialTab==='challenges'?'返回复仇局':source.socialTab==='funny'?'返回趣味榜':'返回球友列表'}
  subscribe(listener:(route:ClubRoute)=>void){this.listeners.add(listener);listener(this.route);return()=>{this.listeners.delete(listener)}}
  private emit(){for(const listener of this.listeners)listener(this.route)}
  private write(push:boolean){

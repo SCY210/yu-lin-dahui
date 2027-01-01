@@ -1,0 +1,6 @@
+.realm-records .mini-stat{overflow-wrap:anywhere}
+.realm-records .record-holders{display:flex;flex-wrap:wrap;gap:4px}
+.realm-records .record-holders button{max-width:100%;white-space:normal;min-height:40px;padding:5px 8px}
+@media(max-width:480px){
+ .realm-records .highlights{grid-template-columns:1fr}
+}
