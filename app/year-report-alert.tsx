@@ -17,7 +17,7 @@ export default function YearReportAlert({accountId,now,blocked,onOpen}:{accountI
  const close=()=>{setDue(false);markYearPopped(accountId,year)};
  return <Dialog open onOpenChange={open=>{if(!open)close()}}><DialogContent className="app-dialog yre-alert">
   <div className="yre-alert-art" aria-hidden="true"/>
-  <DialogHeader><DialogTitle>你的 {year} 年度总结</DialogTitle><DialogDescription>{year===2026?'最佳搭档、最坑搭档、克星和手下败将重新算过，和档案一致了。':'最佳搭档、最坑搭档、克星和手下败将。'}</DialogDescription></DialogHeader>
-  <div className="yre-alert-actions"><button type="button" className="primary full" onClick={()=>{close();onOpen()}}>打开</button><button type="button" className="ghost full" onClick={close}>以后再看</button></div>
+  <DialogHeader><DialogTitle>{year} 年度总结</DialogTitle><DialogDescription>{year} 年度总结现已发布，收录你全年的出勤、对局、搭档与交手记录，仅本人可见。</DialogDescription></DialogHeader>
+  <div className="yre-alert-actions"><button type="button" className="primary full" onClick={()=>{close();onOpen()}}>查看</button><button type="button" className="ghost full" onClick={close}>稍后查看</button></div>
  </DialogContent></Dialog>;
 }

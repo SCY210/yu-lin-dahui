@@ -22,15 +22,15 @@ const mount=async(Component,p)=>{if(ui)await act(()=>ui.unmount());await act(asy
 const press=label=>act(async()=>ui.root.findAllByType('button').find(b=>text(b).includes(label)).props.onClick());
 try{
  // 旧版看到最后的人，横幅和弹窗都重新出现
- stored.set('yulin-year-2026-a','1');await mount(Card,props('a'));assert.ok(shown().includes('你的 2026 年度总结'));
- await mount(Alert,props('a'));assert.equal(ui.toJSON(),null,'先等一等别的弹窗');await wait(1300);assert.ok(shown().includes('和档案一致了'));
+ stored.set('yulin-year-2026-a','1');await mount(Card,props('a'));assert.ok(shown().includes('2026 年度总结'));
+ await mount(Alert,props('a'));assert.equal(ui.toJSON(),null,'先等一等别的弹窗');await wait(1300);assert.ok(shown().includes('2026 年度总结现已发布'));
  globalThis.__yearOther='manual';await act(async()=>ui.update(React.createElement(Alert,props('a'))));assert.ok(ui.toJSON(),'不会被自己挡掉');globalThis.__yearOther=false;
- await press('以后再看');assert.equal(ui.toJSON(),null);assert.deepEqual(opened,[]);await mount(Alert,props('a'));await wait(1300);assert.equal(ui.toJSON(),null,'只弹一次');
+ await press('稍后查看');assert.equal(ui.toJSON(),null);assert.deepEqual(opened,[]);await mount(Alert,props('a'));await wait(1300);assert.equal(ui.toJSON(),null,'只弹一次');
  // 没看完以前横幅一直在，看完才收
  await mount(Card,props('a'));assert.ok(ui.toJSON());await act(async()=>markYearSeen('a',2026));assert.equal(ui.toJSON(),null);
  // 别的弹窗在就等着；点打开就进去
  globalThis.__yearOther='manual';await mount(Alert,props('b'));await wait(1300);assert.equal(ui.toJSON(),null);globalThis.__yearOther=false;await act(async()=>ui.update(React.createElement(Alert,props('b',{blocked:true}))));assert.equal(ui.toJSON(),null);
- await act(async()=>ui.update(React.createElement(Alert,props('b'))));await press('打开');assert.deepEqual(opened,['b']);assert.equal(ui.toJSON(),null);
+ await act(async()=>ui.update(React.createElement(Alert,props('b'))));await press('查看');assert.deepEqual(opened,['b']);assert.equal(ui.toJSON(),null);
  // 过了一月、已经看完的不弹
  await mount(Alert,props('c',{now:february}));await wait(1300);assert.equal(ui.toJSON(),null);markYearSeen('d',2026);await mount(Alert,props('d'));await wait(1300);assert.equal(ui.toJSON(),null);
  console.log('PASS year report popup: once per member in January, waits behind other dialogs, old viewers see it again, banner stays until finished.');
