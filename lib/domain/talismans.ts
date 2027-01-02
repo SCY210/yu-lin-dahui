@@ -8,7 +8,8 @@ import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {seasonGameScope,seasonPointsPolicy} from './season-points';
 import {rankingQuarter} from '../ranking-quarter';
 import {fail,month,type Account,type State} from './types';
-import {battleMarks,carriedAt,markOf,petCarriers,talentAt} from './pet-buffs';
+import {battleMarks,petCarriers} from './pet-buffs';
+import {pointBonusAt,type OldPointBonus,type WithOldBonuses} from './old-bonuses';
 import {defaultTalismanUsesPerQuarter,doubleTalismanHours,talismanCatalog,talismanKinds,talismanName,type ActiveTalisman,type TalismanKind,type TalismanRecord,type TalismanSettings} from './talisman-catalog';
 export * from './talisman-catalog';
 
@@ -34,7 +35,8 @@ export const bountyKey=(eventId:string,playerId:string)=>eventId+':'+playerId;
  * The 灵宠 talents replay here too (lib/domain/pet-buffs.ts): 再生 adds its game to `kept` and to `revived`; 潜伏 puts the
  * first lost game of an activity in `lurked` with the share of a win's base points it earns; 月华 puts the first game won
  * after a loss in the same activity in `moonlit` with the share of a win's base points it adds. A talent goes before a
- * talisman, so the talisman stays for a later game. */
+ * talisman, so the talisman stays for a later game. Once the 灵宠 records are gone the bonuses come from the written-down
+ * results instead (lib/domain/old-bonuses.ts). */
 export type TalismanEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;spared:Set<string>;consumed:Set<string>;revived:Set<string>;lurked:Map<string,number>;moonlit:Map<string,number>;spirited:Set<string>};
 type Use={id:string;kind:TalismanKind;usedAt:number};
 function usesOf(s:Pick<State,'players'>){
@@ -49,32 +51,32 @@ function claim(list:Use[]|undefined,kind:TalismanKind,start:number,consumed:Set<
  if(use)consumed.add(use.id);
  return !!use;
 }
-export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audits'>,games:RatedGame[],now:number):TalismanEffects{
+type EffectState=Pick<State,'players'|'events'|'matches'|'audits'>&WithOldBonuses;
+export function talismanEffects(s:EffectState,games:RatedGame[],now:number):TalismanEffects{
  const effects:TalismanEffects={doubled:new Set(),shielded:new Set(),kept:new Set(),spared:new Set(),consumed:new Set(),revived:new Set(),lurked:new Map(),moonlit:new Map(),spirited:new Set()};
- const uses=usesOf(s),pets=petCarriers(s.players);if(!uses.size&&!pets.size)return effects;
- const marks=battleMarks(s.players,s.matches);
+ const uses=usesOf(s),old=s.settings?.oldBonuses,pets:ReturnType<typeof petCarriers>=old?new Map():petCarriers(s.players);
+ const withBonus=old?new Set(Object.values(old.points).flatMap(row=>Object.keys(row))):new Set(pets.keys());if(!uses.size&&!withBonus.size)return effects;
+ const marks=battleMarks(pets.size?s.players:[],s.matches),none:OldPointBonus={};
  const events=new Map(s.events.map(e=>[e.id,e])),matches=new Map(s.matches.map(m=>[m.id,m])),window=doubleTalismanHours*3600000;
  // The same games and order as the season points (lib/domain/ranking.ts): practice activities never count.
- const counted=games.filter(g=>(uses.has(g.playerId)||pets.has(g.playerId))&&matches.has(g.matchId)&&(()=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)})()).sort(replayOrder);
+ const counted=games.filter(g=>(uses.has(g.playerId)||withBonus.has(g.playerId))&&matches.has(g.matchId)&&(()=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)})()).sort(replayOrder);
  const streaks=new Map<string,Map<string,number>>(),lost=new Set<string>(),revivedIn=new Set<string>(),moonIn=new Set<string>();
  for(const g of counted){
   const list=uses.get(g.playerId),key=gameKey(g),activity=g.eventId+'|'+g.playerId;
-  const at=events.get(g.eventId)?.start??g.start,carried=pets.has(g.playerId)?carriedAt(pets.get(g.playerId),at):undefined;
   // 斗法: a pet knocked out sits the activity out (no 潜伏 or 再生); one that won adds points to each game won in it
-  const mark=carried?markOf(marks,g.playerId,g.eventId,carried.pet.id):undefined;
-  const talent=carried&&!mark?.wounded?talentAt(pets.get(g.playerId),at):undefined;
-  if(g.won&&mark?.spirit)effects.spirited.add(key);
+  const bonus=old?old.points[g.eventId]?.[g.playerId]??none:pets.has(g.playerId)?pointBonusAt(pets.get(g.playerId),g.playerId,g.eventId,events.get(g.eventId)?.start??g.start,marks):none;
+  if(g.won&&bonus.spirit)effects.spirited.add(key);
   if(g.won){
    if(list?.some(u=>u.kind==='double'&&u.usedAt<=g.start&&g.start<u.usedAt+window))effects.doubled.add(key);
-   if(talent?.kind==='moon'&&lost.has(activity)&&!moonIn.has(activity)){effects.moonlit.set(key,talent.value);moonIn.add(activity)}
-  }else if(talent?.kind==='duck'&&!lost.has(activity))effects.lurked.set(key,talent.value);
+   if(bonus.rally!==undefined&&lost.has(activity)&&!moonIn.has(activity)){effects.moonlit.set(key,bonus.rally);moonIn.add(activity)}
+  }else if(bonus.lurk!==undefined&&!lost.has(activity))effects.lurked.set(key,bonus.lurk);
   else if(claim(list,'shield',g.start,effects.consumed))effects.shielded.add(key);
   if(!g.won)lost.add(activity);
   let runs=streaks.get(g.playerId);
   if(!runs)streaks.set(g.playerId,runs=new Map());
   const scope=seasonGameScope(g,matches.get(g.matchId)!),wins=runs.get(scope)??0;
   if(g.won)runs.set(scope,wins+1);
-  else if(talent?.kind==='axolotl'&&wins>=talent.value&&!revivedIn.has(activity)){effects.kept.add(key);effects.revived.add(key);revivedIn.add(activity)}
+  else if(bonus.keep!==undefined&&wins>=bonus.keep&&!revivedIn.has(activity)){effects.kept.add(key);effects.revived.add(key);revivedIn.add(activity)}
   else if(wins>=seasonPointsPolicy.streak.start&&claim(list,'streak',g.start,effects.consumed))effects.kept.add(key);
   else runs.set(scope,0);
  }
@@ -87,7 +89,7 @@ export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audit
 }
 /** One replay per realm ledger: the boards, the avatars and the shop all read the same result. */
 const cache=new WeakMap<RealmLedger,{s:unknown;now:number;effects:TalismanEffects}>();
-export function ledgerTalismanEffects(s:Pick<State,'players'|'events'|'matches'|'audits'>,ledger:RealmLedger,now:number){
+export function ledgerTalismanEffects(s:EffectState,ledger:RealmLedger,now:number){
  const hit=cache.get(ledger);if(hit&&hit.s===s&&hit.now===now)return hit.effects;
  const effects=talismanEffects(s,ledger.games,now);cache.set(ledger,{s,now,effects});return effects;
 }

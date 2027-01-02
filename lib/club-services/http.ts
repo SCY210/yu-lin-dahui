@@ -1,7 +1,6 @@
 import type {ClubActor} from './storage';
 import type {ClubWriteBody} from './commands';
 import type {DuelInput,GameReads} from './games';
-import {month} from '../domain/types';
 import {clubRefreshHeader,clubReceiptHeader,clubPartsHeader,clubPartsVersion} from '../contracts/club-parts';
 import {duelEntryKind,duelHeader,kindHeader,rewardSweepKind,warmKind,userHeader,writerHeader,isClubExport,type Transport} from './protocol';
 
@@ -10,6 +9,8 @@ type ClubHandlers={
  read:(req:Request,user:ClubActor)=>Promise<Response>;
  write:(user:ClubActor,body:ClubWriteBody,url:string)=>Promise<Response>;
  sweep:(now:number)=>Promise<boolean>;
+ /** 只把宗门资料读进内存，不拼网页要的那份。 */
+ warm:()=>Promise<unknown>;
  error:Failure;
 };
 const invalid=()=>new Response('bad request',{status:400});
@@ -92,12 +93,9 @@ export function createClubHandler(handlers:ClubHandlers):Transport{
   }
   const user=actor(req);
   if(!isClubActor(user))return invalid();
-  // 刚醒来还没读过资料时才预热：按本人本月的普通读取走一遍，丢掉结果。只读、不占写队列，也不返回资料。
+  // 刚醒来还没读过资料时才预热。只读、不占写队列，也不返回资料；同时来的正常读取会等同一次读库。
   if(kind===warmKind&&req.method==='POST'){
-   if(!loaded)try{
-    const now=month(Date.now()),view=await handlers.read(new Request('https://club-reader.internal/api/club?month='+now+'&year='+now.slice(0,4),{headers:{[clubPartsHeader]:clubPartsVersion+':'}}),user);
-    loaded||=view.ok;await view.body?.cancel();
-   }catch{/* 随后的正常读取会照常报错 */}
+   if(!loaded)try{await handlers.warm();loaded=true}catch{/* 随后的正常读取会照常报错 */}
    return new Response(null,{status:204});
   }
   if(kind==='club'&&req.method==='GET'&&!isClubExport(new URL(req.url))){

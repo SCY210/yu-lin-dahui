@@ -6,6 +6,7 @@ import {guestIds,isGuest} from './guests';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type Match,type State} from './types';
 import {battleMarks,carriedAt,markOf,petBondBonus,petCarriers} from './pet-buffs';
+import type {OldBonuses,WithOldBonuses} from './old-bonuses';
 
 import {bondTiers,bondTierIndex,bondGamePoints,bondWinPoints,giftNoticeDays,recordedGiftPoints,type BondRow,type BondPair,type GiftNotice,type GiftRecord,type MatchBondTiers,type MatchBondSide} from './bond-tiers';
 export * from './bond-tiers';
@@ -20,16 +21,17 @@ function giftRows(s:Pick<State,'treasureLedger'|'treasureOrders'>,playerId:strin
 
 /** Every member this player has a bond with, strongest first. Partner games and gifts are replayed in time order so each
  * game gets the boost of the stage the pair had reached by then. Both members of a pair derive the same score. */
-type BondState=Pick<State,'matches'|'players'|'accounts'|'treasureLedger'|'treasureOrders'>;
+type BondState=Pick<State,'matches'|'players'|'accounts'|'treasureLedger'|'treasureOrders'>&WithOldBonuses;
 type BondGift=Pick<State['treasureLedger'][number],'playerId'|'giftTo'|'giftFrom'|'giftValue'|'giftAffinity'|'delta'|'at'|'requestId'>;
 /** Only immutable replay facts enter the shared cache, never a request's State or mutable match arrays. */
-/** `pets`: the players who carried a hatched pet when the match started, for the 灵宠 道缘 bonus (lib/domain/pet-buffs.ts). */
-function bondMatches(matches:Match[],players:BondState['players']){
- const carriers=petCarriers(players),marks=carriers.size?battleMarks(players,matches):undefined;
+/** `pets`: the players who carried a hatched pet when the match started, for the 灵宠 道缘 bonus (lib/domain/pet-buffs.ts);
+ * once the 灵宠 records are gone, as written down in `old` (lib/domain/old-bonuses.ts). */
+function bondMatches(matches:Match[],players:BondState['players'],old?:OldBonuses){
+ const carriers:ReturnType<typeof petCarriers>=old?new Map():petCarriers(players),marks=carriers.size?battleMarks(players,matches):undefined;
  // 斗法: a pet knocked out sits its owner's next activity out (lib/domain/pet-buffs.ts battleMarks)
  const carrying=(id:string,m:Match)=>{const c=carriedAt(carriers.get(id),m.start??m.end!);return !!c&&!markOf(marks!,id,m.eventId,c.pet.id).wounded};
  return matches.map(m=>({id:m.id,eventId:m.eventId,end:m.end!,a:[...m.a],b:[...m.b],games:gameFacts(m).map(g=>({index:g.index,winner:g.winner})),
-  pets:carriers.size?[...m.a,...m.b].filter(id=>carriers.has(id)&&carrying(id,m)):[]}));
+  pets:old?old.bonds[m.id]??[]:carriers.size?[...m.a,...m.b].filter(id=>carriers.has(id)&&carrying(id,m)):[]}));
 }
 /** Partners who both carry a pet and win a game together gain petBondBonus.points each, at most perEvent times an activity. */
 function petBond(counts:Map<string,number>,m:BondMatch,x:string,y:string,won:boolean){
@@ -40,7 +42,7 @@ function petBond(counts:Map<string,number>,m:BondMatch,x:string,y:string,won:boo
 }
 type BondMatch=ReturnType<typeof bondMatches>[number];
 export function bondRows(s:BondState,playerId:string,matches:Match[]=finished(s as State)):BondRow[]{
- return replayBondRows(playerId,bondMatches(matches.filter(m=>m.a.includes(playerId)||m.b.includes(playerId)),s.players),giftRows(s,playerId),guestIds(s));
+ return replayBondRows(playerId,bondMatches(matches.filter(m=>m.a.includes(playerId)||m.b.includes(playerId)),s.players,s.settings?.oldBonuses),giftRows(s,playerId),guestIds(s));
 }
 function replayBondRows(playerId:string,matches:BondMatch[],gifts:BondGift[],guests:Set<string>):BondRow[]{
  const steps:{at:number;order:string;other:string;points:(score:number)=>number;game?:boolean;won?:boolean;sent?:number;received?:number}[]=[];
@@ -102,7 +104,7 @@ export function giftHistory(s:Pick<State,'treasureLedger'|'treasureOrders'>,limi
 /** Every pair of members with a bond, strongest first, replayed the same way as `bondRows` so both agree. */
 export function bondPairs(s:BondState,matches:Match[]=finished(s as State)):BondPair[]{
  const cancelled=new Set(s.treasureOrders.filter(o=>o.status==='cancelled').map(o=>o.id));
- return replayBondPairs(bondMatches(matches,s.players),s.treasureLedger.filter(r=>r.giftTo&&!(r.orderId&&cancelled.has(r.orderId))),guestIds(s));
+ return replayBondPairs(bondMatches(matches,s.players,s.settings?.oldBonuses),s.treasureLedger.filter(r=>r.giftTo&&!(r.orderId&&cancelled.has(r.orderId))),guestIds(s));
 }
 function replayBondPairs(matches:BondMatch[],gifts:BondGift[],guests:Set<string>):BondPair[]{
  const steps:{at:number;order:string;key:string;game?:boolean;won?:boolean;gift?:number;giftPoints?:number;pet?:number}[]=[];
@@ -131,7 +133,7 @@ function replayBondPairs(matches:BondMatch[],gifts:BondGift[],guests:Set<string>
 /** Viewer-independent indexed facts. Pair replay is shared by administrative views and visible-lineup tiers.
  * Keep each ledger side independent: legacy gifts may be asymmetric. Raw pair facts never become a public list. */
 export function bondHistory(s:BondState){
- const matches=bondMatches(finished(s as State),s.players),guests=guestIds(s),byPlayer=new Map<string,BondMatch[]>(),gifts=new Map<string,BondGift[]>(),allGifts:BondGift[]=[];
+ const matches=bondMatches(finished(s as State),s.players,s.settings?.oldBonuses),guests=guestIds(s),byPlayer=new Map<string,BondMatch[]>(),gifts=new Map<string,BondGift[]>(),allGifts:BondGift[]=[];
  for(const match of matches)for(const id of new Set([...match.a,...match.b])){
   const rows=byPlayer.get(id);if(rows)rows.push(match);else byPlayer.set(id,[match]);
  }

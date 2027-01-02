@@ -48,7 +48,7 @@ test('游戏查询和俱乐部读写能在普通 Node 分开运行，保留权�
  const club=createClubHandler({
   read:async(req,user)=>clubFullRead(req,user,await clubReadContext(req,user)),
   write:createClubWriter(store,async()=>false),
-  sweep:now=>runRewardSchedules(store,now),error,
+  sweep:now=>runRewardSchedules(store,now),warm:async()=>{},error,
  });
  const games=createGameHandler(createGameReads({
   hasMember:async id=>!!(await store.version(id)).account,
@@ -124,7 +124,7 @@ test('发奖和写入共用队列，读取不排队，失败不阻塞下一项',
  let start!:()=>void,release!:()=>void;
  const started=new Promise<void>(r=>{start=r}),gate=new Promise<void>(r=>{release=r});
  const club=createClubHandler({
-  read:async()=>{sequence.push('读');return Response.json({})},
+  warm:async()=>{},read:async()=>{sequence.push('读');return Response.json({})},
   write:async(_,body)=>{
    sequence.push(body.action);
    if(body.action==='先写'){start();await gate;throw Error('模拟失败')}
@@ -144,20 +144,20 @@ test('发奖和写入共用队列，读取不排队，失败不阻塞下一项',
 });
 
 test('预热只在读取服务还没读过资料时读一次，不返回资料，也不接受没有身份的请求',async()=>{
- const seen:string[]=[];
- let fail=true;
+ let fail=true,warmed=0,reads=0;
  const build=()=>createClubHandler({
-  read:async(req,user)=>{seen.push(user.userId+' '+new URL(req.url).search+' '+req.headers.get('X-Club-Parts'));if(fail)throw new Error('暂时读不到');return Response.json({secret:1})},
+  read:async()=>{reads++;return Response.json({secret:1})},
+  warm:async()=>{warmed++;if(fail)throw new Error('暂时读不到')},
   write:async()=>assert.fail('预热不能写入'),sweep:async()=>assert.fail('预热不能发奖'),error,
  });
  const handler=build(),client=createReaderClient({club:handler,games:handler});
- await client.warm(actor);assert.equal(seen.length,1,'读取失败不影响打开网页');
+ await client.warm(actor);assert.equal(warmed,1,'读取失败不影响打开网页');
  fail=false;await client.warm(actor);await client.warm(actor);
- assert.equal(seen.length,2,'读过一次就不再重复');assert.match(seen[1],/^member1 \?month=\d{4}-\d{2}&year=\d{4} 1:$/);
+ assert.equal(warmed,2,'读过一次就不再重复');assert.equal(reads,0,'预热不拼网页');
  const post=(headers:Record<string,string>)=>new Request('https://club-reader.internal/warm',{method:'POST',headers:{[kindHeader]:'warm',...headers}});
  const raw=await handler(post({[userHeader]:encodeURIComponent(JSON.stringify(actor))}));assert.equal(raw.status,204);assert.equal(await raw.text(),'');
  assert.equal((await handler(post({}))).status,400);
- const read=build();seen.length=0;
+ const read=build();warmed=0;
  await createReaderClient({club:read,games:read}).read('club',request(),actor);await createReaderClient({club:read,games:read}).warm(actor);
- assert.equal(seen.length,1,'已经有人正常读过就不用预热');
+ assert.deepEqual([reads,warmed],[1,0],'已经有人正常读过就不用预热');
 });

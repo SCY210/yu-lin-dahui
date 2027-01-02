@@ -48,7 +48,8 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
  // 灵宠搬到寻灵以后（lib/pet-freeze.ts）这里不再跑任何灵宠结算，灵宠资料只读。
- const frozen=await petsFrozen();
+ // 旧灵宠资料删掉以后（lib/domain/old-bonuses.ts），就算开关不在了也不能再跑：那些一次性迁移会把它们当新的重做一遍。
+ const frozen=!!state.settings.oldBonuses||await petsFrozen();
  let slotsChanged=false;
  if(!frozen)for(const p of state.players)if(p.pets&&settlePetSlots(p.pets,storageClock(state,p,now)))slotsChanged=true;
  const launchGiftsChanged=!frozen&&grantPetLaunchGifts(state,now),deputyGiftChanged=!frozen&&[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now),grantHostRaidTeam(state,now)].some(Boolean),levelCurveChanged=!frozen&&migratePetLevelCurve(state,now),levelBaselineChanged=!frozen&&[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=!frozen&&[slotsChanged,autoCarry(state,now),advancePetRaid(state,now),advancePetCup(state,now)].some(Boolean);

@@ -112,8 +112,10 @@ function rewardEntitlements(s:State,now:number,ledger?:RealmLedger){
 const gameOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompare(b.matchId)||a.gameIndex-b.gameIndex;
 /** 灵宠加成，只到 petPlayCutoff 为止 (lib/domain/pet-buffs.ts, docs/PETS.md): 陪伴羽币 for taking part with a hatched pet carried when the
  * activity started, and the coin talents of a grown one. Activities are worked out in the order they started, so the
- * weekly limits go to the earliest ones; a limit counts only what was actually paid. */
+ * weekly limits go to the earliest ones; a limit counts only what was actually paid. Once the 灵宠 records are gone
+ * (settings.oldBonuses, lib/domain/old-bonuses.ts) what was paid stands as it is. */
 function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<string>,index:ParticipationIndex,rated:RealmLedger,prior:ReadonlyMap<string,number>){
+ if(s.settings.oldBonuses)return (s.treasureRewardClaims??[]).filter(row=>row.source==='pet'&&row.amount>0);
  const pets=petCarriers(s.players),claims:TreasureRewardClaim[]=[];if(!pets.size)return claims;
  const weekly=new Map<string,number>(),ordered=[...events.values()].sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id)),marks=battleMarks(s.players,s.matches);
  // 仅在该球友有天赋时，为他按活动建一次索引，避免每场都扫描整份战绩。

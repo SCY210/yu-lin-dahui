@@ -64,6 +64,7 @@ export type AutomaticCoinPolicy={version:'win-points-v1';activatedAt:number;excl
 export type Settings={
  /** 羽币和灵兽币分开的那一刻（lib/domain/pet-coin-split.ts）：之前的羽币已全部转成灵兽币，只做一次。 */
  petCoinSplitAt?:number;
+ /** 灵宠分家前打球加成的结果（lib/domain/old-bonuses.ts）；有它就不再读灵宠资料。 */oldBonuses?:import('./old-bonuses').OldBonuses;
  rewardSchedules?:import("./reward-schedules").RewardSchedule[];rewardScheduleNext?:number;
  /** 暮羽异闻单独的马德里当地周表；未设置按默认，空表暂停入场。 */
  petDungeonHours?:{revision:number;windows?:import('./pet-win-windows').PetWinWindow[]};
