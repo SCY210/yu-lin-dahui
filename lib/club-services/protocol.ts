@@ -2,7 +2,7 @@
 export type ClubReadKind='club'|'raid'|'garden';
 export const userHeader='X-Club-Reader-User',kindHeader='X-Club-Reader-Kind';
 export const writerHeader='X-Club-Writer',duelHeader='X-Club-Duel-Entry';
-export const duelEntryKind='duel-entry',rewardSweepKind='reward-schedule-sweep';
+export const duelEntryKind='duel-entry',rewardSweepKind='reward-schedule-sweep',warmKind='warm';
 export type Transport=(request:Request)=>Promise<Response>;
 export type ReaderTargets={club:Transport;games:Transport};
 

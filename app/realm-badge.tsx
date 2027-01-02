@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useId,useRef,useState,type CSSProperties,type RefObject,type SVGProps} from 'react';
+import {useEffect,useId,useRef,useState,type CSSProperties,type ReactNode,type RefObject,type SVGProps} from 'react';
 import {realmPolicy, type RealmName} from '@/lib/domain/realm-rating';
 import './realm-badge.css';
 
@@ -32,6 +32,15 @@ export function getRankByRealm(realm: string): {rank: RankInfo; level: number} {
   const norm = realm.trim().replace(/^练气$/, '炼气');
   const rank = RANKS.find(r => r.n === norm) ?? RANKS[0];
   return {rank, level: rank.k};
+}
+
+/**
+ * 会动的部件各占一层（单独的 svg 或 span），整层交给显卡转动、缩放、变淡。
+ * 放在同一张 svg 里转的话，每一帧都要在主线程重画，一屏四枚徽章就能占满手机的一个核心。
+ * 每层都铺满印章，200×200 的坐标和整张图一致；缩放中心不在正中时用 at 写明。
+ */
+function Layer({on = '', at, delay, style, children}: {on?: string; at?: [number, number]; delay?: string; style?: CSSProperties; children: ReactNode}) {
+  return <svg viewBox="0 0 200 200" className={'rb-l' + (on && ' ' + on)} style={at || delay || style ? {...(at && {transformOrigin: `${at[0] / 2}% ${at[1] / 2}%`}), ...(delay && {'--rb-delay': delay}), ...style} as CSSProperties : undefined}>{children}</svg>;
 }
 
 const PAPER = '#fffaf0';
@@ -71,19 +80,16 @@ function voidRing(scale: number) {
   return circle(outer) + ' ' + circle(inner);
 }
 
-/** Orbit ring with one node per realm level: the tier count stays readable at a glance.
+/** The orbit's nodes, one per realm level, on the ring drawn with the seal: the tier count stays readable at a glance.
  * It rests at 炼气 and turns faster with every realm; 化神 nodes are gold, 炼虚 nodes moon-silver beads. */
 function Orbit({level, rank}: {level: number; rank: RankInfo}) {
   return (
-    <>
-      <circle cx="100" cy="100" r="93" fill="none" stroke={level === 6 ? rank.l : level === 5 ? rank.r : rank.c} strokeOpacity={level >= 5 ? 0.7 : 0.32} strokeWidth="2.5" />
-      <g className="rb-o rb-orbit">
-        {Array.from({length: rank.k}, (_, i) => {
-          const [cx, cy] = polar(93, -90 + i * 360 / rank.k);
-          return <circle key={i} cx={cx} cy={cy} r="7.5" fill={level >= 5 ? rank.r : rank.c} stroke={level === 6 ? rank.c : PAPER} strokeWidth="3" />;
-        })}
-      </g>
-    </>
+    <Layer on="rb-orbit">
+      {Array.from({length: rank.k}, (_, i) => {
+        const [cx, cy] = polar(93, -90 + i * 360 / rank.k);
+        return <circle key={i} cx={cx} cy={cy} r="7.5" fill={level >= 5 ? rank.r : rank.c} stroke={level === 6 ? rank.c : PAPER} strokeWidth="3" />;
+      })}
+    </Layer>
   );
 }
 
@@ -100,22 +106,24 @@ function Orbit({level, rank}: {level: number; rank: RankInfo}) {
 function Core({level, rank}: {level: number; rank: RankInfo}) {
   if (level === 0) {
     return (
-      <g fill={PAPER}>
-        <path d="M56 146 Q100 118 144 146Z" />
-        <g className="rb-breathe">
+      <>
+        <Layer><path d="M56 146 Q100 118 144 146Z" fill={PAPER} /></Layer>
+        <Layer on="rb-breathe" at={[100, 95]}>
           <path d="M101 134 Q96 107 116 83" fill="none" stroke={PAPER} strokeWidth="9" strokeLinecap="round" />
-          <path d="M104 101 Q99 64 145 56 Q143 98 104 101Z M99 116 Q62 118 55 80 Q94 80 99 116Z" />
-        </g>
-      </g>
+          <path d="M104 101 Q99 64 145 56 Q143 98 104 101Z M99 116 Q62 118 55 80 Q94 80 99 116Z" fill={PAPER} />
+        </Layer>
+      </>
     );
   }
   if (level === 1) {
     const spiral = 'M100 100 A5 5 0 0 1 110 100 A10 10 0 0 1 90 100 A15 15 0 0 1 120 100 A20 20 0 0 1 80 100 A25 25 0 0 1 130 100 A30 30 0 0 1 70 100';
     return (
       <>
-        <path d={spiral} fill="none" stroke={PAPER} strokeOpacity="0.3" strokeWidth="7" strokeLinecap="round" />
-        <path d={spiral} fill="none" stroke={PAPER} strokeWidth="7" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" className="rb-draw" />
-        <circle cx="100" cy="100" r="6" fill={PAPER} className="rb-pl" />
+        <Layer>
+          <path d={spiral} fill="none" stroke={PAPER} strokeOpacity="0.3" strokeWidth="7" strokeLinecap="round" />
+          <path d={spiral} fill="none" stroke={PAPER} strokeWidth="7" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" className="rb-draw" />
+        </Layer>
+        <Layer on="rb-pl"><circle cx="100" cy="100" r="6" fill={PAPER} /></Layer>
       </>
     );
   }
@@ -125,9 +133,9 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
     return (
       <>
         {bars.map((bar, i) => (
-          <rect key={i} x={100 - bar.w / 2} y={bar.y} width={bar.w} height="12" rx="2.5" fill={PAPER} className="rb-rise" style={{'--rb-delay': `${i * 0.6}s`} as CSSProperties} />
+          <Layer key={i} on="rb-rise" delay={`${i * 0.6}s`}><rect x={100 - bar.w / 2} y={bar.y} width={bar.w} height="12" rx="2.5" fill={PAPER} /></Layer>
         ))}
-        <path d="M100 62 L100 74" stroke={PAPER} strokeWidth="6" strokeLinecap="round" className="rb-pl" />
+        <Layer on="rb-pl" at={[100, 68]}><path d="M100 62 L100 74" stroke={PAPER} strokeWidth="6" strokeLinecap="round" /></Layer>
       </>
     );
   }
@@ -135,12 +143,14 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
   if (level === 3) {
     return (
       <>
-        <circle cx="100" cy="100" r="42" fill="none" stroke={PAPER} strokeOpacity="0.85" strokeWidth="4.5" strokeDasharray="11 7" className="rb-o rb-spinr" />
-        <g className="rb-breathe">
-          <circle cx="100" cy="100" r="25" fill={PAPER} />
-          <circle cx="100" cy="100" r="15" fill={rank.l} />
-          <path d="M100 85 A7.5 7.5 0 0 1 100 100 A7.5 7.5 0 0 0 100 115" fill="none" stroke={rank.d} strokeOpacity="0.6" strokeWidth="3.5" strokeLinecap="round" className="rb-o rb-fast" />
-        </g>
+        <Layer on="rb-spinr"><circle cx="100" cy="100" r="42" fill="none" stroke={PAPER} strokeOpacity="0.85" strokeWidth="4.5" strokeDasharray="11 7" /></Layer>
+        <span className="rb-l rb-breathe">
+          <Layer>
+            <circle cx="100" cy="100" r="25" fill={PAPER} />
+            <circle cx="100" cy="100" r="15" fill={rank.l} />
+          </Layer>
+          <Layer on="rb-fast"><path d="M100 85 A7.5 7.5 0 0 1 100 100 A7.5 7.5 0 0 0 100 115" fill="none" stroke={rank.d} strokeOpacity="0.6" strokeWidth="3.5" strokeLinecap="round" /></Layer>
+        </span>
       </>
     );
   }
@@ -148,12 +158,12 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
   if (level === 4) {
     return (
       <>
-        <circle cx="100" cy="100" r="47" fill="none" stroke={PAPER} strokeOpacity="0.55" strokeWidth="3.5" strokeDasharray="4 8" strokeLinecap="round" className="rb-o rb-spinr" />
-        <g className="rb-breathe">
+        <Layer on="rb-spinr"><circle cx="100" cy="100" r="47" fill="none" stroke={PAPER} strokeOpacity="0.55" strokeWidth="3.5" strokeDasharray="4 8" strokeLinecap="round" /></Layer>
+        <Layer on="rb-breathe" at={[100, 98]}>
           <circle cx="100" cy="79" r="12" fill={PAPER} />
           <path d="M100 96 C115 96 123 116 127 129 L73 129 C77 116 85 96 100 96Z" fill={PAPER} />
           <circle cx="100" cy="114" r="5" fill={rank.c} />
-        </g>
+        </Layer>
       </>
     );
   }
@@ -161,54 +171,62 @@ function Core({level, rank}: {level: number; rank: RankInfo}) {
   if (level === 6) {
     return (
       <>
-        <g className="rb-o rb-void-spikes">
-          {Array.from({length: 16}, (_, i) => {
-            const angle = -90 + i * 22.5, long = i % 2 === 0;
-            const [x1, y1] = polar(81, angle), [x2, y2] = polar(long ? 97 : 89, angle);
-            return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={rank.l} strokeWidth={long ? 3.5 : 2.5} strokeLinecap="round" className="rb-ray" style={{'--rb-delay': `${(i % 4) * 0.45}s`} as CSSProperties} />;
-          })}
-        </g>
-        <circle cx="100" cy="100" r="33" fill="none" stroke={rank.r} strokeWidth="4" className="rb-o rb-void-pulse" />
-        <circle cx="100" cy="100" r="33" fill={rank.d} className="rb-void-core" />
-        <circle cx="100" cy="100" r="33" fill="none" stroke={rank.r} strokeWidth="3" />
-        <circle cx="100" cy="100" r="25" fill="none" stroke={rank.l} strokeOpacity="0.5" strokeWidth="1.5" strokeDasharray="2 5" strokeLinecap="round" className="rb-o rb-spinr" />
-        {VOID_DUST.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill={rank.l} className="rb-twinkle" style={{'--rb-delay': `${i * 0.7}s`} as CSSProperties} />)}
-        <g className="rb-breathe">
-          <path d="M100 86 L103 97 L114 100 L103 103 L100 114 L97 103 L86 100 L97 97Z" fill={PAPER} />
-          <circle cx="100" cy="100" r="4" fill={rank.r} className="rb-pl" />
-        </g>
-        <g className="rb-o rb-void-stars">
+        <span className="rb-l rb-void-spikes">
+          {[0, 1, 2, 3].map(beat => <Layer key={beat} on="rb-ray" delay={`${beat * 0.45}s`}>
+            {[0, 4, 8, 12].map(step => {
+              const i = beat + step, angle = -90 + i * 22.5, long = i % 2 === 0;
+              const [x1, y1] = polar(81, angle), [x2, y2] = polar(long ? 97 : 89, angle);
+              return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={rank.l} strokeWidth={long ? 3.5 : 2.5} strokeLinecap="round" />;
+            })}
+          </Layer>)}
+        </span>
+        <Layer on="rb-void-pulse"><circle cx="100" cy="100" r="33" fill="none" stroke={rank.r} strokeWidth="4" /></Layer>
+        <Layer>
+          <circle cx="100" cy="100" r="33" fill={rank.d} className="rb-void-core" />
+          <circle cx="100" cy="100" r="33" fill="none" stroke={rank.r} strokeWidth="3" />
+        </Layer>
+        <Layer on="rb-spinr"><circle cx="100" cy="100" r="25" fill="none" stroke={rank.l} strokeOpacity="0.5" strokeWidth="1.5" strokeDasharray="2 5" strokeLinecap="round" /></Layer>
+        {VOID_DUST.map(([x, y, r], i) => <Layer key={i} on="rb-twinkle" delay={`${i * 0.7}s`}><circle cx={x} cy={y} r={r} fill={rank.l} /></Layer>)}
+        <span className="rb-l rb-breathe">
+          <Layer><path d="M100 86 L103 97 L114 100 L103 103 L100 114 L97 103 L86 100 L97 97Z" fill={PAPER} /></Layer>
+          <Layer on="rb-pl"><circle cx="100" cy="100" r="4" fill={rank.r} /></Layer>
+        </span>
+        <Layer on="rb-void-stars">
           {Array.from({length: 9}, (_, i) => {
             const [x, y] = polar(56, -90 + i * 40), s = i % 3 === 0 ? 6 : 4;
             return <path key={i} d={`M${x} ${f(y - s)} L${f(x + s * 0.3)} ${f(y - s * 0.3)} L${f(x + s)} ${y} L${f(x + s * 0.3)} ${f(y + s * 0.3)} L${x} ${f(y + s)} L${f(x - s * 0.3)} ${f(y + s * 0.3)} L${f(x - s)} ${y} L${f(x - s * 0.3)} ${f(y - s * 0.3)}Z`} fill={PAPER} fillOpacity={i % 3 === 0 ? 1 : 0.7} />;
           })}
-        </g>
-        <g className="rb-o rb-comet">
+        </Layer>
+        <Layer on="rb-comet">
           <path d={`M${polar(56, -90).join(' ')} A56 56 0 0 1 ${polar(56, -20).join(' ')}`} fill="none" stroke={PAPER} strokeOpacity="0.85" strokeWidth="5" strokeLinecap="round" pathLength={1} strokeDasharray="0.02 0.06 0.05 0.05 0.82 1" />
           <circle cx={polar(56, -20)[0]} cy={polar(56, -20)[1]} r="5.5" fill={PAPER} />
-        </g>
+        </Layer>
       </>
     );
   }
 
   return (
     <>
-      <g className="rb-o rb-rays">
-        {Array.from({length: 24}, (_, i) => {
-          const angle = -90 + 7.5 + i * 15, end = i % 2 ? 87 : 92;
-          const [x1, y1] = polar(81, angle), [x2, y2] = polar(end, angle);
-          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={rank.r} strokeWidth={i % 2 ? 3 : 4.5} strokeLinecap="round" className="rb-ray" style={{'--rb-delay': `${(i % 6) * 0.3}s`} as CSSProperties} />;
-        })}
-      </g>
-      <path d="M56 100 Q100 64 144 100 Q100 136 56 100Z" fill={PAPER} stroke={rank.r} strokeWidth="3.5" strokeLinejoin="round" />
-      <circle cx="100" cy="100" r="17" fill={rank.r} className="rb-pl" />
-      <ellipse cx="100" cy="100" rx="4" ry="12" fill={rank.d} />
-      <circle cx="106" cy="94" r="3.2" fill={PAPER} />
+      <span className="rb-l rb-rays">
+        {[0, 1, 2, 3, 4, 5].map(beat => <Layer key={beat} on="rb-ray" delay={`${beat * 0.3}s`}>
+          {[0, 6, 12, 18].map(step => {
+            const i = beat + step, angle = -90 + 7.5 + i * 15, end = i % 2 ? 87 : 92;
+            const [x1, y1] = polar(81, angle), [x2, y2] = polar(end, angle);
+            return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={rank.r} strokeWidth={i % 2 ? 3 : 4.5} strokeLinecap="round" />;
+          })}
+        </Layer>)}
+      </span>
+      <Layer><path d="M56 100 Q100 64 144 100 Q100 136 56 100Z" fill={PAPER} stroke={rank.r} strokeWidth="3.5" strokeLinejoin="round" /></Layer>
+      <Layer on="rb-pl"><circle cx="100" cy="100" r="17" fill={rank.r} /></Layer>
+      <Layer>
+        <ellipse cx="100" cy="100" rx="4" ry="12" fill={rank.d} />
+        <circle cx="106" cy="94" r="3.2" fill={PAPER} />
+      </Layer>
       {ARCS.map((d, i) => (
-        <g key={i} className="rb-arc" style={{'--rb-arc': `${ARC_RHYTHM[i][0]}s`, '--rb-delay': `${ARC_RHYTHM[i][1]}s`} as CSSProperties}>
+        <Layer key={i} on="rb-arc" delay={`${ARC_RHYTHM[i][1]}s`} style={{'--rb-arc': `${ARC_RHYTHM[i][0]}s`} as CSSProperties}>
           <path d={d} className="rb-arc-glow" fill="none" stroke={rank.r} strokeOpacity="0.55" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
           <path d={d} className="rb-arc-core" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
+        </Layer>
       ))}
     </>
   );
@@ -226,28 +244,31 @@ export function RealmInsigniaSvg({level, rank}: {level: number; rank: RankInfo})
   const id = useId().replace(/[^\w-]/g, '');
   const gradient = `rb-g-${id}`, glow = `rb-h-${id}`;
   return (
-    <svg viewBox="0 0 200 200" className="rb-svg" aria-hidden="true">
-      <defs>
-        <linearGradient id={gradient} x1="0.15" y1="0.05" x2="0.85" y2="0.95">
-          <stop offset="0" stopColor={rank.l} />
-          <stop offset="0.5" stopColor={rank.c} />
-          <stop offset="1" stopColor={rank.d} />
-        </linearGradient>
-        {level >= 3 && (
+    <>
+      {level >= 3 && <Layer on="rb-glow">
+        <defs>
           <radialGradient id={glow}>
             <stop offset="0.6" stopColor={level >= 5 ? rank.r : rank.c} stopOpacity="0.55" />
             <stop offset="1" stopColor={level >= 5 ? rank.r : rank.c} stopOpacity="0" />
           </radialGradient>
-        )}
-      </defs>
-      {level >= 3 && <circle cx="100" cy="100" r="100" fill={`url(#${glow})`} className="rb-glow" />}
+        </defs>
+        <circle cx="100" cy="100" r="100" fill={`url(#${glow})`} />
+      </Layer>}
+      {level > 0 && <Layer><circle cx="100" cy="100" r="93" fill="none" stroke={level === 6 ? rank.l : level === 5 ? rank.r : rank.c} strokeOpacity={level >= 5 ? 0.7 : 0.32} strokeWidth="2.5" /></Layer>}
       {level > 0 && <Orbit level={level} rank={rank} />}
-      <g className={level === 3 ? 'rb-o rb-sun' : level === 4 ? 'rb-o rb-lotus' : undefined}>
+      <Layer on={level === 3 ? 'rb-sun' : level === 4 ? 'rb-lotus' : ''}>
+        <defs>
+          <linearGradient id={gradient} x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+            <stop offset="0" stopColor={rank.l} />
+            <stop offset="0.5" stopColor={rank.c} />
+            <stop offset="1" stopColor={rank.d} />
+          </linearGradient>
+        </defs>
         <Seal level={level} fill={`url(#${gradient})`} stroke={rank.r} strokeWidth={level >= 5 ? 5 : 4} strokeLinejoin="round" />
         <Seal level={level} fill="none" scale={0.86} stroke={PAPER} strokeOpacity="0.45" strokeWidth="2.5" strokeLinejoin="round" />
-      </g>
+      </Layer>
       <Core level={level} rank={rank} />
-    </svg>
+    </>
   );
 }
 
@@ -332,6 +353,7 @@ function VoidSky() {
       </svg>
       </span>
       <span className="rb-cosmos" aria-hidden="true">{dots(6)}</span>
+      <span className="rb-edge" aria-hidden="true" />
     </>
   );
 }
@@ -342,19 +364,21 @@ const PLACEMENT: Pick<RankInfo, 'c' | 'l' | 'd' | 'r'> = {c: '#8a8174', l: '#ddd
 /** An uncarved seal: a dashed outline that slowly turns, one bead per placement game (filled once
  * settled) and the next bead pulsing; the centre breathes. */
 export function PlacementSealSvg({games, total}: {games: number; total: number}) {
+  const beads = Array.from({length: total}, (_, i) => {
+    const at = polar(60, -90 + i * 360 / total) as [number, number], done = i < games;
+    return {i, at, art: <circle key={i} cx={at[0]} cy={at[1]} r="11" fill={done ? PLACEMENT.r : PAPER} stroke={PLACEMENT.r} strokeOpacity={done ? 1 : 0.5} strokeWidth="4" />};
+  });
   return (
-    <svg viewBox="0 0 200 200" className="rb-svg" aria-hidden="true">
-      <circle cx="100" cy="100" r="88" fill={PAPER} stroke={PLACEMENT.c} strokeOpacity="0.18" strokeWidth="5" />
-      <circle cx="100" cy="100" r="88" fill="none" stroke={PLACEMENT.r} strokeWidth="5" strokeDasharray="15 11" strokeLinecap="round" className="rb-o rb-trace" />
-      {Array.from({length: total}, (_, i) => {
-        const [cx, cy] = polar(60, -90 + i * 360 / total), done = i < games;
-        return <circle key={i} cx={cx} cy={cy} r="11" fill={done ? PLACEMENT.r : PAPER} stroke={PLACEMENT.r} strokeOpacity={done ? 1 : 0.5} strokeWidth="4" className={i === games ? 'rb-pl' : undefined} />;
-      })}
-      <g className="rb-breathe">
+    <>
+      <Layer><circle cx="100" cy="100" r="88" fill={PAPER} stroke={PLACEMENT.c} strokeOpacity="0.18" strokeWidth="5" /></Layer>
+      <Layer on="rb-trace"><circle cx="100" cy="100" r="88" fill="none" stroke={PLACEMENT.r} strokeWidth="5" strokeDasharray="15 11" strokeLinecap="round" /></Layer>
+      <Layer>{beads.filter(bead => bead.i !== games).map(bead => bead.art)}</Layer>
+      {games < total && <Layer on="rb-pl" at={beads[games].at}>{beads[games].art}</Layer>}
+      <Layer on="rb-breathe">
         <circle cx="100" cy="100" r="22" fill={PLACEMENT.l} />
         <circle cx="100" cy="100" r="9" fill={PLACEMENT.c} />
-      </g>
-    </svg>
+      </Layer>
+    </>
   );
 }
 
@@ -411,7 +435,7 @@ export default function RealmBadge({realm, stage, className = ''}: {realm: strin
         {moteCount[level] > 0 && <span className="rb-motes">{dots(moteCount[level])}</span>}
       </span>
       <span className="rb-txt">
-        <strong className="rb-name">{realm}</strong>
+        <strong className="rb-name" data-name={realm}>{realm}</strong>
         {stage && <span className="rb-stage">· {stage}</span>}
       </span>
     </span>

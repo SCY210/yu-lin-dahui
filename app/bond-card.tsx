@@ -1,7 +1,7 @@
 'use client';
 import {Gift,HeartHandshake} from 'lucide-react';
 import {productGiftPoints,bondGamePoints,bondTierIndex,bondTiers,bondWinPoints,type BondRow} from '../lib/domain/bond-tiers';
-import {choice,number,text,type Field} from './ui';
+import {choice,number,text,type Field} from './form-fields';
 import {hornDuration} from '../lib/domain/horn';
 import {showError} from './error-dialog';
 import './bond.css';

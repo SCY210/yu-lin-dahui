@@ -19,6 +19,8 @@ export function forgetPetFreeze(){cached=undefined}
 
 const stable=(v:unknown):string=>v===null||typeof v!=='object'?JSON.stringify(v)??'null':Array.isArray(v)?`[${v.map(stable).join(',')}]`
  :`{${Object.keys(v as object).filter(k=>(v as Record<string,unknown>)[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+stable((v as Record<string,unknown>)[k])).join(',')}}`;
+/** 内容相同就算没变。写入的副本大多与原值同序，先比原文，只有不同才按键名排序再比一次。 */
+const unchanged=(a:unknown,b:unknown)=>a===b||JSON.stringify(a)===JSON.stringify(b)||stable(a)===stable(b);
 /** 灵宠相关的设置：和导入脚本 scripts/split/pet-split.mjs 用同一条规则。 */
 export const isPetSettingKey=(key:string)=>/^pet|^lingxu$|^lingyuan$|^tarn/.test(key);
 type RewardPlan=NonNullable<State['settings']['rewardSchedules']>[number];
@@ -27,11 +29,11 @@ export const isPetRewardPlan=(plan:RewardPlan)=>{const r=plan.reward as {currenc
 /** 这次写入改了哪样灵宠数据；没改就是 null。 */
 export function petChangeIn(previous:State,next:State):string|null{
  const before=new Map(previous.players.map(p=>[p.id,p.pets]));
- for(const p of next.players)if(stable(p.pets)!==stable(before.get(p.id)))return '灵宠';
+ for(const p of next.players)if(!unchanged(p.pets,before.get(p.id)))return '灵宠';
  const known=new Set(previous.treasureLedger.map(r=>r.id));
  if(next.treasureLedger.some(r=>r.currency==='pet'&&!known.has(r.id)))return '灵兽币';
  const a=previous.settings as Record<string,unknown>,b=next.settings as Record<string,unknown>;
- for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(isPetSettingKey(k)&&stable(a[k])!==stable(b[k]))return '灵宠设置';
+ for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(isPetSettingKey(k)&&!unchanged(a[k],b[k]))return '灵宠设置';
  const pet=(s:State)=>stable((s.settings.rewardSchedules??[]).filter(isPetRewardPlan))+stable((s.settings.redPackets??[]).filter(r=>r.currency==='pet'));
  if(pet(previous)!==pet(next))return '灵兽币红包或定时发放';
  return null;

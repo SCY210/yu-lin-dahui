@@ -27,7 +27,9 @@ function SkyCanvas({kind,fireworks,burstEvery}:{kind:SkyKind;fireworks:boolean;b
  useEffect(()=>{
   const canvas=ref.current,ctx=canvas?.getContext('2d');
   if(!canvas||!ctx||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-  let width=0,height=0,frame=0,last=0,nextBurst=0;
+  // 手机上每秒画 30 次就够顺。高刷新率的屏幕不限的话一秒要画 120 次，整屏清空重画很费电。
+  const gap=window.matchMedia?.('(pointer: coarse)').matches?1000/30:0;
+  let width=0,height=0,frame=0,timer:ReturnType<typeof setTimeout>|undefined,last=0,due=0,nextBurst=0;
   const bits:Bit[]=[],sparks:Spark[]=[],colors=kind==='none'?[]:palettes[kind];
   const bit=(top:boolean):Bit=>{
    const small=kind==='osmanthus';
@@ -50,6 +52,11 @@ function SkyCanvas({kind,fireworks,burstEvery}:{kind:SkyKind;fireworks:boolean;b
    if(kind==='osmanthus'){for(let k=0;k<4;k++){const a=k*Math.PI/2;ctx.ellipse(Math.cos(a)*b.size*.55,Math.sin(a)*b.size*.55,b.size*.5,b.size*.34,a,0,Math.PI*2)}return}
    ctx.moveTo(0,-b.size);ctx.bezierCurveTo(b.size*.9,-b.size*.7,b.size*.8,b.size*.6,0,b.size);ctx.bezierCurveTo(-b.size*.8,b.size*.6,-b.size*.9,-b.size*.7,0,-b.size);
   };
+  const next=(time:number)=>{
+   if(!gap){frame=requestAnimationFrame(draw);return}
+   due=due&&time-due<gap?due+gap:time+gap;
+   timer=setTimeout(()=>{if(!document.hidden)frame=requestAnimationFrame(draw)},Math.max(0,due-time-8));
+  };
   const draw=(time:number)=>{
    const dt=Math.min(.05,last?(time-last)/1000:0);last=time;ctx.clearRect(0,0,width,height);
    for(const b of bits){
@@ -70,12 +77,13 @@ function SkyCanvas({kind,fireworks,burstEvery}:{kind:SkyKind;fireworks:boolean;b
     ctx.globalCompositeOperation='source-over';
    }
    ctx.globalAlpha=1;
-   frame=requestAnimationFrame(draw);
+   next(time);
   };
-  const visible=()=>{cancelAnimationFrame(frame);last=0;if(!document.hidden)frame=requestAnimationFrame(draw)};
+  const stop=()=>{clearTimeout(timer);cancelAnimationFrame(frame)};
+  const visible=()=>{stop();last=due=0;if(!document.hidden)frame=requestAnimationFrame(draw)};
   resize();visible();
   window.addEventListener('resize',resize);document.addEventListener('visibilitychange',visible);
-  return ()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visible)};
+  return ()=>{stop();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visible)};
  },[kind,fireworks,burstEvery]);
  return <canvas ref={ref} className="festive-sky" aria-hidden="true"/>;
 }

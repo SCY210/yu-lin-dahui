@@ -142,3 +142,22 @@ test('发奖和写入共用队列，读取不排队，失败不阻塞下一项',
  assert.equal((await send('再写'))?.status,200);
  assert.deepEqual(sequence,['先写','读','发奖','再写']);
 });
+
+test('预热只在读取服务还没读过资料时读一次，不返回资料，也不接受没有身份的请求',async()=>{
+ const seen:string[]=[];
+ let fail=true;
+ const build=()=>createClubHandler({
+  read:async(req,user)=>{seen.push(user.userId+' '+new URL(req.url).search+' '+req.headers.get('X-Club-Parts'));if(fail)throw new Error('暂时读不到');return Response.json({secret:1})},
+  write:async()=>assert.fail('预热不能写入'),sweep:async()=>assert.fail('预热不能发奖'),error,
+ });
+ const handler=build(),client=createReaderClient({club:handler,games:handler});
+ await client.warm(actor);assert.equal(seen.length,1,'读取失败不影响打开网页');
+ fail=false;await client.warm(actor);await client.warm(actor);
+ assert.equal(seen.length,2,'读过一次就不再重复');assert.match(seen[1],/^member1 \?month=\d{4}-\d{2}&year=\d{4} 1:$/);
+ const post=(headers:Record<string,string>)=>new Request('https://club-reader.internal/warm',{method:'POST',headers:{[kindHeader]:'warm',...headers}});
+ const raw=await handler(post({[userHeader]:encodeURIComponent(JSON.stringify(actor))}));assert.equal(raw.status,204);assert.equal(await raw.text(),'');
+ assert.equal((await handler(post({}))).status,400);
+ const read=build();seen.length=0;
+ await createReaderClient({club:read,games:read}).read('club',request(),actor);await createReaderClient({club:read,games:read}).warm(actor);
+ assert.equal(seen.length,1,'已经有人正常读过就不用预热');
+});

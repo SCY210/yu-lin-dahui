@@ -116,3 +116,6 @@
  .ranking-card .ranking-result small{font-size:11px;line-height:1.35}
  .ranking-card .rv-breakdown-toggle{min-height:32px;font-size:12px;padding:0 2px}
 }
+/* 屏幕外的名次先不排版，滚到附近再画：一百多行从别的页面切回来时不再卡住。高度是手机上一行的估计，画过以后按实际高度记住。 */
+.ranking-card .leaderboard-row:nth-of-type(n+10){content-visibility:auto;contain-intrinsic-size:auto 84px}
+.ranking-card.rv-all-rows .leaderboard-row:nth-of-type(n+10){content-visibility:visible}

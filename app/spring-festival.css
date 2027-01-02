@@ -23,8 +23,9 @@ html.cny .shell .home-heading>.cny-hero{position:absolute;inset:0;pointer-events
 /* 福 on the palace lanterns, in gold. */
 .cny-hang.has-fu i::before{content:'福';position:absolute;left:0;right:0;top:21%;text-align:center;font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC','SimSun',serif;font-weight:700;font-size:calc(var(--size) * .42);line-height:1;color:#ffe08a;text-shadow:0 0 6px #ff9b3c99,0 1px 0 #6e1209}
 /* Gold 祥云 drifting along the foot. */
-.cny-clouds{position:absolute;left:0;right:0;bottom:0;height:30px;background:url('/festive/xiangyun.svg') 0 100%/160px 34px repeat-x;opacity:.9;animation:cny-drift 40s linear infinite}
-@keyframes cny-drift{from{background-position-x:0}to{background-position-x:160px}}
+.cny-clouds{position:absolute;left:0;right:0;bottom:0;height:30px;overflow:hidden;opacity:.9}
+.cny-clouds::before{content:'';position:absolute;inset:0 0 0 -160px;background:url('/festive/xiangyun.svg') 0 100%/160px 34px repeat-x;animation:cny-drift 40s linear infinite}
+@keyframes cny-drift{to{transform:translateX(160px)}}
 /* A branch of red plum rising from the bottom right corner up the right side, behind the medallion. */
 .cny-plum{position:absolute;right:-4px;bottom:calc(var(--plum-w,250px) * -.567 + 8px);width:var(--plum-w,250px);aspect-ratio:300/170;background:url('/festive/plum-branch.svg') right top/contain no-repeat;transform:rotate(74deg);transform-origin:100% 0;filter:drop-shadow(0 2px 3px #0000004d)}
 /* The year's zodiac animal in calligraphy on a red paper-cut medallion, its 干支 on a gold tag underneath. */
@@ -68,5 +69,5 @@ html.cny .xx-touch::before{border-color:#ff7a4c}
  .cny-plum{--plum-w:300px}
 }
 @media(prefers-reduced-motion:reduce){
- .cny-hang,.cny-hang i::after,.cny-clouds,html.cny .brand-logo::after{animation:none}
+ .cny-hang,.cny-hang i::after,.cny-clouds::before,html.cny .brand-logo::after{animation:none}
 }

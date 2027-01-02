@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {seasonPointsPolicy,type WinningStreaks} from '../lib/domain/season-points';
 import {useVisibleAvatarMotion} from '../lib/client/visible-avatar-motion';
 import {photoUrl} from '../lib/photo-url';
@@ -46,9 +46,19 @@ export const streakTiers=[
 export function streakTier(wins:number){let tier=0;streakTiers.forEach((t,i)=>{if(wins>=t.wins)tier=i+1});return tier}
 
 const r1=(n:number)=>Math.round(n*10)/10;
+/** 会动的部件各占一层，由显卡直接挪动。画在同一张 svg 里的话，每一帧都要在主线程重画整个头像。
+ * 每层都铺满头像外圈，坐标仍是 100×100，一个单位正好是 1%。 */
+function Layer({on='',style,children}:{on?:string;style?:CSSProperties;children:ReactNode}){
+ return <svg className={'af-layer'+(on&&' '+on)} viewBox="0 0 100 100" focusable="false" style={style}>{children}</svg>;
+}
 /** The frame follows the avatar: round in the classic theme, square in 水墨江湖 (CSS shows one of the two). */
 function Frame({className}:{className:string}){
  return <><circle className={className+' af-round'} cx="50" cy="50" r="37.5"/><rect className={className+' af-square'} x="12.5" y="12.5" width="75" height="75" rx="3"/></>;
+}
+/** 沿边框流动的光。圆框整圈转动；方框用一长一短两道光沿四边走。 */
+function Flow({tone}:{tone:'qi'|'gold'|'violet'}){
+ const flow='af-flow af-flow-'+tone;
+ return <><Layer on={flow+' af-round'}><circle cx="50" cy="50" r="37.5"/></Layer><Layer on={flow+' af-square af-beam'}><path d="M-7 0H7"/></Layer><Layer on={flow+' af-square af-beam af-beam-late'}><path d="M-3 0H3"/></Layer></>;
 }
 /** 如意云头: an auspicious cloud with a curl, drawn at the origin. */
 const CLOUD='M0 6 C-1 2 2 -1 5 0 C6 -3 10 -4 12 -1 C15 -3 19 0 17 4 C20 5 19 9 16 9 L2 9 C-1 9 -2 7 0 6Z';
@@ -60,20 +70,20 @@ const TRIGRAMS=['111','011','101','001','110','010','100','000'];
 
 function QiArt(){
  return <>
-  <Frame className="af-qi-ring"/>
-  <Frame className="af-flow af-flow-qi"/>
-  <g className="af-cloud af-cloud-a" transform="translate(3 5) scale(1.25)"><path d={CLOUD}/><path className="af-curl" d={CLOUD_CURL}/></g>
-  <g className="af-cloud af-cloud-b" transform="translate(97 84) scale(-1.15 1.15)"><path d={CLOUD}/><path className="af-curl" d={CLOUD_CURL}/></g>
-  <g className="af-motes">{[[24,20],[86,40],[16,70],[64,92]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="1.5" style={{'--af-delay':(i*0.6)+'s'} as CSSProperties}/>)}</g>
+  <Layer on="af-breathe"><Frame className="af-qi-ring"/></Layer>
+  <Flow tone="qi"/>
+  <Layer on="af-cloud-a"><g className="af-cloud" transform="translate(3 5) scale(1.25)"><path d={CLOUD}/><path className="af-curl" d={CLOUD_CURL}/></g></Layer>
+  <Layer on="af-cloud-b"><g className="af-cloud" transform="translate(97 84) scale(-1.15 1.15)"><path d={CLOUD}/><path className="af-curl" d={CLOUD_CURL}/></g></Layer>
+  {[[24,20],[86,40],[16,70],[64,92]].map(([x,y],i)=><Layer key={i} on="af-mote" style={{'--af-delay':(i*0.6)+'s'} as CSSProperties}><circle cx={x} cy={y} r="1.5"/></Layer>)}
  </>;
 }
 
 function SwordArt(){
  return <>
-  <Frame className="af-sword-frame-outer"/>
-  <Frame className="af-flow af-flow-gold"/>
-  <g transform="translate(50 50) scale(.93) translate(-50 -50)"><Frame className="af-sword-frame-inner"/></g>
-  <g className="af-swords">
+  <Layer><Frame className="af-sword-frame-outer"/></Layer>
+  <Flow tone="gold"/>
+  <Layer><g transform="translate(50 50) scale(.93) translate(-50 -50)"><Frame className="af-sword-frame-inner"/></g></Layer>
+  <Layer on="af-swords"><g className="af-sword-light">
    {[0,120,240].map(angle=><g key={angle} transform={'rotate('+angle+' 50 50)'}>
     <path className="af-sword-trail" d="M34 5 A45 45 0 0 0 16 12"/>
     <path className="af-sword-blade" d={SWORD_BLADE}/>
@@ -82,7 +92,7 @@ function SwordArt(){
     <rect className="af-sword-hilt" x="34.5" y="4.2" width="4.6" height="1.6" rx=".6"/>
     <circle className="af-sword-guard" cx="34" cy="5" r="1.3"/>
    </g>)}
-  </g>
+  </g></Layer>
  </>;
 }
 
@@ -90,21 +100,21 @@ function SwordArt(){
  * centred; only the trigrams and the rune ring turn, so the array never looks lopsided mid-turn. */
 function BaguaBack(){
  const octagon=Array.from({length:8},(_,i)=>{const a=(-90+22.5+i*45)*Math.PI/180;return r1(50+46*Math.cos(a))+','+r1(50+46*Math.sin(a))}).join(' ');
- return <g className="af-bagua-scale">
-  <circle className="af-runes" cx="50" cy="50" r="49.5" strokeDasharray=".6 2.4 2.6 2.4"/>
-  <polygon className="af-octagon" points={octagon}/>
-  <g className="af-bagua">
+ return <>
+  <Layer on="af-rune-ring"><circle className="af-runes" cx="50" cy="50" r="49.5" strokeDasharray=".6 2.4 2.6 2.4"/></Layer>
+  <Layer><polygon className="af-octagon" points={octagon}/></Layer>
+  <Layer on="af-bagua"><g className="af-trigrams">
    {TRIGRAMS.map((lines,i)=><g key={i} transform={'rotate('+(i*45)+' 50 50)'}>
     {[...lines].map((line,j)=>{const y=r1(12.2-j*2.1);return line==='1'?<rect key={j} className="af-yao" x="46.6" y={y} width="6.8" height="1.25" rx=".4"/>:<g key={j}><rect className="af-yao" x="46.6" y={y} width="2.9" height="1.25" rx=".4"/><rect className="af-yao" x="50.5" y={y} width="2.9" height="1.25" rx=".4"/></g>})}
    </g>)}
-  </g>
- </g>;
+  </g></Layer>
+ </>;
 }
 function BaguaArt(){
  return <>
-  <Frame className="af-bagua-frame"/>
-  <Frame className="af-flow af-flow-violet"/>
-  {['M8 22 L14 27 L10 30 L17 36','M92 70 L85 74 L89 78 L81 84'].map((d,i)=><path key={i} className={'af-thunder af-thunder-'+(i?'b':'a')} d={d}/>)}
+  <Layer><Frame className="af-bagua-frame"/></Layer>
+  <Flow tone="violet"/>
+  {['M8 22 L14 27 L10 30 L17 36','M92 70 L85 74 L89 78 L81 84'].map((d,i)=><Layer key={i} on={'af-strike'+(i?' af-strike-late':'')}><path className="af-thunder" d={d}/></Layer>)}
  </>;
 }
 
@@ -124,11 +134,11 @@ const BOLT='M52 18 L46 31 L51.5 31 L44 47 L57 27.5 L51 27.5 L56 18Z';
 function StormArt({tier}:{tier:number}){
  const drops=tier===1?[30,42,56,68]:[26,34,42,50,58,66,74];
  return <>
-  {tier===3&&<g className="al-vortex"><ellipse cx="49" cy="10" rx="31" ry="9" /><ellipse cx="49" cy="10" rx="20" ry="5.5"/></g>}
-  <g className="al-cloud"><path d={RAIN_CLOUD}/><path className="al-cloud-shade" d="M24 19.4 C30 15 40 18 46 15.5 C53 18.5 64 14.6 72 19.4Z"/></g>
-  {tier>=2&&<path className="al-cloud-flash" d={RAIN_CLOUD}/>}
-  <g className="al-rain">{drops.map((x,i)=><line key={x} x1={x} y1="21" x2={x-(tier===1?0:3)} y2={tier===1?27:30} style={{'--al-delay':(i*0.17)+'s'} as CSSProperties}/>)}</g>
-  {tier===3&&<path className="al-bolt" d={BOLT}/>}
+  {tier===3&&<Layer on="al-vortex"><ellipse cx="49" cy="10" rx="31" ry="9" /><ellipse cx="49" cy="10" rx="20" ry="5.5"/></Layer>}
+  <Layer on="al-drift"><g className="al-cloud"><path d={RAIN_CLOUD}/><path className="al-cloud-shade" d="M24 19.4 C30 15 40 18 46 15.5 C53 18.5 64 14.6 72 19.4Z"/></g></Layer>
+  {tier>=2&&<Layer on="al-flash"><path className="al-cloud-flash" d={RAIN_CLOUD}/></Layer>}
+  {drops.map((x,i)=><Layer key={x} on="al-rain" style={{'--al-delay':(i*0.17)+'s'} as CSSProperties}><line x1={x} y1="21" x2={x-(tier===1?0:3)} y2={tier===1?27:30}/></Layer>)}
+  {tier===3&&<Layer on="al-hit"><path className="al-bolt" d={BOLT}/></Layer>}
  </>;
 }
 
@@ -151,17 +161,17 @@ export function Avatar({p,size='',eager=false,frame='still'}:{p?:AvatarPlayer;si
   return <span ref={ref} className={'avatar avatar-fire-shell '+size} title={lossLabel} data-moving={moving?'true':'false'} data-mood="loss" data-tier={lossTier}>
    {face((p?.name??'球友')+' · '+lossLabel)}
    {lossTier===3&&<span className="al-strike" aria-hidden="true"/>}
-   <svg className="avatar-fire-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><StormArt tier={lossTier}/></svg>
+   <span className="avatar-fire-art" aria-hidden="true"><StormArt tier={lossTier}/></span>
    <span className="avatar-fire-seal" aria-hidden="true"><span className="af-seal-word">{loss.seal(losses)}</span></span>
   </span>;
  }
  if(!onFire||!info)return worn?<FramedAvatar frame={worn} size={size} title={frameName(worn)} still={still}><AvatarImage p={p} size="yf-avatar" eager={eager}/></FramedAvatar>:<AvatarImage p={p} size={size} eager={eager}/>;
  const img=face((p?.name??'球友')+' · '+label);
  return <span ref={ref} className={'avatar avatar-fire-shell '+size} title={label} data-moving={moving?'true':'false'} data-tier={tier}>
-  {tier===3&&<svg className="avatar-fire-art avatar-fire-back" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><BaguaBack/></svg>}
-  {img}<svg className="avatar-fire-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+  {tier===3&&<span className="avatar-fire-art avatar-fire-back" aria-hidden="true"><BaguaBack/></span>}
+  {img}<span className="avatar-fire-art" aria-hidden="true">
    {tier===1?<QiArt/>:tier===2?<SwordArt/>:<BaguaArt/>}
-  </svg>
+  </span>
   {/* Own spans with fixed type so page rules for b or small (ranking rows, podium) never resize or recolour it. */}
   <span className="avatar-fire-seal" aria-hidden="true"><span className="af-seal-count">{wins}</span><span className="af-seal-word">{info.word}</span></span>
  </span>;

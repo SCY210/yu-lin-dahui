@@ -26,13 +26,19 @@ export function currentRoundSelection(selected:RoundSelection|null,data:Pick<Lin
  if(assigned&&!editableMatchLineup(assigned,planned||round.pointsSlot!==undefined))return null;
  return selected;
 }
+/** 对阵常提前几天发布。开始前 30 分钟起才 3 秒一刷，之前和其他页面一样 15 秒一刷；有人提前开打则马上加快。 */
+export const fastRefreshLead=30*60_000;
+export function fastRefreshFrom(eventId:string|undefined,data:LineupData|null){
+ const event=data?.events.find(e=>e.id===eventId);
+ return event&&!['ended','cancelled'].includes(event.status)?event.start-fastRefreshLead:null;
+}
 /** Fast collaboration polling includes published/planned rounds, not just live mode. */
-export function fastLineupRefresh(page:string,eventId:string|undefined,tab:string|undefined,data:LineupData|null){
+export function fastLineupRefresh(page:string,eventId:string|undefined,tab:string|undefined,data:LineupData|null,now=Date.now()){
  if(!data)return false;
  if(page==='home')return data.matches.some(m=>m.status==='playing'&&data.events.some(e=>e.id===m.eventId&&['open','locked','live'].includes(e.status)));
  if(page!=='events')return false;
  const event=data.events.find(e=>e.id===eventId);
- return !!event&&!['ended','cancelled'].includes(event.status)&&(!!event.livePlay?.enabled||tab==='rounds'&&data.rounds.some(r=>r.eventId===event.id&&['draft','published','playing'].includes(r.status)));
+ return !!event&&!['ended','cancelled'].includes(event.status)&&(now>=event.start-fastRefreshLead||data.matches.some(m=>m.eventId===event.id&&m.status==='playing'))&&(!!event.livePlay?.enabled||tab==='rounds'&&data.rounds.some(r=>r.eventId===event.id&&['draft','published','playing'].includes(r.status)));
 }
 /** Never move an accepted view backwards, including after a successful write. */
 export function readBelowRevision(incoming:{revision?:unknown},minimum:number){

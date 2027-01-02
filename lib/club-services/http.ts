@@ -1,8 +1,9 @@
 import type {ClubActor} from './storage';
 import type {ClubWriteBody} from './commands';
 import type {DuelInput,GameReads} from './games';
+import {month} from '../domain/types';
 import {clubRefreshHeader,clubReceiptHeader,clubPartsHeader,clubPartsVersion} from '../contracts/club-parts';
-import {duelEntryKind,duelHeader,kindHeader,rewardSweepKind,userHeader,writerHeader,isClubExport,type Transport} from './protocol';
+import {duelEntryKind,duelHeader,kindHeader,rewardSweepKind,warmKind,userHeader,writerHeader,isClubExport,type Transport} from './protocol';
 
 type Failure=(error:unknown)=>Response;
 type ClubHandlers={
@@ -75,7 +76,7 @@ async function withSavedView(render:ClubHandlers['read'],req:Request,user:ClubAc
 
 // 一份宗门数据只建一次处理器。普通写入和定时发奖共用队列；查询、写后视图不占用写队列。
 export function createClubHandler(handlers:ClubHandlers):Transport{
- let writes=Promise.resolve();
+ let writes=Promise.resolve(),loaded=false;
  function enqueue(run:()=>Promise<Response>){
   const job=writes.then(run);
   writes=job.then(()=>undefined,()=>undefined);
@@ -91,8 +92,16 @@ export function createClubHandler(handlers:ClubHandlers):Transport{
   }
   const user=actor(req);
   if(!isClubActor(user))return invalid();
+  // 刚醒来还没读过资料时才预热：按本人本月的普通读取走一遍，丢掉结果。只读、不占写队列，也不返回资料。
+  if(kind===warmKind&&req.method==='POST'){
+   if(!loaded)try{
+    const now=month(Date.now()),view=await handlers.read(new Request('https://club-reader.internal/api/club?month='+now+'&year='+now.slice(0,4),{headers:{[clubPartsHeader]:clubPartsVersion+':'}}),user);
+    loaded||=view.ok;await view.body?.cancel();
+   }catch{/* 随后的正常读取会照常报错 */}
+   return new Response(null,{status:204});
+  }
   if(kind==='club'&&req.method==='GET'&&!isClubExport(new URL(req.url))){
-   try{return await handlers.read(req,user)}catch(e){return handlers.error(e)}
+   try{const view=await handlers.read(req,user);loaded||=view.ok;return view}catch(e){return handlers.error(e)}
   }
   if(kind!=='write'||req.method!=='POST')return invalid();
   let body:ClubWriteBody;

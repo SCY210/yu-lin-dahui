@@ -24,15 +24,18 @@
 .app-disclosure.round-disclosure.is-complete,.wuxia-theme .app-disclosure.round-disclosure.is-complete{border-color:#a9d6bd;border-left:5px solid #26805e;background:#eef8f2}
 .app-disclosure.round-disclosure.is-complete>summary,.wuxia-theme .app-disclosure.round-disclosure.is-complete>summary{color:#176346}
 /* The round on court is red and pulses; rounds not yet played keep the default look. */
-.app-disclosure.round-disclosure.is-playing,.wuxia-theme .app-disclosure.round-disclosure.is-playing{border-color:#e7b3ac;border-left:5px solid #c0392b;background:#fdf1ef;animation:round-live-edge 1.6s ease-in-out infinite}
+.app-disclosure.round-disclosure.is-playing,.wuxia-theme .app-disclosure.round-disclosure.is-playing{border-color:#e7b3ac;border-left:5px solid #c0392b;background:#fdf1ef;position:relative}
+/* 左边的红条忽明忽暗：浅色条叠在上面变透明度，不让整张对阵卡每一帧重画。 */
+html:is(.wuxia-theme,.classic-theme) .app-disclosure.round-disclosure.is-playing::before{content:'';position:absolute;inset:-1px -1px -1px -5px;border:1px solid transparent;border-left:5px solid #e98b80;border-radius:inherit;pointer-events:none;opacity:0;animation:round-live-edge 1.6s ease-in-out infinite}
 .app-disclosure.round-disclosure.is-playing>summary,.wuxia-theme .app-disclosure.round-disclosure.is-playing>summary{color:#a3291d}
 .app-disclosure.round-disclosure.is-playing>summary::after{content:'';display:inline-block;width:9px;height:9px;margin-left:9px;border-radius:50%;background:#c0392b;vertical-align:middle;animation:round-live-dot 1.2s ease-in-out infinite}
 @keyframes round-live-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
-@keyframes round-live-edge{0%,100%{border-left-color:#c0392b}50%{border-left-color:#e98b80}}
-@media(prefers-reduced-motion:reduce){.app-disclosure.round-disclosure.is-playing,.app-disclosure.round-disclosure.is-playing>summary::after{animation:none}}
+@keyframes round-live-edge{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){html:is(.wuxia-theme,.classic-theme) .app-disclosure.round-disclosure.is-playing::before,.app-disclosure.round-disclosure.is-playing>summary::after{animation:none}}
 
 /* After the activity has ended (by the clock), unscored games are no longer shown as live. */
-.event-scheduling.is-ended .app-disclosure.round-disclosure.is-playing{border-color:var(--border);border-left:1px solid var(--border);background:var(--card);animation:none}
+.event-scheduling.is-ended .app-disclosure.round-disclosure.is-playing{border-color:var(--border);border-left:1px solid var(--border);background:var(--card)}
+html .event-scheduling.is-ended .app-disclosure.round-disclosure.is-playing::before{display:none}
 .event-scheduling.is-ended .app-disclosure.round-disclosure.is-playing>summary{color:inherit}.event-scheduling.is-ended .app-disclosure.round-disclosure.is-playing>summary::after{display:none}
 .event-scheduling.is-ended .compact-match.is-playing{border-top-color:var(--border)}.event-scheduling.is-ended .compact-match.is-playing .match-status{color:var(--muted-foreground);background:transparent;border-color:var(--border)}.event-scheduling.is-ended .compact-match.is-playing .match-status::before{display:none}
 /* One court fills the row instead of leaving half of it empty; on wide screens three courts share one row. */

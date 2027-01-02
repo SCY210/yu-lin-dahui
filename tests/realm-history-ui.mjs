@@ -39,8 +39,8 @@ try{
  assert.deepEqual(badges.map(b=>text(b.findByProps({className:'rb-name'}))),['凡人','炼气','筑基','金丹','元婴','化神','炼虚']);
  assert.match(text(badges[0]),/凡人699 分及以下初期600 及以下中期601–650后期651–699/);
  assert.match(text(badges[1]),/炼气700–849 分/);
- assert.deepEqual(badges.map(b=>b.findAllByProps({className:'rb-o rb-orbit'})[0]?.children.length??0),[0,1,2,3,4,5,6]);
- assert.ok(badges[0].findByProps({className:'rb-breathe'}));
+ assert.deepEqual(badges.map(b=>b.findAllByProps({className:'rb-l rb-orbit'})[0]?.children.length??0),[0,1,2,3,4,5,6]);
+ assert.ok(badges[0].findByProps({className:'rb-l rb-breathe'}));
  assert.ok(badges[1].findByProps({className:'rb-draw'}));
  assert.ok(badges[5].findByProps({className:'rb-storm'}));
  assert.ok(badges[6].findByProps({className:'rb-galaxy'}));

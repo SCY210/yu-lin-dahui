@@ -83,7 +83,8 @@
 .rp-metal-1 .rp-pedestal { background: linear-gradient(140deg, #fbf6e4, #eee2bd); border-color: #e6d6a9; }
 .rp-metal-2 .rp-pedestal { background: linear-gradient(140deg, #f6f7fb, #e3e7f0); border-color: #d9deea; }
 .rp-metal-3 .rp-pedestal { background: linear-gradient(140deg, #fbf2eb, #eeddd0); border-color: #e6d4c6; }
-.rp-medal { display: block; flex-shrink: 0; width: 66px; height: 75px; margin-top: -28px; filter: drop-shadow(0 3px 3px #5b426214); }
+.rp-medal { position: relative; display: block; flex-shrink: 0; width: 66px; height: 75px; margin-top: -28px; }
+.rp-medal > svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 3px #5b426214); }
 .rp-place { margin-top: 1px; color: #6d607e; font-size: 11px; letter-spacing: .5px; line-height: 1.5; }
 .rp-metal-1 .rp-place { color: #8b6c2b; }
 .rp-metal-2 .rp-place { color: #67738a; }
@@ -195,10 +196,12 @@
 .rp-ribbon { fill: #4a3fb0; }
 .rp-ribbon-back { fill: #6a5fd0; }
 .rp-ribbon-stripe { fill: #f0cb63; }
-.rp-medal-shine { transform-box: view-box; transform-origin: 42px 64px; transform: rotate(24deg) translateX(-30px); animation: rp-medal-shine 4.2s ease-in-out infinite; }
+/* 扫光是奖牌上面单独的一层，按金属圆面裁切；放在 svg 里移动会让手机每一帧重画奖牌。 */
+.rp-medal-face { position: absolute; left: 17.26%; top: 38.02%; width: 65.48%; height: 57.29%; overflow: hidden; border-radius: 50%; }
+.rp-medal-shine { position: absolute; left: -15.45%; top: -11.82%; width: 21.82%; height: 127.27%; background: #fff; opacity: .45; transform-origin: 300% 48.57%; transform: rotate(24deg) translateX(-250%); animation: rp-medal-shine 4.2s ease-in-out infinite; }
 .rp-metal-2 .rp-medal-shine { animation-delay: -1.4s; }
 .rp-metal-3 .rp-medal-shine { animation-delay: -2.8s; }
-@keyframes rp-medal-shine { 0%, 60% { transform: rotate(24deg) translateX(-30px); } 85%, 100% { transform: rotate(24deg) translateX(72px); } }
+@keyframes rp-medal-shine { 0%, 60% { transform: rotate(24deg) translateX(-250%); } 85%, 100% { transform: rotate(24deg) translateX(600%); } }
 .wuxia-theme .rp-ribbon { fill: #a8382a; }
 .wuxia-theme .rp-ribbon-back { fill: #c25a43; }
 .wuxia-theme .rp-ribbon-stripe { fill: #f3e7cc; }

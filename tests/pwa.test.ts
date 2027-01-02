@@ -22,6 +22,17 @@ function worker(){
  return {storage,fetches,deleted,lifecycle,request,setNetwork:(next:typeof network)=>{network=next}};
 }
 
+test('打开网站时网页请求不等Service Worker醒来：启用导航预载，有预载就用，没有或失败照旧',async()=>{
+ const handlers=new Map<string,(event:object)=>void>();let enabled=0,asked=0;
+ const offline=new Response('断网'),self={location:{origin:'https://club.example'},addEventListener:(name:string,handler:(event:object)=>void)=>handlers.set(name,handler),clients:{claim:async()=>{}},registration:{navigationPreload:{enable:async()=>{enabled++}}}};
+ runInNewContext(readFileSync('public/sw.js','utf8'),{self,caches:{keys:async()=>[],open:async()=>({match:async()=>offline})},URL,Response,fetch:async()=>{asked++;return new Response('网络')}});
+ let work:Promise<unknown>|undefined;handlers.get('activate')!({waitUntil:(p:Promise<unknown>)=>{work=p}});await work;assert.equal(enabled,1);
+ const open=(preloadResponse:unknown)=>{let response:Promise<Response>|undefined;handlers.get('fetch')!({preloadResponse,request:{url:'https://club.example/',mode:'navigate',method:'GET'},respondWith:(p:Promise<Response>)=>{response=p}});return response!};
+ assert.equal(await (await open(Promise.resolve(new Response('预载')))).text(),'预载');assert.equal(asked,0);
+ assert.equal(await (await open(Promise.resolve(undefined))).text(),'网络');assert.equal(asked,1);
+ assert.equal(await open(Promise.reject(new Error('断网'))),offline,'预载失败和断网一样显示断网页');
+});
+
 test('App安装清单覆盖安卓图标和Apple触屏图标，独立窗口从首页启动',()=>{
  const manifest=brandManifest('classic');
  assert.equal(manifest.name,'羽林大会');assert.equal(manifest.id,'/');assert.equal(manifest.start_url,'/');assert.equal(manifest.scope,'/');assert.equal(manifest.display,'standalone');

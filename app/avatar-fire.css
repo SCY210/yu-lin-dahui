@@ -15,27 +15,29 @@ span.avatar-fire-shell>span.avatar.yf-frame.af-framed{width:100%;height:100%;min
 span.avatar-fire-shell>img.avatar.avatar-fire-image{display:block;width:100%;height:100%;min-width:0;object-fit:cover;border-radius:inherit;border:0;flex:1;margin:0}
 .avatar-fire-art{position:absolute;top:-20%;left:-20%;inset:-20%;width:140%;height:140%;overflow:visible;pointer-events:none;z-index:1}
 .avatar-fire-art.avatar-fire-back{z-index:-1}
-.avatar-fire-art *{transform-box:view-box}
-.af-square{display:none}
+.avatar-fire-art>.af-layer{position:absolute!important;top:0;left:0;width:100%!important;height:100%!important;overflow:visible;transform-origin:50% 50%}
+.avatar-fire-art .af-square{display:none}
 .wuxia-theme .avatar.avatar-fire-shell{border-radius:3px}
-.wuxia-theme .af-round{display:none}.wuxia-theme .af-square{display:inline}
+.wuxia-theme .avatar-fire-art .af-round{display:none}.wuxia-theme .avatar-fire-art .af-square{display:block}
 
 /* ── 1 灵气护体 ── */
-.af-qi-ring{fill:none;stroke:var(--af-qi);stroke-width:2.2;filter:drop-shadow(0 0 2.5px var(--af-qi-light));animation:af-breathe 3.2s ease-in-out infinite}
+.af-qi-ring{fill:none;stroke:var(--af-qi);stroke-width:2.2;filter:drop-shadow(0 0 2.5px var(--af-qi-light))}
+.af-breathe{animation:af-breathe 3.2s ease-in-out infinite}
 .af-cloud path{fill:var(--af-cloud);stroke:var(--af-cloud-line);stroke-width:1.1;stroke-linejoin:round}
 .af-cloud .af-curl{fill:none;stroke-linecap:round}
-.af-cloud-a{animation:af-bob-a 4.2s ease-in-out infinite}
-.af-cloud-b{animation:af-bob-b 5s ease-in-out infinite}
-.af-motes circle{fill:var(--af-qi);opacity:0;animation:af-rise 2.8s ease-out infinite;animation-delay:var(--af-delay,0s)}
-@keyframes af-breathe{0%,100%{opacity:.7;stroke-width:2}50%{opacity:1;stroke-width:2.6}}
-@keyframes af-bob-a{0%,100%{transform:translate(3px,5px) scale(1.25) rotate(0deg)}50%{transform:translate(-1px,2px) scale(1.25) rotate(-4deg)}}
-@keyframes af-bob-b{0%,100%{transform:translate(97px,84px) scale(-1.15,1.15) rotate(0deg)}50%{transform:translate(101px,86.5px) scale(-1.15,1.15) rotate(4deg)}}
-@keyframes af-rise{0%{transform:translateY(0);opacity:0}25%{opacity:.9}100%{transform:translateY(-10px);opacity:0}}
+.af-cloud-a{transform-origin:3% 5%!important;animation:af-bob-a 4.2s ease-in-out infinite}
+.af-cloud-b{transform-origin:97% 84%!important;animation:af-bob-b 5s ease-in-out infinite}
+.af-mote{fill:var(--af-qi);opacity:0;animation:af-rise 2.8s ease-out infinite;animation-delay:var(--af-delay,0s)}
+@keyframes af-breathe{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes af-bob-a{0%,100%{transform:translate(0,0) rotate(0deg)}50%{transform:translate(-4%,-3%) rotate(-4deg)}}
+@keyframes af-bob-b{0%,100%{transform:translate(0,0) rotate(0deg)}50%{transform:translate(4%,2.5%) rotate(-4deg)}}
+@keyframes af-rise{0%{transform:translateY(0);opacity:0}25%{opacity:.9}100%{transform:translateY(-10%);opacity:0}}
 
 /* ── 2 剑意凌空 ── */
 .af-sword-frame-outer{fill:none;stroke:var(--af-gold);stroke-width:2.2}
 .af-sword-frame-inner{fill:none;stroke:var(--af-gold);stroke-width:.9;opacity:.7}
-.af-swords{transform-origin:50px 50px;animation:af-turn 4.5s linear infinite;filter:drop-shadow(0 0 1.5px var(--af-gold-light))}
+.af-swords{animation:af-turn 4.5s linear infinite}
+.af-sword-light{filter:drop-shadow(0 0 1.5px var(--af-gold-light))}
 .af-sword-blade{fill:var(--af-steel);stroke:var(--af-steel-edge);stroke-width:.5;stroke-linejoin:round}
 .af-sword-edge{stroke:#fff;stroke-width:.5;opacity:.9}
 .af-sword-guard{fill:var(--af-gold)}
@@ -43,15 +45,17 @@ span.avatar-fire-shell>img.avatar.avatar-fire-image{display:block;width:100%;hei
 .af-sword-trail{fill:none;stroke:var(--af-gold-light);stroke-width:2.6;stroke-linecap:round;opacity:.55;stroke-dasharray:2 3 6 40}
 
 /* ── 3 八卦天阵 ── */
-.af-runes{fill:none;stroke:var(--af-gold);stroke-width:1;opacity:.75;transform-origin:50px 50px;animation:af-turn 16s linear infinite reverse}
-.af-bagua{transform-origin:50px 50px;animation:af-turn 11s linear infinite;filter:drop-shadow(0 0 2px var(--af-thunder-glow))}
-.af-bagua-scale{transform-origin:50px 50px}
-.wuxia-theme .af-bagua-scale{transform:scale(1.08)}
+.af-runes{fill:none;stroke:var(--af-gold);stroke-width:1;opacity:.75}
+.af-rune-ring{animation:af-turn 16s linear infinite reverse}
+.af-bagua{animation:af-turn 11s linear infinite}
+.af-trigrams{filter:drop-shadow(0 0 2px var(--af-thunder-glow))}
+.wuxia-theme .avatar-fire-back{transform:scale(1.08)}
 .af-octagon{fill:var(--af-violet);fill-opacity:.28;stroke:var(--af-violet);stroke-width:1.6;stroke-linejoin:round}
 .af-yao{fill:var(--af-gold)}
 .af-bagua-frame{fill:none;stroke:var(--af-violet-light);stroke-width:1.4}
-.af-thunder{fill:none;stroke:var(--af-thunder);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px var(--af-thunder-glow));animation:af-strike 3.6s linear infinite}
-.af-thunder-b{animation-duration:4.7s;animation-delay:-1.9s}
+.af-thunder{fill:none;stroke:var(--af-thunder);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px var(--af-thunder-glow))}
+.af-strike{opacity:0;animation:af-strike 3.6s linear infinite}
+.af-strike-late{animation-duration:4.7s;animation-delay:-1.9s}
 @keyframes af-turn{to{transform:rotate(360deg)}}
 @keyframes af-strike{0%,64%{opacity:0}65%{opacity:1}67%{opacity:.2}69%{opacity:1}76%,100%{opacity:0}}
 
@@ -69,11 +73,14 @@ span.avatar-fire-shell>img.avatar.avatar-fire-image{display:block;width:100%;hei
 .avatar-fire-shell[data-moving=true] .avatar-fire-seal::after{animation-play-state:running}
 @keyframes af-glint{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
 /* A band of light flows along the frame, round or square, in the tier's colour. */
-.af-flow{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:14 60 6 156;animation:af-flow 3.4s linear infinite}
-.af-flow-qi{stroke:var(--af-qi-light);filter:drop-shadow(0 0 2px var(--af-qi))}
-.af-flow-gold{stroke:var(--af-gold-light);filter:drop-shadow(0 0 2px var(--af-gold));animation-duration:2.6s}
-.af-flow-violet{stroke:var(--af-thunder);filter:drop-shadow(0 0 2.5px var(--af-thunder-glow));animation-duration:2.2s}
-@keyframes af-flow{to{stroke-dashoffset:-236}}
+.af-flow{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:14 60 6 156;animation:af-turn 3.4s linear infinite}
+.af-beam{stroke-dasharray:none;transform-origin:0 0!important;animation-name:af-beam}
+.af-flow-qi{stroke:var(--af-qi-light);--af-flow-glow:drop-shadow(0 0 2px var(--af-qi))}
+.af-flow-gold{stroke:var(--af-gold-light);--af-flow-glow:drop-shadow(0 0 2px var(--af-gold));animation-duration:2.6s}
+.af-flow-violet{stroke:var(--af-thunder);--af-flow-glow:drop-shadow(0 0 2.5px var(--af-thunder-glow));animation-duration:2.2s}
+.af-flow>*{filter:var(--af-flow-glow)}
+.af-beam-late{animation-delay:-1s}
+@keyframes af-beam{0%{transform:translate(20%,12.5%)}22%{transform:translate(80%,12.5%)}25%{transform:translate(87.5%,20%) rotate(90deg)}47%{transform:translate(87.5%,80%) rotate(90deg)}50%{transform:translate(80%,87.5%) rotate(180deg)}72%{transform:translate(20%,87.5%) rotate(180deg)}75%{transform:translate(12.5%,80%) rotate(270deg)}97%{transform:translate(12.5%,20%) rotate(270deg)}100%{transform:translate(20%,12.5%) rotate(360deg)}}
 .avatar-fire-shell[data-tier='2'] .avatar-fire-seal{background:linear-gradient(135deg,#f3cf6a,#b67b16);color:#3a2507!important;border-color:#fff3c8}
 .avatar-fire-shell[data-tier='3'] .avatar-fire-seal{background:linear-gradient(135deg,#9d6cff,#4b23b0);color:#fff4c9!important;border-color:#f3cf6a;box-shadow:0 0 6px #a77cffaa}
 @container (max-width:34px){.avatar-fire-seal{display:none!important}}
@@ -107,17 +114,20 @@ span.avatar-fire-shell>img.avatar.avatar-fire-image{display:block;width:100%;hei
 .avatar-fire-shell[data-mood=loss][data-moving=true][data-tier='3']>img.avatar-fire-image{animation-play-state:running}
 .al-cloud path{fill:var(--al-cloud)}
 .al-cloud .al-cloud-shade{fill:var(--al-cloud-shade)}
-.al-cloud{filter:drop-shadow(0 1px 1.5px #0003);animation:al-drift 6s ease-in-out infinite}
-.al-cloud-flash{fill:var(--al-flash);opacity:0;animation:al-flash 3.2s linear infinite}
-.al-rain line{stroke:var(--al-rain);stroke-width:1.4;stroke-linecap:round;opacity:0;animation:al-rain 1.1s linear infinite;animation-delay:var(--al-delay,0s)}
-.avatar-fire-shell[data-tier='2'] .al-rain line,.avatar-fire-shell[data-tier='3'] .al-rain line{stroke-width:1.6;animation-duration:.75s}
-.al-vortex{transform-origin:49px 10px;animation:af-turn 7s linear infinite}
+.al-cloud{filter:drop-shadow(0 1px 1.5px #0003)}
+.al-drift{animation:al-drift 6s ease-in-out infinite}
+.al-cloud-flash{fill:var(--al-flash)}
+.al-flash{opacity:0;animation:al-flash 3.2s linear infinite}
+.al-rain{stroke:var(--al-rain);stroke-width:1.4;stroke-linecap:round;opacity:0;animation:al-rain 1.1s linear infinite;animation-delay:var(--al-delay,0s)}
+.avatar-fire-shell[data-tier='2'] .al-rain,.avatar-fire-shell[data-tier='3'] .al-rain{stroke-width:1.6;animation-duration:.75s}
+.al-vortex{transform-origin:49% 10%!important;animation:af-turn 7s linear infinite}
 .al-vortex ellipse{fill:none;stroke:var(--al-vortex);stroke-width:1.4;stroke-dasharray:6 4;opacity:.8}
-.al-bolt{fill:var(--al-bolt);stroke:#fff;stroke-width:.6;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px var(--al-bolt-glow));animation:al-strike 3.8s linear infinite}
+.al-bolt{fill:var(--al-bolt);stroke:#fff;stroke-width:.6;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px var(--al-bolt-glow))}
+.al-hit{opacity:0;animation:al-strike 3.8s linear infinite}
 .al-strike{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;z-index:1;border-radius:inherit;background:#fff;opacity:0;pointer-events:none;animation:al-strike-flash 3.8s linear infinite;animation-play-state:paused}
 .avatar-fire-shell[data-moving=true] .al-strike{animation-play-state:running}
-@keyframes al-drift{0%,100%{transform:translateX(-2px)}50%{transform:translateX(2px)}}
-@keyframes al-rain{0%{transform:translateY(-3px);opacity:0}15%{opacity:.9}100%{transform:translateY(14px);opacity:0}}
+@keyframes al-drift{0%,100%{transform:translateX(-2%)}50%{transform:translateX(2%)}}
+@keyframes al-rain{0%{transform:translateY(-3%);opacity:0}15%{opacity:.9}100%{transform:translateY(14%);opacity:0}}
 @keyframes al-flash{0%,70%,76%,100%{opacity:0}72%{opacity:.55}74%{opacity:.15}75%{opacity:.4}}
 @keyframes al-strike{0%,68%{opacity:0}70%{opacity:1}72%{opacity:.3}74%{opacity:1}80%,100%{opacity:0}}
 @keyframes al-strike-flash{0%,69%{opacity:0}70%{opacity:.55}73%{opacity:.1}74%{opacity:.4}82%,100%{opacity:0}}
@@ -133,21 +143,21 @@ span.avatar-fire-shell>img.avatar.avatar-fire-image{display:block;width:100%;hei
 .wuxia-theme .avatar-fire-shell[data-mood=loss] .avatar-fire-seal{background:#6b665d;color:#fff6e6!important;border-color:#f2ead8}
 .wuxia-theme .avatar-fire-shell[data-mood=loss][data-tier='2'] .avatar-fire-seal{background:#36332d;color:#f2ead8!important;border-color:#c9bfa8}
 .wuxia-theme .avatar-fire-shell[data-mood=loss][data-tier='3'] .avatar-fire-seal{background:#2e2638;color:#f2dfae!important;border-color:#a88bd6;box-shadow:none}
-@media(prefers-reduced-motion:reduce){.avatar-fire-shell[data-mood=loss]>img.avatar-fire-image,.al-strike{animation:none!important}.al-rain line{opacity:.6}}
-@media(prefers-reduced-motion:reduce){.avatar-fire-art *,.avatar-fire-seal::after{animation:none!important}.af-flow{stroke-dasharray:none;opacity:.5}.af-thunder{opacity:.8}.af-motes circle{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.avatar-fire-shell[data-mood=loss]>img.avatar-fire-image,.al-strike{animation:none!important}.al-rain{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.avatar-fire-art *,.avatar-fire-seal::after{animation:none!important}.af-flow{stroke-dasharray:none;opacity:.5}.avatar-fire-art .af-beam{display:none!important}.af-strike{opacity:.8}.af-mote{opacity:.6}}
 /* Loss seal text: a lasting, heavier mood per tier instead of the winning seal's quick glint (which never suits a
    losing run). The rain keeps falling across the seal, and the phrase stays readable the whole time.
    1 乌云罩顶: fine drizzle over the seal; the phrase slowly hangs its head and dims.
    2 风雨交加: denser slanting rain; the phrase sways in the wind.
    3 天劫加身: violet lightning crackles round the phrase and flares with each strike on the avatar. */
-.avatar-fire-shell[data-mood=loss] .avatar-fire-seal::after{inset:-2px;background:repeating-linear-gradient(100deg,transparent 0 5px,#ffffff59 5px 6px,transparent 6px 9px);background-size:18px 18px;transform:none;opacity:.55;animation:al-seal-rain 1.4s linear infinite;animation-play-state:paused}
+.avatar-fire-shell[data-mood=loss] .avatar-fire-seal::after{top:-20px;left:-2px;right:-6px;bottom:-2px;background:repeating-linear-gradient(100deg,transparent 0 5px,#ffffff59 5px 6px,transparent 6px 9px);background-size:18px 18px;transform:none;opacity:.55;animation:al-seal-rain 1.4s linear infinite;animation-play-state:paused}
 .avatar-fire-shell[data-mood=loss][data-tier='2'] .avatar-fire-seal::after{background:repeating-linear-gradient(115deg,transparent 0 3px,#ffffff70 3px 4.5px,transparent 4.5px 6px);background-size:14px 14px;opacity:.7;animation-duration:.7s}
 .avatar-fire-shell[data-mood=loss][data-tier='3'] .avatar-fire-seal::after{background:repeating-linear-gradient(115deg,transparent 0 3px,#d9c8ff73 3px 4.5px,transparent 4.5px 6px);background-size:14px 14px;opacity:.6;animation-duration:.6s}
 .avatar-fire-shell[data-mood=loss] .avatar-fire-seal>.af-seal-word{display:inline-block;transform-origin:50% 100%;animation:al-seal-droop 3.2s ease-in-out infinite;animation-play-state:paused}
 .avatar-fire-shell[data-mood=loss][data-tier='2'] .avatar-fire-seal>.af-seal-word{transform-origin:50% 90%;animation:al-seal-sway 2.2s ease-in-out infinite;animation-play-state:paused}
 .avatar-fire-shell[data-mood=loss][data-tier='3'] .avatar-fire-seal>.af-seal-word{animation:al-seal-crackle 1.3s steps(1,end) infinite,al-seal-struck 3.8s linear infinite;animation-play-state:paused}
 .avatar-fire-shell[data-mood=loss][data-moving=true] .avatar-fire-seal::after,.avatar-fire-shell[data-mood=loss][data-moving=true] .avatar-fire-seal>.af-seal-word{animation-play-state:running}
-@keyframes al-seal-rain{from{background-position:0 -18px}to{background-position:-4px 0}}
+@keyframes al-seal-rain{from{transform:translate(0,0)}to{transform:translate(-4px,18px)}}
 @keyframes al-seal-droop{0%,100%{transform:translateY(0) rotate(0deg);opacity:1}45%,60%{transform:translateY(1.5px) rotate(-3deg);opacity:.72}}
 @keyframes al-seal-sway{0%,100%{transform:rotate(-4deg) translateX(-.6px)}50%{transform:rotate(4deg) translateX(.6px)}}
 /* A steady electric glow with small irregular flickers; the strike (in step with al-strike) flares it white. */

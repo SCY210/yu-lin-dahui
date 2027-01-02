@@ -26,7 +26,9 @@ html.ny.wuxia-theme .shell .home-heading{background:radial-gradient(ellipse 45% 
 .ny-bunting{position:absolute;left:-4px;right:-4px;top:0;height:22px;background:url('/festive/bunting.svg') 0 0/96px 22px repeat-x;filter:drop-shadow(0 2px 2px #0000004d)}
 .ny-star{--size:20px;top:14px}
 .ny-star::after{content:'';aspect-ratio:1;background-image:url('/festive/star.svg');animation:ny-twinkle 2.4s ease-in-out infinite;animation-delay:calc(var(--i) * -.8s)}
-@keyframes ny-twinkle{0%,100%{filter:drop-shadow(0 0 2px #ffd36b) brightness(1)}50%{filter:drop-shadow(0 0 8px #ffd36b) brightness(1.25)}}
+/* 一闪一闪只变透明度和大小，光晕固定。让 filter 动起来的话，手机每一帧都要重画。 */
+.ny-star::after,html.ny .brand-logo::after,html.ny .date-box::after{filter:drop-shadow(0 0 5px #ffd36b) brightness(1.12)}
+@keyframes ny-twinkle{0%,100%{opacity:.72;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
 .ny-streamer{position:absolute;top:12px;width:9px;height:54px;margin-left:-4px;background:url('/festive/streamer.svg') center top/contain no-repeat;transform-origin:50% 0;animation:fest-swing 3.4s ease-in-out infinite;animation-delay:calc(var(--i) * -.7s)}
 .ny-streamer:nth-child(odd){height:40px}
 /* Sky lanterns rising slowly from behind the mountains and fading high up, each on its own loop. */
@@ -51,9 +53,11 @@ html.ny .xx-touch i{background:#ffe08a;box-shadow:0 0 6px 1px #f3c654}
 html.dw.wuxia-theme .shell .home-heading{background:radial-gradient(ellipse 60% 40% at 70% 100%,#e8c56a26,transparent 70%),linear-gradient(180deg,#0d2a2480 0%,#0d2a2440 55%,#0d2a2466 100%),#202c25 url('/wuxia-hero.webp') center/cover}
 html.dw .shell .home-heading{padding-top:84px}
 html.dw .shell .home-heading>div:first-child{padding-top:0}
-.dw-waves{position:absolute;left:0;right:0;bottom:0;height:30px;background:url('/festive/waves.svg') 0 100%/104px 38px repeat-x;animation:dw-flow 9s linear infinite;opacity:.82;-webkit-mask-image:linear-gradient(to top,#000 55%,transparent);mask-image:linear-gradient(to top,#000 55%,transparent)}
-.dw-waves-back{bottom:10px;height:26px;opacity:.4;filter:brightness(.85) saturate(.7);animation-duration:14s;animation-direction:reverse}
-@keyframes dw-flow{from{background-position-x:0}to{background-position-x:104px}}
+.dw-waves{position:absolute;left:0;right:0;bottom:0;height:30px;overflow:hidden;opacity:.82;-webkit-mask-image:linear-gradient(to top,#000 55%,transparent);mask-image:linear-gradient(to top,#000 55%,transparent)}
+.dw-waves::before{content:'';position:absolute;inset:0 0 0 -104px;background:url('/festive/waves.svg') 0 100%/104px 38px repeat-x;animation:dw-flow 9s linear infinite}
+.dw-waves-back{bottom:10px;height:26px;opacity:.4;filter:brightness(.85) saturate(.7)}
+.dw-waves-back::before{animation-duration:14s;animation-direction:reverse}
+@keyframes dw-flow{to{transform:translateX(104px)}}
 .dw-boat{position:absolute;right:2px;bottom:10px;width:250px;aspect-ratio:290/96;background:url('/festive/dragon-boat.svg') center bottom/contain no-repeat;animation:dw-bob 3.2s ease-in-out infinite;filter:drop-shadow(0 4px 6px #0000004d)}
 @keyframes dw-bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
 .dw-cord{position:absolute;left:-2px;right:-2px;top:0;height:40px;background:url('/festive/wucai-cord.svg') 0 0/100% 100% no-repeat;filter:drop-shadow(0 2px 2px #00000059)}
@@ -76,8 +80,9 @@ html.dw .xx-touch i:nth-child(odd){background:#ff6b5a;box-shadow:0 0 6px 1px #d8
 
 /* ---------- 中秋: an indigo night under a full moon */
 html.zq.wuxia-theme .shell .home-heading{background:radial-gradient(circle at 82% 26%,#fff3c440,#ffd97a14 28%,transparent 48%),linear-gradient(180deg,#0a1230c7 0%,#0a12307a 55%,#0a123033 100%),#202c25 url('/wuxia-hero.webp') center/cover}
-.zq-moon{position:absolute;right:20px;top:16px;width:124px;aspect-ratio:1;border-radius:50%;background:url('/festive/moon.svg') center/109% no-repeat;box-shadow:0 0 30px 8px #ffe6a040,0 0 80px 24px #ffd97a26;animation:zq-glow 5s ease-in-out infinite}
-@keyframes zq-glow{0%,100%{box-shadow:0 0 30px 8px #ffe6a040,0 0 80px 24px #ffd97a26}50%{box-shadow:0 0 36px 10px #ffe6a055,0 0 96px 30px #ffd97a33}}
+.zq-moon{position:absolute;right:20px;top:16px;width:124px;aspect-ratio:1;border-radius:50%;background:url('/festive/moon.svg') center/109% no-repeat;box-shadow:0 0 30px 8px #ffe6a040,0 0 80px 24px #ffd97a26}
+.zq-moon::after{content:'';position:absolute;inset:0;border-radius:50%;box-shadow:0 0 38px 11px #ffe6a01f,0 0 100px 32px #ffd97a14;opacity:0;animation:zq-glow 5s ease-in-out infinite}
+@keyframes zq-glow{50%{opacity:1}}
 .zq-cloud{position:absolute;width:150px;aspect-ratio:160/60;background:url('/festive/cloud.svg') center/contain no-repeat;opacity:.85}
 .zq-cloud-a{right:60px;top:92px;animation:zq-drift 22s ease-in-out infinite alternate}
 .zq-cloud-b{right:-20px;top:40px;width:110px;opacity:.6;animation:zq-drift 30s ease-in-out infinite alternate-reverse}
@@ -116,5 +121,5 @@ html.zq .xx-touch i{background:#ffd97a;box-shadow:0 0 6px 1px #f4b23e}
  .zq-moon{width:156px;right:40px}
 }
 @media(prefers-reduced-motion:reduce){
- .fest-hang,.ny-star,.ny-star::after,.ny-zero,.ny-streamer,.ny-sky-lantern,.dw-waves,.dw-boat,.zq-moon,.zq-cloud,html:is(.ny,.dw) .brand-logo::after,html.ny .date-box::after{animation:none}
+ .fest-hang,.ny-star,.ny-star::after,.ny-zero,.ny-streamer,.ny-sky-lantern,.dw-waves::before,.dw-boat,.zq-moon::after,.zq-cloud,html:is(.ny,.dw) .brand-logo::after,html.ny .date-box::after{animation:none}
 }

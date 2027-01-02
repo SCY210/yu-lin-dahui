@@ -35,6 +35,11 @@ export function writeViaClubReader(user:AppUser,body:ClubWriteBody,req:Request){
 export function duelViaClubReader(userId:string,input:DuelInput){
  return viaReader(c=>c.duel(userId,input));
 }
+/** 有人打开网页时先叫醒常驻对象，等页面来要资料时多半已经读好（docs/PERFORMANCE_BUDGET.md）。 */
+export async function warmClubReader(user:AppUser){
+ const ns=(env as Cloudflare.Env).CLUB_READER;
+ if(ns)try{await client(ns).warm(user)}catch{/* 随后的正常读取照旧 */}
+}
 export function sweepViaClubReader(ns:ReaderBinding){
  return client(ns).sweep();
 }

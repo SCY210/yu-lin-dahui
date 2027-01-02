@@ -59,10 +59,11 @@ import {clubRefreshHeader,clubReceiptHeader} from '../lib/contracts/club-parts';
 import {isClubResponse} from '../lib/client/club-response';
 import {createClubRefresh,createPendingRead,syncFailureVisible} from '../lib/client/club-refresh';
 import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion,homeRefreshVersion} from '../lib/client/club-scope';
-import {fastLineupRefresh,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
+import {fastLineupRefresh,fastRefreshFrom,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
 import {fetchReadWithRetry,fetchWithWakeRetry} from '../lib/client/wake-recovery';
 import {clubPartsHeader,clubPartsRequest,mergeClubParts,type HeldClubParts} from '../lib/client/club-parts';
 import {clearClubCache,createClubCacheWriter,readClubCache} from '../lib/client/club-cache';
+import {clubReadUrl,matchingCache,takeEarlyRead} from '../lib/client/early-read';
 import {listenForSessionChanges,notifySessionChange} from '../lib/client/session-sync';
 import {flushSync} from 'react-dom';
 import {Activity,lazy,useEffect,useLayoutEffect,useState,useCallback,useRef} from 'react';
@@ -183,13 +184,14 @@ export default function ClubApp(){
    if(!held&&!snapshot&&diskRead&&!diskReadUsed.current){
     diskReadUsed.current=true;const disk=await diskRead;
     if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
-    if(disk&&disk.period===period&&disk.year===year&&disk.scope===requestScope)held=disk;
+    held=matchingCache(disk,period,year,requestScope);
    }
    // Ask only for the parts that changed; when the answer cannot be completed exactly from the view held, read once more
    // in full without the header.
+   const url=clubReadUrl(period,year,requestScope);
    for(let parts=true;;parts=false){
    const saved=parts?options?.saved:undefined;
-   const r=saved??await fetchReadWithRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:parts?{...(validator?{'If-None-Match':validator.etag}:{}),[clubPartsHeader]:clubPartsRequest(held)}:{}});
+   const r=saved??(parts&&!snapshot?await takeEarlyRead(url,held):null)??await fetchReadWithRetry(url,{cache:'no-store',headers:parts?{...(validator?{'If-None-Match':validator.etag}:{}),[clubPartsHeader]:clubPartsRequest(held)}:{}});
    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
    if(request===refreshSequence.current&&[401,403].includes(r.status)){
     readValidator.current=null;heldParts.current=null;cacheWriter.reset();void clearClubCache();minimumReadRevision.current=0;dataSnapshot.current=null;setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);
@@ -245,6 +247,14 @@ export default function ClubApp(){
   return reads.run(key,!!options?.automatic&&!options.manual&&!options.full,()=>loadView(options));
  },[loadView,readKey,reads]);
  const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
+ // 开始前 30 分钟自动换成 3 秒一刷，不用等资料有变化。
+ const fastFrom=page==='events'&&!liveRefreshing?fastRefreshFrom(eventId,data):null,[,startFast]=useState(0);
+ useEffect(()=>{
+  const wait=fastFrom===null?0:fastFrom-Date.now();
+  if(wait<=0||wait>2147483647)return;
+  const timer=setTimeout(()=>startFast(n=>n+1),wait+50);
+  return()=>clearTimeout(timer);
+ },[fastFrom]);
  useEffect(()=>{if(page==='simulation')return;
   const poll=createClubRefresh({
    refresh:urgent=>refresh({automatic:!urgent}),

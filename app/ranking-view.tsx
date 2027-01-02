@@ -31,10 +31,13 @@ export default function RankingView({data,period,setPeriod,onProfile,rankingPeri
  // Singles and doubles scores are displayed on separate boards.
  const rows:BoardRow[]=pendingPeriod?[]:((singles?(annual?data.singlesAnnualLeaderboard:data.singlesQuarterlyLeaderboard):(annual?data.annualLeaderboard:data.quarterlyLeaderboard))??[]);
  const myRow=rows.find(r=>r.playerId===data.me.playerId);
- const myRowRef=useRef<HTMLDivElement>(null);
+ const myRowRef=useRef<HTMLDivElement>(null),cardRef=useRef<HTMLElement>(null);
  const locateMe=()=>{
   const target=myRowRef.current;
   if(!target)return;
+  // 先让屏幕外的行都按实际高度排好（ranking-view.css），否则会停偏；滚完再放开。
+  const card=cardRef.current;
+  card?.classList.add('rv-all-rows');setTimeout(()=>card?.classList.remove('rv-all-rows'),1500);
   target.focus({preventScroll:true});
   target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});
  };
@@ -62,7 +65,7 @@ export default function RankingView({data,period,setPeriod,onProfile,rankingPeri
    </div>
    {myRow&&<button type="button" className="rv-locate-me" onClick={locateMe} aria-controls="rv-my-ranking-row"><LocateFixed size={17} aria-hidden="true"/>定位到我</button>}
   </section>}
-  <section className="card ranking-card"><div className="section-title"><h2>全部排名</h2><span className="badge">{rows.length} 位球友</span></div>
+  <section className="card ranking-card" ref={cardRef}><div className="section-title"><h2>全部排名</h2><span className="badge">{rows.length} 位球友</span></div>
    <RankingRows rows={rows} players={data.players} stats={data.social?.stats} playerId={data.me.playerId}
     accountId={data.me.id} myRowRef={myRowRef} annual={annual} detailed={detailed} onProfile={onProfile}/>
    {!rows.length&&<p className="empty" role={pendingPeriod?'status':undefined}>{pendingPeriod?'正在读取'+(annual?year+'年度':quarterLabel(quarter))+'榜单…':singles?scope+'还没有单打比赛成绩。完成一对一单打后即可在这里排名。':'群组还没有启用的球友。'}</p>}{rows.length>0&&!leaders.length&&<p className="hint">{annual?'本年':quarterLabel(quarter)}{singles?'尚无有效单打计分赛。':'尚无有效计分赛，所有球友已在榜单中。'}</p>}

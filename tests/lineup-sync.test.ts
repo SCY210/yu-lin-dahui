@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {canRebaseLineupWrite} from '../lib/lineup-write';
-import {currentRoundSelection,fastLineupRefresh,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
+import {currentRoundSelection,fastLineupRefresh,fastRefreshFrom,fastRefreshLead,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
 import {roundLineupSnapshot} from '../lib/domain/round-lineup';
 import type {Event,Match,Round} from '../lib/domain/types';
 const match:Match={id:'m',eventId:'e',roundId:'r',courtId:'court',a:['p0','p1'],b:['p2','p3'],status:'playing',start:1,end:null,games:[],scoreA:null,scoreB:null,locked:false,monthly:true,elo:true,enteredBy:null};
@@ -41,6 +41,14 @@ test('planned and round-by-round match views poll quickly without speeding unrel
  assert.equal(fastLineupRefresh('events','e','rounds',{...data,rounds:[{...round,status:'complete'}]}),false);
  assert.equal(fastLineupRefresh('events','e','overview',{...data,events:[{...event,livePlay:{enabled:true} as Event['livePlay']}]}),true);
  for(const status of ['ended','cancelled'] as const)assert.equal(fastLineupRefresh('events','e','rounds',{...data,events:[{...event,status,livePlay:{enabled:true} as Event['livePlay']}]}),false,'old live-play flags cannot keep finished activities polling rapidly');
+});
+test('a match list published days ahead polls slowly until 30 minutes before the start, or at once when a match is playing',()=>{
+ const start=10*24*3600e3,ahead={matches:[{...match,status:'published' as const,start:null}],rounds:[{...round,status:'published' as const,start:null}],events:[{...event,start,end:start+3600e3}]} as Parameters<typeof fastLineupRefresh>[3]&object;
+ const from=fastRefreshFrom('e',ahead);assert.equal(from,start-fastRefreshLead);assert.equal(fastRefreshLead,30*60e3);
+ assert.equal(fastLineupRefresh('events','e','rounds',ahead,start-3*24*3600e3),false);
+ assert.equal(fastLineupRefresh('events','e','rounds',ahead,from!-1),false);assert.equal(fastLineupRefresh('events','e','rounds',ahead,from!),true);
+ assert.equal(fastLineupRefresh('events','e','rounds',{...ahead,matches:[match]},start-3*24*3600e3),true,'an early start speeds up at once');
+ assert.equal(fastRefreshFrom('other',ahead),null);assert.equal(fastRefreshFrom('e',{...ahead,events:[{...ahead.events[0],status:'cancelled'}]}),null);assert.equal(fastRefreshFrom('e',null),null);
 });
 test('accepted and acknowledged revisions cannot be replaced by an older read',()=>{
  assert.equal(readBelowRevision({revision:11},12),true);

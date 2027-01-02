@@ -1,4 +1,5 @@
 import type {ClubPartShape} from '../contracts/club-parts';
+import {rememberHeld} from './early-read';
 
 /** 宗门资料本机缓存 (docs/PERFORMANCE_BUDGET.md).
  *
@@ -46,10 +47,13 @@ export function validClubCache(value:unknown,now=Date.now()):CachedClubRead|null
 export async function readClubCache():Promise<CachedClubRead|null>{
  return validClubCache(await withStore<unknown>('readonly',objects=>objects.get(key),null));
 }
-export function writeClubCache(entry:CachedClubRead):Promise<boolean>{
- return withStore('readwrite',objects=>{objects.put(entry,key);return null},true);
+export async function writeClubCache(entry:CachedClubRead):Promise<boolean>{
+ const saved=await withStore<unknown>('readwrite',objects=>objects.put(entry,key),null)!==null;
+ rememberHeld(saved?entry:null);
+ return saved;
 }
 export function clearClubCache():Promise<boolean>{
+ rememberHeld(null);
  return withStore('readwrite',objects=>{objects.delete(key);return null},true);
 }
 

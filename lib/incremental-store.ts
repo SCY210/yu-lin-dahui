@@ -29,7 +29,7 @@ type Change={seq:number;table_name:string;row_id:string;payload:string|null};
 type Snapshot={head:Head;checked?:{from:number;until:number};tables:Map<string,Map<string,StoredRow>>;bytes:number;history:string};
 // 只限制留存的行文本和字节缓冲，单次 D1 响应另行分页，避免整库响应与解析结果同时驻留。
 export const maximumSnapshotBytes=32*1024*1024;
-const pageRows=1024,changeRows=24,maximumChanges=192;
+const pageRows=1024,changeRows=24,maximumChanges=384;
 const headQuery=`SELECT COALESCE((SELECT MAX(revision) FROM commits),0) AS revision,
  COALESCE((SELECT MAX(seq) FROM club_changes),0) AS cursor,
  COALESCE((SELECT MIN(seq) FROM club_changes),0) AS first`;

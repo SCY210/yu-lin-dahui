@@ -1,22 +1,22 @@
 /* 修仙风交互层 (docs/XIUXIAN_FX.md): spirit-light feedback, talisman ornaments and flowing 灵力 for the 水墨江湖 theme only; the classic theme is untouched.
-   Decoration only: no layout changes, transform/opacity/box-shadow effects, all motion off under reduced motion. */
+   Decoration only: no layout changes, transform/opacity/box-shadow effects, all motion off under reduced motion.
+   循环动画只动 transform 和 opacity：动文字阴影、背景位置或描边，手机每一帧都要重画（docs/PERFORMANCE_BUDGET.md）。 */
 html.wuxia-theme{--xx-aura:#a8382a;--xx-aura-soft:#a8382a2e;--xx-gold:#b8935a;--xx-gold-soft:#b8935a66;--xx-ink:#263029}
 @keyframes xx-rise{from{opacity:0;transform:translateY(10px)}}
 @keyframes xx-flow{0%,35%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @keyframes xx-spin{to{transform:rotate(360deg)}}
 @keyframes xx-mist{from{transform:translate3d(-4%,-2%,0) scale(1)}to{transform:translate3d(5%,3%,0) scale(1.08)}}
 @keyframes xx-sheen{from{background-position:130% 0}to{background-position:-70% 0}}
-@keyframes xx-brand{0%,55%{background-position:120% 0,0 0}85%,100%{background-position:-60% 0,0 0}}
+@keyframes xx-brand{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
 @keyframes xx-breathe{0%,100%{opacity:.75;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
-@keyframes xx-title{0%,100%{text-shadow:0 2px 12px #0006}50%{text-shadow:0 2px 12px #0006,0 0 22px #e7d5ad66}}
+@keyframes xx-title{0%,100%{opacity:0}50%{opacity:1}}
 @keyframes xx-ring{0%{opacity:.9;transform:scale(.15)}100%{opacity:0;transform:scale(1.25)}}
 @keyframes xx-spark{0%{opacity:1;transform:translate(0,0) scale(1.3)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
 @keyframes xx-page-forward{from{opacity:0;transform:translate3d(28px,0,0);filter:blur(3px)}}
 @keyframes xx-page-back{from{opacity:0;transform:translate3d(-28px,0,0);filter:blur(3px)}}
 @keyframes xx-brush{from{transform:scaleX(0);opacity:0}to{transform:none;opacity:1}}
 @keyframes xx-stamp{from{transform:rotate(-8deg) scale(1.8);opacity:0}to{transform:rotate(-8deg);opacity:.9}}
-@keyframes xx-live-dot{0%{box-shadow:0 0 0 0 #c0392ba6}100%{box-shadow:0 0 0 8px #c0392b00}}
-@keyframes xx-motes{to{background-position:20px -110px,90px -60px,160px -180px}}
+@keyframes xx-motes{to{transform:translateY(-170px)}}
 html.wuxia-theme{
 ::selection{background:color-mix(in srgb,var(--xx-gold) 38%,transparent)}
 &{scrollbar-color:color-mix(in srgb,var(--xx-gold) 60%,transparent) transparent}
@@ -78,11 +78,10 @@ html.wuxia-theme{
 
 /* 首页题头：几点灵气缓缓升起。 */
 .shell .home-heading{position:relative}
-.shell .home-heading::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:.9;
+.shell .home-heading::before{content:'';position:absolute;inset:0 0 -170px;pointer-events:none;opacity:.8;
  background-image:radial-gradient(circle,var(--xx-gold) 0 1.5px,transparent 2.5px),radial-gradient(circle,var(--xx-gold) 0 1px,transparent 2px),radial-gradient(circle,color-mix(in srgb,var(--xx-aura) 70%,#fff) 0 1.5px,transparent 2.5px);
- background-size:190px 150px,130px 170px,240px 200px;background-position:20px 40px,90px 110px,160px 20px;
- -webkit-mask:linear-gradient(180deg,transparent,#000 35%,#000 70%,transparent);mask:linear-gradient(180deg,transparent,#000 35%,#000 70%,transparent);
- animation:xx-motes 16s linear infinite}
+ background-size:190px 170px,130px 170px,240px 170px;background-position:20px 40px,90px 110px,160px 20px;
+ animation:xx-motes 18s linear infinite}
 .shell .home-heading>*{position:relative}
 
 /* 输入框聚焦时泛起灵光。 */
@@ -106,7 +105,8 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:150px;z-ind
 .secondary{background-image:linear-gradient(180deg,#fffaf066,transparent)}
 
 /* 站名：金光缓缓掠过墨字。 */
-.topbar .brand{background:linear-gradient(100deg,var(--ink,#263029) 42%,#c9a15a 50%,var(--ink,#263029) 58%) 120% 0/260% 100% no-repeat,var(--ink,#263029);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:xx-brand 8s ease-in-out infinite}
+.topbar .brand{position:relative;clip-path:inset(-4px 0)}
+.topbar .brand::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 34%,#c9a15a 50%,transparent 66%);mix-blend-mode:lighten;transform:translateX(-100%);animation:xx-brand 8s ease-in-out infinite}
 .topbar .brand span{-webkit-text-fill-color:#89734e}
 
 /* 底栏：顶边一线金光，当前页图标背后一团灵光呼吸。 */
@@ -119,7 +119,8 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:150px;z-ind
 
 /* 首页题头：云气横移，标题泛光。 */
 .shell .home-heading{box-shadow:0 0 0 1px var(--xx-gold-soft),0 0 0 4px #ece6d8,0 0 0 5px color-mix(in srgb,var(--xx-gold) 30%,transparent),0 14px 34px #2a221430;overflow:hidden}
-.shell .home-heading h1{animation:xx-title 5s ease-in-out infinite}
+.shell .home-heading h1{position:relative;z-index:0;text-shadow:0 2px 12px #0006}
+.shell .home-heading h1::before{content:'';position:absolute;z-index:-1;inset:-14px -18px;pointer-events:none;background:radial-gradient(closest-side,#e7d5ad3d,transparent);opacity:0;animation:xx-title 5s ease-in-out infinite}
 
 /* 传音符（toast）：金边与祥云暗纹。 */
 [data-sonner-toast][data-styled=true]{background-image:url('/xiuxian/cloud-tile.svg');background-size:150px 100px;background-position:right -20px top -30px;background-repeat:no-repeat;box-shadow:0 6px 18px #2a22142e,0 0 0 1px var(--xx-gold-soft),0 0 22px color-mix(in srgb,var(--xx-gold) 22%,transparent)}
@@ -205,7 +206,7 @@ body .shell .decorated-title h1,body .shell .rv-title h1{position:relative;isola
 .live-board-card.is-playing{border-color:#1f2620}
 .live-board-card.is-playing>.live-board-head{background:radial-gradient(ellipse at 50% 0,#3a4136,#1f2620 75%);color:#e7cf96;box-shadow:inset 0 -1px 0 var(--xx-gold)}
 .live-board-card.is-waiting>.live-board-head,.live-board-card.is-ended>.live-board-head{background:transparent;color:#6f5a3a;border-bottom:1px dashed #c9b48a}
-.live-board-dot{background:#c0392b;animation-name:xx-live-dot}
+.live-board-dot{background:#c0392b}
 
 /* 轮次标签：宣纸小签，选中的一枚墨底金字。 */
 .round-tab{border-radius:3px;border-color:#c9b48a;background:#f8f1e1;color:#3a3326;font-family:'Songti SC','STSong','SimSun',serif}
@@ -266,7 +267,7 @@ button.participation-chip:hover:not(:disabled){border-color:var(--xx-gold);box-s
 
 @media(prefers-reduced-motion:reduce){
  .card,.event-card,.match-card,.ts-product,.pp-card,.xx-taiji,.shell .home-heading::before{animation:none}
- body::before,.topbar .brand,.bottom-nav button.active::before,.shell .home-heading h1,.primary.primary:hover:not(:disabled),.primary.primary:focus-visible:not(:disabled){animation:none}
+ body::before,.topbar .brand::after,.bottom-nav button.active::before,.shell .home-heading h1::before,.primary.primary:hover:not(:disabled),.primary.primary:focus-visible:not(:disabled){animation:none}
  .app-dialog.app-dialog,[data-slot=alert-dialog-content][data-slot=alert-dialog-content]{transition:none}
  .xx-touch-layer{display:none}
  .scheduling-token,.scheduling-token:first-of-type::after{transition:none}

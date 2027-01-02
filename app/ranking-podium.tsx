@@ -18,8 +18,8 @@ const METALS: Record<number, string[]> = {
 function Medal({rank}: {rank: number}) {
   const id = useId().replace(/:/g, '');
   const m = METALS[rank] ?? METALS[3];
-  const rim = 'rp-rim-' + id, face = 'rp-face-' + id, clip = 'rp-clip-' + id;
-  return <svg className="rp-medal" viewBox="0 0 84 96" aria-hidden="true" focusable="false">
+  const rim = 'rp-rim-' + id, face = 'rp-face-' + id;
+  return <span className="rp-medal" aria-hidden="true"><svg viewBox="0 0 84 96" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id={rim} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor={m[0]}/><stop offset=".35" stopColor={m[1]}/><stop offset=".62" stopColor={m[3]}/><stop offset=".8" stopColor={m[1]}/><stop offset="1" stopColor={m[3]}/>
@@ -27,7 +27,6 @@ function Medal({rank}: {rank: number}) {
       <radialGradient id={face} cx=".38" cy=".32" r=".8">
         <stop offset="0" stopColor={m[0]}/><stop offset=".45" stopColor={m[1]}/><stop offset="1" stopColor={m[2]}/>
       </radialGradient>
-      <clipPath id={clip}><circle cx="42" cy="64" r="27.5"/></clipPath>
     </defs>
     <path className="rp-ribbon" d="M10 0h22l14 37-12 4z"/>
     <path className="rp-ribbon rp-ribbon-back" d="M52 0h22L50 41l-12-4z"/>
@@ -45,8 +44,7 @@ function Medal({rank}: {rank: number}) {
       <path d="M39 73.2 Q42 72 45 73.2" fill="none" stroke={m[0]} strokeWidth=".9" opacity=".8"/>
     </g>
     <path d="M26 52 A19 19 0 0 1 46 45.5" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".55"/>
-    <g clipPath={`url(#${clip})`}><rect className="rp-medal-shine" x="6" y="30" width="12" height="70" fill="#fff" opacity=".45"/></g>
-  </svg>;
+  </svg><span className="rp-medal-face"><i className="rp-medal-shine"/></span></span>;
 }
 
 function Feather({side}:{side:'left'|'right'}) {

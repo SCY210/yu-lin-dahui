@@ -24,6 +24,8 @@ self.addEventListener('activate', event => {
     for (const key of await caches.keys()) {
       if (key.startsWith('yulin-offline-') && key !== OFFLINE_CACHE) await caches.delete(key);
     }
+    // The page request starts while this worker is still waking up, so opening from the Home Screen does not wait for it.
+    try { await self.registration?.navigationPreload?.enable(); } catch { /* Opening still works, only later. */ }
     await self.clients.claim();
   })());
 });
@@ -33,10 +35,13 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || request.mode !== 'navigate' ||
       url.origin !== self.location.origin || url.pathname !== '/') return;
-  event.respondWith(fetch(request).catch(async () => {
-    const cache = await caches.open(OFFLINE_CACHE);
-    return await cache.match(OFFLINE_PAGE) ?? Response.error();
-  }));
+  event.respondWith((async () => {
+    try { return await event.preloadResponse ?? await fetch(request); }
+    catch {
+      const cache = await caches.open(OFFLINE_CACHE);
+      return await cache.match(OFFLINE_PAGE) ?? Response.error();
+    }
+  })());
 });
 
 // Each section belongs to one tab (lib/client/club-navigation.ts); a registration notice may name its slot.

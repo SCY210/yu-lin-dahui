@@ -2,7 +2,7 @@ import type {ClubActor} from './storage';
 import type {ClubWriteBody} from './commands';
 import type {DuelEntry,DuelInput} from './games';
 import {clubPartsHeader,clubRefreshHeader} from '../contracts/club-parts';
-import {kindHeader,userHeader,writerHeader,duelEntryKind,duelHeader,rewardSweepKind,type ClubReadKind,type ReaderTargets} from './protocol';
+import {kindHeader,userHeader,writerHeader,duelEntryKind,duelHeader,rewardSweepKind,warmKind,type ClubReadKind,type ReaderTargets} from './protocol';
 
 function headersFor(kind:string,user:Pick<ClubActor,'userId'>){
  return new Headers({[userHeader]:encodeURIComponent(JSON.stringify(user)),[kindHeader]:kind});
@@ -54,5 +54,10 @@ export function createReaderClient(targets:ReaderTargets){
   // 投递情况未知时等下一次定时检查，绝不在调用端再次发奖。
   if(answer.status!==204){await answer.body?.cancel();throw new Error('定时发放留待下次检查')}
  }
- return {read,write,duel,sweep};
+ /** 提前把宗门数据读进常驻对象，不返回任何资料。失败时随后的正常读取照旧。 */
+ async function warm(user:Session){
+  const answer=await targets.club(new Request('https://club-reader.internal/warm',{method:'POST',headers:headersFor(warmKind,clubIdentity(user))}));
+  await answer.body?.cancel();
+ }
+ return {read,write,duel,sweep,warm};
 }

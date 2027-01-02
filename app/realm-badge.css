@@ -59,11 +59,15 @@
   font-size: 0 !important;
 }
 
-.rb-svg {
+/* 印章的一层。会动的部件各占一层，由显卡直接挪动，不用每一帧重画整枚印章。 */
+.rb-l {
+  position: absolute !important;
+  inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
   display: block !important;
   overflow: visible !important;
+  transform-origin: 50% 50%;
 }
 
 .rb-txt {
@@ -92,22 +96,12 @@
 
 /* ── Shared motion ────────────────────────────────────────────── */
 /* Rings and orbit nodes turn around the seal centre. */
-.rb-o {
-  transform-box: view-box;
-  transform-origin: 100px 100px;
-}
 
 @keyframes rb-turn {
   to { transform: rotate(360deg); }
 }
 
-/* Pulses and breaths scale around each shape's own centre. */
-.rb-pl,
-.rb-breathe {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
+/* Pulses and breaths scale around each shape's own centre (set on the layer when it is off-centre). */
 .rb-pl { animation: rb-pulse 3.2s ease-in-out infinite; }
 
 @keyframes rb-pulse {
@@ -173,14 +167,42 @@
   50%      { opacity: 1; }
 }
 
-/* A warm golden glow breathes on the name. */
-.realm-badge-3 .rb-name {
-  animation: rb-gold-glow 3.2s ease-in-out infinite;
+/* 名字的辉光：亮的一层垫在名字后面，只变透明度。直接动 text-shadow 会让每一帧都重画，一屏十几枚时手机吃不消。 */
+.rb-name {
+  position: relative;
+  z-index: 0;
 }
 
-@keyframes rb-gold-glow {
-  0%, 100% { text-shadow: 0 0 3px color-mix(in srgb, var(--rb-l) 80%, transparent); }
-  50%      { text-shadow: 0 0 4px color-mix(in srgb, #fff 70%, var(--rb-l)), 0 0 10px color-mix(in srgb, var(--rb-c) 60%, transparent); }
+.realm-badge-3 .rb-name::after,
+.realm-badge-4 .rb-name::after,
+.realm-badge-5 .rb-name::after,
+.realm-badge-6 .rb-name::after {
+  content: attr(data-name);
+  content: attr(data-name) / '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  animation: rb-name-glow 3.2s ease-in-out infinite;
+}
+
+@keyframes rb-name-glow {
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
+}
+
+/* A warm golden glow breathes on the name. */
+.realm-badge-3 .rb-name {
+  text-shadow: 0 0 3px color-mix(in srgb, var(--rb-l) 80%, transparent);
+}
+
+.realm-badge-3 .rb-name::after {
+  text-shadow: 0 0 4px color-mix(in srgb, #fff 70%, var(--rb-l)), 0 0 10px color-mix(in srgb, var(--rb-c) 60%, transparent);
 }
 
 /* ── 元婴: a starlit sky ──────────────────────────────────────── */
@@ -202,12 +224,11 @@
 
 /* The name glows violet, breathing. */
 .realm-badge-4 .rb-name {
-  animation: rb-violet-glow 3.2s ease-in-out infinite;
+  text-shadow: 0 0 3px color-mix(in srgb, var(--rb-l) 80%, transparent), 0 0 8px color-mix(in srgb, var(--rb-c) 40%, transparent);
 }
 
-@keyframes rb-violet-glow {
-  0%, 100% { text-shadow: 0 0 3px color-mix(in srgb, var(--rb-l) 80%, transparent), 0 0 8px color-mix(in srgb, var(--rb-c) 40%, transparent); }
-  50%      { text-shadow: 0 0 4px #fff, 0 0 9px color-mix(in srgb, var(--rb-l) 100%, transparent), 0 0 18px color-mix(in srgb, var(--rb-c) 85%, transparent); }
+.realm-badge-4 .rb-name::after {
+  text-shadow: 0 0 4px #fff, 0 0 9px color-mix(in srgb, var(--rb-l) 100%, transparent), 0 0 18px color-mix(in srgb, var(--rb-c) 85%, transparent);
 }
 
 .realm-badge-4 .rb-stage {
@@ -479,13 +500,17 @@
 /* The name glows gold and flares bright when the first bolt strikes. */
 .realm-badge-5 .rb-name {
   text-shadow: 0 0 4px rgba(var(--rb-glow), 0.8), 0 0 10px rgba(var(--rb-glow), 0.5);
+}
+
+.realm-badge-5 .rb-name::after {
+  text-shadow: 0 0 3px #fff, 0 0 8px rgba(var(--rb-flash), 1), 0 0 16px rgba(var(--rb-glow), 1), 0 0 26px rgba(var(--rb-glow), 0.8);
   animation: rb-thunder-name 4.8s linear infinite;
 }
 
 @keyframes rb-thunder-name {
-  0%, 62%, 73%, 100% { text-shadow: 0 0 4px rgba(var(--rb-glow), 0.8), 0 0 10px rgba(var(--rb-glow), 0.5); }
-  63%, 67% { text-shadow: 0 0 3px #fff, 0 0 8px rgba(var(--rb-flash), 1), 0 0 16px rgba(var(--rb-glow), 1), 0 0 26px rgba(var(--rb-glow), 0.8); }
-  65%      { text-shadow: 0 0 4px rgba(var(--rb-flash), 0.9), 0 0 12px rgba(var(--rb-glow), 0.8); }
+  0%, 62%, 73%, 100% { opacity: 0; }
+  63%, 67% { opacity: 1; }
+  65%      { opacity: 0.35; }
 }
 
 .realm-badge-5 .rb-stage {
@@ -691,16 +716,11 @@
     radial-gradient(60% 140% at 78% 50%, rgba(var(--rb-nebula), 0.45), transparent 70%),
     linear-gradient(110deg, #1d2c46 0%, #0e1729 45%, #1a2742 75%, #0b1322 100%) !important;
   background-size: auto, auto, auto, auto, 200% 100%, auto !important;
+  background-position: 0 0, 0 0, 0 0, 0 0, 50% 50%, 0 0 !important;
   border: 1px solid rgba(var(--rb-moon), 0.75) !important;
   box-shadow:
     inset 0 0 8px rgba(var(--rb-nebula), 0.35),
     0 2px 8px rgba(10, 18, 34, 0.35) !important;
-  animation: rb-nebula 16s ease-in-out infinite;
-}
-
-@keyframes rb-nebula {
-  0%, 100% { background-position: 0 0, 0 0, 0 0, 0 0, 0% 50%, 0 0; }
-  50%      { background-position: 0 0, 0 0, 0 0, 0 0, 100% 50%, 0 0; }
 }
 
 .realm-badge-6::before {
@@ -717,29 +737,29 @@
   animation: rb-aura 3.8s ease-in-out infinite;
 }
 
-/* The name is iridescent moonlight flowing through ice and violet, glowing and flaring when the void pulses.
+/* The name is iridescent moonlight in ice and violet, flaring when the void pulses.
    The glow is a drop shadow so it never covers the gradient letters. */
 .realm-badge-6 .rb-name {
   color: #f4f8ff !important;
   background: linear-gradient(100deg, #fff 0%, #d6e5ff 22%, #e9dcff 42%, #fff 58%, #c8f1ff 78%, #fff 100%);
   background-size: 220% 100%;
+  background-position: 55% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   text-shadow: none !important;
   filter: drop-shadow(0 0 2px rgba(var(--rb-moon), 0.9)) drop-shadow(0 0 6px rgba(var(--rb-nebula), 0.8));
-  animation: rb-void-name 4.6s ease-out infinite, rb-name-flow 5s linear infinite;
+}
+
+.realm-badge-6 .rb-name::after {
+  text-shadow: 0 0 2px #fff, 0 0 7px #fff, 0 0 14px rgba(178, 150, 255, 1);
+  animation: rb-void-name 4.6s ease-out infinite;
 }
 
 @keyframes rb-void-name {
-  0%, 8%, 40%, 100% { filter: drop-shadow(0 0 2px rgba(var(--rb-moon), 0.9)) drop-shadow(0 0 6px rgba(var(--rb-nebula), 0.8)); }
-  12% { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 7px #fff) drop-shadow(0 0 14px rgba(178, 150, 255, 1)); }
-  22% { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px rgba(var(--rb-moon), 1)); }
-}
-
-@keyframes rb-name-flow {
-  from { background-position: 0% 50%; }
-  to   { background-position: 220% 50%; }
+  0%, 8%, 40%, 100% { opacity: 0; }
+  12% { opacity: 1; }
+  22% { opacity: 0.6; }
 }
 
 .realm-badge-6 .rb-stage { color: #c9d6ea !important; }
@@ -972,27 +992,30 @@
   animation: rb-tear 5.8s linear infinite;
 }
 
-/* Iridescent light runs round the border. */
-@property --rb-edge {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-.realm-badge-6::after {
-  content: '';
-  position: absolute;
+/* Iridescent light runs round the border: a turning disc of light seen only through the border-shaped mask. */
+.rb-edge {
+  position: absolute !important;
   inset: -1px;
   z-index: 2;
+  overflow: hidden;
   border-radius: inherit;
   padding: 1.5px;
-  background: conic-gradient(from var(--rb-edge), transparent 0deg 240deg, rgba(255, 255, 255, 0.95) 285deg, rgba(185, 160, 255, 0.95) 310deg, rgba(110, 220, 255, 0.9) 335deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
-  animation: rb-edge 3.4s linear infinite;
 }
-@keyframes rb-edge { to { --rb-edge: 360deg; } }
+.rb-edge::before {
+  content: '';
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 50%;
+  aspect-ratio: 1;
+  margin-top: -60%;
+  background: conic-gradient(transparent 0deg 240deg, rgba(255, 255, 255, 0.95) 285deg, rgba(185, 160, 255, 0.95) 310deg, rgba(110, 220, 255, 0.9) 335deg, transparent 360deg);
+  animation: rb-turn 3.4s linear infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .rb-rifts, .rb-rift-flash { display: none !important; }
